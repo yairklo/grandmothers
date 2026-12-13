@@ -1,5 +1,7 @@
 using System;
 using GrannyChaos;
+using GrannyChaos.InputCore;
+using GrannyChaos.InputCore.Tests;
 
 // Tiny self-contained test runner (no NUnit needed). Exit code 1 on any failure.
 internal static class Program
@@ -91,6 +93,33 @@ internal static class Program
         Check(ChaosMath.Darkness(1f, 0.78f, 0.22f) == 0f, "no darkness at noon");
         Check(ChaosMath.Darkness(0f, 0.78f, 0.22f) == 1f, "full darkness at midnight");
         Check(Near(ChaosMath.Darkness(0.5f, 0.78f, 0.22f), 0.5), "half darkness at dusk");
+
+        // --- input: keyboard and touch must step/throw identically --------------------------------------------
+        foreach (var kv in InputParityScenarios.Patterns())
+        {
+            int frames = InputParityScenarios.FramesFor(kv.Value);
+            var kb = InputParityScenarios.RunKeyboard(kv.Value, frames);
+            var touch = InputParityScenarios.RunTouch(kv.Value, frames);
+            bool same = kb.SameAs(touch);
+            Console.WriteLine((same ? "  same  " : "  DIFF  ") + kv.Key + ": keyboard P1 " + kb.Steps(1) + " steps/" + kb.Throws(1) + " throws, P2 " + kb.Steps(2) + "/" + kb.Throws(2)
+                              + " | touch P1 " + touch.Steps(1) + "/" + touch.Throws(1) + ", P2 " + touch.Steps(2) + "/" + touch.Throws(2));
+            if (!same) Console.WriteLine("        keyboard: " + kb + "\n        touch:    " + touch);
+            Check(same, "keyboard == touch (same frames): " + kv.Key);
+        }
+        var hold = new System.Collections.Generic.List<InputParityScenarios.Press> { InputParityScenarios.P(1, InputParityScenarios.Btn.Up, 5, 300) };
+        Check(InputParityScenarios.RunTouch(hold, 320).Steps(1) == 1, "holding a touch button 300 frames = 1 step (like holding W)");
+
+        // virtual keys behave like Unity keys
+        var vk = new VirtualKeyState();
+        vk.BeginFrame(new[] { Keys.W });
+        bool d1 = vk.GetKeyDown(Keys.W);
+        vk.BeginFrame(new[] { Keys.W });
+        bool d2 = vk.GetKeyDown(Keys.W), h2 = vk.GetKey(Keys.W);
+        vk.BeginFrame(null);
+        Check(d1 && !d2 && h2 && !vk.GetKey(Keys.W), "virtual key: down once, held, then up");
+        vk.Tap(Keys.G); vk.BeginFrame(null);
+        bool t1 = vk.GetKeyDown(Keys.G); vk.BeginFrame(null);
+        Check(t1 && !vk.GetKey(Keys.G), "virtual tap: one frame down");
 
         Console.WriteLine(failures == 0 ? "ALL " + checks + " CHECKS PASSED" : failures + " of " + checks + " CHECKS FAILED");
         return failures == 0 ? 0 : 1;

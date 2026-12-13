@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using GrannyChaos;
+using GrannyChaos.InputCore;
 using UnityEngine;
 using Random = UnityEngine.Random;
 using RandomS = System.Random;
@@ -110,15 +111,14 @@ public class Grandmother : MonoBehaviour
         t = GetComponent<Transform>();
         spriteRenderer = GetComponent<SpriteRenderer>();
 
-        // Commands come from an IGrannyInput so touch controls or a bot can replace it. By default the keyboard
-        // and the on-screen touch buttons (VirtualGrannyInput, fed by TouchControls) both work.
+        // Commands come from an IGrannyInput so a bot can replace it. The default reads the original keys through
+        // GameKeys, which also carries the on-screen touch buttons (they hold the very same keys).
         input = GetComponent<IGrannyInput>();
         if (input == null)
         {
             KeyboardGrannyInput keyboard = gameObject.AddComponent<KeyboardGrannyInput>();
             keyboard.Configure(id);
-            VirtualGrannyInput touch = gameObject.AddComponent<VirtualGrannyInput>();
-            input = new MergedGrannyInput(keyboard, touch);
+            input = keyboard;
         }
         powers = GetComponent<GrannyPowers>();
         if (powers == null) powers = gameObject.AddComponent<GrannyPowers>();
@@ -279,6 +279,7 @@ public class Grandmother : MonoBehaviour
 
         if (fired > 0)
         {
+            InputLog.Throw(id);
             fireCoolDown = fireCollDownTime;
             powers.OnFired(fired);
         }
@@ -364,6 +365,7 @@ public class Grandmother : MonoBehaviour
     private IEnumerator Move()
     {
         yield return new WaitForSeconds(movementTime);
+        if (moveDirection != Vector3.zero) InputLog.Step(id, moveDirection);
         t.position += moveDirection * (movementDistance * powers.HopMultiplier);
         // Debug.Log("move");
         moveDirection = Vector3.zero;

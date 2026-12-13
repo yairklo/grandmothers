@@ -113,13 +113,24 @@ Hold the phone in landscape. **Player 1 (purple) plays on the left half, Player 
 | Title screen | Tap anywhere to start | |
 | Win screen | Tap anywhere to go back to the title (taps are ignored for the first 1.2 s) | |
 
-* **Multitouch**: both players can press at the same time. One tap (or one swipe) is one hop, exactly like one key press.
+* **Multitouch**: both players can press at the same time.
+* **Touch buttons are virtual keys.** A finger on Player 1's "up" button holds `W`; the other buttons hold `S` `A` `D`
+  and `G`, and on the right half the arrow keys and `L`. A tap on the title or win screen holds `Space`.
+  * Every frame, before any game script runs, `TouchControls` passes the held keys to `GameKeys`. The game's
+    unchanged keyboard logic reads `GameKeys` instead of `Input`: `KeyboardGrannyInput` (`GetKeyDown`, as in the
+    original `Grandmother.cs`) and `GameController` (`anyKeyDown`, `GetKey(Space)`).
+  * So touch and keyboard run through one code path with identical timing. A press is one key-down however long you
+    hold it, exactly like holding a key. A swipe is a one-frame key tap.
+  * A finger is bound to the button it lands on and holds that key until it lifts. Touch phases are not used to
+    detect presses, so a browser repeating "Began" or a finger wobbling across a button edge cannot add steps.
 * The buttons are drawn in the game's pixel style (thick black outline, light keys, team-coloured throw buttons with a
   purse) and are semi-transparent. They only appear on touch devices: in mobile browsers, or as soon as a touch is seen
   on a desktop touchscreen. They are only shown while a match is being played.
 * While the buttons are shown, the small power panels move from the bottom corners to the top corners.
-* The keyboard keeps working everywhere. Each granny reads the keyboard and the touch buttons together
-  (`MergedGrannyInput`).
+* The keyboard keeps working everywhere (`GameKeys` = keyboard OR virtual keys).
+* **Input log:** add `?inputlog` to the page URL (it is always on in the Editor and in development builds). A small
+  overlay then counts steps, throws and key-downs per source for each player, and every step and throw is written to
+  the console with its frame number and source. Play the same pattern on keyboard and on touch and compare.
 * There is no on-screen button for `Esc` (back to the title mid-match). Reload the page instead.
 
 **Web page (`Assets/WebGLTemplates/GrannyMobile/`, selected in Player Settings → WebGL → Resolution and Presentation):**
@@ -135,10 +146,14 @@ Hold the phone in landscape. **Player 1 (purple) plays on the left half, Player 
 
 ### Input is pluggable
 
-`Grandmother` reads commands from an `IGrannyInput` (`Assets/Scripts/Input/IGrannyInput.cs`). By default that is the
-keyboard (`KeyboardGrannyInput`) merged with `VirtualGrannyInput`, which the touch controls press. A bot can call
-`VirtualGrannyInput.PressUp()/PressFire()/...` too, or any `IGrannyInput` component put on the granny's GameObject
-replaces the default. No bot is included.
+`Grandmother` reads commands from an `IGrannyInput` (`Assets/Scripts/Input/IGrannyInput.cs`). By default that is
+`KeyboardGrannyInput`, which reads the original keys through `GameKeys` (keyboard plus touch virtual keys). A bot can
+use `VirtualGrannyInput.PressUp()/PressFire()/...` by putting it on the granny's GameObject, or any other
+`IGrannyInput` component, which then replaces the default. No bot is included.
+
+The engine-independent part of the input lives in its own assembly, `Assets/Scripts/Input/Core/` (`GrannyInputCore`).
+It contains the virtual key state, the touch-to-key mapper and the key map, and has no UnityEngine reference, so it
+can be tested outside Unity.
 
 ## Tuning
 
@@ -225,12 +240,24 @@ Desktop browsers (keyboard) and phones in landscape (touch, two players on one p
 
 ```bash
 ./Tools~/CompileCheck/compile-check.sh     # compile Assets/Scripts against UnityEngine 2021.3 reference assemblies
-dotnet run --project Tools~/LogicTests     # unit tests for the pure maths (traffic ramp, extra-car timing, speed drift, weighted picks, day/night)
+dotnet run --project Tools~/LogicTests     # unit tests: traffic ramp, extra-car timing, speed drift, weighted picks, day/night, keyboard-vs-touch input parity
 ```
 
 Needs the .NET 8 SDK and internet (the Unity reference DLLs come from the `UnityEngine.Modules` NuGet package). These catch
 compile errors and ramp regressions; they do **not** run the game. `UnityEngine.UI` is replaced by a stub that declares
 only `Image`.
+
+**Input parity test.** `Assets/Tests/EditMode/` holds a Unity EditMode test, run from Window → General → Test Runner →
+EditMode → Run All; `Tools~/LogicTests` runs the same scenarios. Each scenario plays one press pattern twice: once on a
+simulated keyboard (Unity's `GetKeyDown` semantics) and once with fingers on the on-screen buttons, through the game's
+real `TouchKeyMapper` → `VirtualKeyState` → `GrannyInputFrame.FromKeys`. It then checks that both give the same
+steps and throws **on the same frames**. The patterns cover:
+
+* taps of every button lasting 1–30 frames, and holds of 240 frames (one step, or one throw);
+* mashing, overlapping fingers, and both players pressing at once;
+* taps shorter than a frame, and a browser dropping the touch-end event;
+* fingers wobbling across button edges, and swipes;
+* a random 3000-frame session.
 
 ## Credits
 

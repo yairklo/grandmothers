@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Unit tests for the engine-independent chaos maths. Run with: dotnet run (from this folder). -->
+  <!-- Unit tests for the engine-independent chaos maths and input core. Run with: dotnet run (from this folder). -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
@@ -9,5 +9,8 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="../../Assets/Scripts/Chaos/ChaosMath.cs" />
+    <!-- the game's pure input core and the keyboard-vs-touch parity scenarios (also run as Unity EditMode tests) -->
+    <Compile Include="../../Assets/Scripts/Input/Core/VirtualKeys.cs" />
+    <Compile Include="../../Assets/Tests/EditMode/InputParityScenarios.cs" />
   </ItemGroup>
 </Project>

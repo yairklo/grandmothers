@@ -1,26 +1,8 @@
+using GrannyChaos.InputCore;
 using UnityEngine;
 
 namespace GrannyChaos
 {
-    /// <summary>
-    /// One frame of "button went down this frame" events for a granny (same semantics as Input.GetKeyDown).
-    /// </summary>
-    public struct GrannyInputFrame
-    {
-        public bool up, down, left, right, fire;
-
-        /// <summary>Returns the frame with up/down and left/right swapped (reverse-controls curse).</summary>
-        public static GrannyInputFrame Reversed(GrannyInputFrame f)
-        {
-            GrannyInputFrame r = f;
-            r.up = f.down;
-            r.down = f.up;
-            r.left = f.right;
-            r.right = f.left;
-            return r;
-        }
-    }
-
     /// <summary>
     /// Where a granny's commands come from. Grandmother polls this once per frame, so keyboard, touch buttons
     /// or a bot are interchangeable: put any component implementing this interface on the granny's GameObject
@@ -31,7 +13,11 @@ namespace GrannyChaos
         GrannyInputFrame Poll();
     }
 
-    /// <summary>The original local two-player scheme: P1 (left) WASD + G, P2 (right) arrows + L.</summary>
+    /// <summary>
+    /// The original local two-player scheme: P1 (left) WASD + G, P2 (right) arrows + L, read with GetKeyDown exactly like
+    /// the original Grandmother.cs. Keys come from <see cref="GameKeys"/>, so the on-screen touch buttons (which hold
+    /// these same keys) go through this very code path.
+    /// </summary>
     public class KeyboardGrannyInput : MonoBehaviour, IGrannyInput
     {
         [SerializeField] private int playerId = 1;
@@ -41,24 +27,16 @@ namespace GrannyChaos
             playerId = id;
         }
 
+        public int PlayerId { get { return playerId; } }
+
         public GrannyInputFrame Poll()
         {
-            GrannyInputFrame f = new GrannyInputFrame();
-            if (playerId == 1)
+            GrannyInputFrame f = GrannyInputFrame.FromKeys(playerId, GameKeys.GetKeyDown);
+            if (InputLog.Enabled && (f.AnyMove || f.fire))
             {
-                f.up = Input.GetKeyDown(KeyCode.W);
-                f.down = Input.GetKeyDown(KeyCode.S);
-                f.right = Input.GetKeyDown(KeyCode.D);
-                f.left = Input.GetKeyDown(KeyCode.A);
-                f.fire = Input.GetKeyDown(KeyCode.G);
-            }
-            else
-            {
-                f.up = Input.GetKeyDown(KeyCode.UpArrow);
-                f.down = Input.GetKeyDown(KeyCode.DownArrow);
-                f.right = Input.GetKeyDown(KeyCode.RightArrow);
-                f.left = Input.GetKeyDown(KeyCode.LeftArrow);
-                f.fire = Input.GetKeyDown(KeyCode.L);
+                int[] keys = Keys.ForPlayer(playerId);
+                for (int i = 0; i < keys.Length; i++)
+                    if (GameKeys.GetKeyDown(keys[i])) InputLog.KeyDown(playerId, GameKeys.SourceOf(keys[i]));
             }
             return f;
         }
@@ -66,8 +44,7 @@ namespace GrannyChaos
 
     /// <summary>
     /// Plumbing for touch buttons or a bot: call PressUp()/PressFire()/... from anywhere (UI button, AI script);
-    /// the presses are delivered on the granny's next Poll. Added to every granny by default and fed by
-    /// <see cref="TouchControls"/> on touch devices.
+    /// the presses are delivered on the granny's next Poll. Not used by default (touch goes through GameKeys instead).
     /// </summary>
     public class VirtualGrannyInput : MonoBehaviour, IGrannyInput
     {

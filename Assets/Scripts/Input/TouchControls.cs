@@ -1,19 +1,25 @@
 using System.Collections.Generic;
+using GrannyChaos.InputCore;
 using UnityEngine;
 
 namespace GrannyChaos
 {
     /// <summary>
     /// On-screen controls for two players sharing one phone in landscape: Player 1 (purple granny) uses the left half,
-    /// Player 2 (yellow granny) the right half. Each half has a pixel-art D-pad (one tap = one hop, like a key press)
-    /// and a throw button; a swipe that starts anywhere else on a half also hops in the swipe's direction. Fully
-    /// multitouch, so both players can press at the same time.
+    /// Player 2 (yellow granny) the right half. Each half has a pixel-art D-pad and a throw button; a swipe that starts
+    /// anywhere else on a half also hops in the swipe's direction. Fully multitouch, so both players can press at once.
+    ///
+    /// The buttons are VIRTUAL KEYS: a finger on the "up" button of the left half holds W, exactly as if W were held on
+    /// the keyboard (right half: the arrow keys, throw = G / L). Every frame, before any game script runs, the held keys
+    /// are handed to <see cref="GameKeys"/>, which the game's normal keyboard code reads (KeyboardGrannyInput,
+    /// GameController). So touch and keyboard share one code path, with identical GetKeyDown/GetKey timing: a press is
+    /// one key-down however long it is held, and a swipe is one quick key tap.
     ///
     /// Shown only on touch devices (mobile browsers, or as soon as any touch is seen) and only while a match is being
-    /// played. A tap on the title screen starts a match; a tap on the win screen (after a short pause, so frantic
-    /// button presses don't skip it) returns to the title. Keyboard controls keep working everywhere.
-    /// Presses go to each granny's <see cref="VirtualGrannyInput"/>.
+    /// played. A tap anywhere on the title screen holds Space (any key starts a match); on the win screen it holds
+    /// Space after a short pause, so frantic button presses don't skip it (Space returns to the title).
     /// </summary>
+    [DefaultExecutionOrder(-1000)] // virtual keys must be updated before Grandmother/GameController read them
     public class TouchControls : MonoBehaviour
     {
         /// <summary>True while the on-screen buttons are being drawn (other HUD moves out of their way).</summary>
@@ -22,7 +28,7 @@ namespace GrannyChaos
         private enum Btn { Up, Down, Left, Right, Fire }
 
         private const int PadArt = 20, FireArt = 24;      // button sizes in art pixels
-        private const float IdleAlpha = 0.5f, PressedAlpha = 0.85f, PressFlash = 0.12f;
+        private const float IdleAlpha = 0.5f, PressedAlpha = 0.85f;
         private const float WinScreenTapDelay = 1.2f;    // seconds before a tap can leave the win screen
 
         private static readonly Color PurpleTeam = new Color32(177, 169, 219, 255);
@@ -32,17 +38,10 @@ namespace GrannyChaos
         private bool touchSeen;
         private float gameOverSince = -1f;
 
-        // last press time per player/button, for the pressed look
-        private readonly float[,] pressedAt = new float[2, 5];
-
-        private class Swipe
-        {
-            public Vector2 start;
-            public int player;
-            public bool done;
-        }
-
-        private readonly Dictionary<int, Swipe> swipes = new Dictionary<int, Swipe>();
+        private readonly TouchKeyMapper mapper = new TouchKeyMapper();
+        private readonly List<TouchSample> samples = new List<TouchSample>();
+        private static readonly int[][] PlayerKeys = { Keys.ForPlayer(1), Keys.ForPlayer(2) }; // up, down, left, right, fire
+        private bool playing, spaceAllowed;
 
         private void Awake()
         {
@@ -53,9 +52,6 @@ namespace GrannyChaos
             padLeft = MakePad(3);
             fireP1 = MakeFire(PurpleTeam);
             fireP2 = MakeFire(YellowTeam);
-            for (int p = 0; p < 2; p++)
-                for (int b = 0; b < 5; b++)
-                    pressedAt[p, b] = -10f;
         }
 
         private void OnDisable()
@@ -71,69 +67,46 @@ namespace GrannyChaos
         {
             if (Input.touchCount > 0) touchSeen = true;
             GameController gc = GameController.Instance;
-            bool enabledHere = Application.isMobilePlatform || touchSeen;
-            bool playing = gc != null && gc.IsReady && gc.IsGameRunning && !gc.IsGameOver;
-            Visible = enabledHere && playing;
+            bool ready = gc != null && gc.IsReady;
+            playing = ready && gc.IsGameRunning && !gc.IsGameOver;
+            Visible = (Application.isMobilePlatform || touchSeen) && playing;
 
-            if (gc != null && gc.IsGameOver) { if (gameOverSince < 0f) gameOverSince = Time.unscaledTime; }
+            if (ready && gc.IsGameOver) { if (gameOverSince < 0f) gameOverSince = Time.unscaledTime; }
             else gameOverSince = -1f;
+            // Title screen: a tap is "any key". Win screen: a tap is Space, once the win has been on screen a moment.
+            spaceAllowed = ready && (!gc.IsGameRunning || (gc.IsGameOver && Time.unscaledTime - gameOverSince > WinScreenTapDelay));
 
-            if (gc == null || !gc.IsReady || Input.touchCount == 0) return;
-
+            samples.Clear();
             for (int i = 0; i < Input.touchCount; i++)
             {
                 Touch t = Input.GetTouch(i);
-                Vector2 gui = new Vector2(t.position.x, Screen.height - t.position.y); // IMGUI: origin top-left
-
-                if (t.phase == TouchPhase.Began)
-                {
-                    if (!gc.IsGameRunning) GameController.TouchTapPending = true; // title: start
-                    else if (gc.IsGameOver && gameOverSince >= 0f && Time.unscaledTime - gameOverSince > WinScreenTapDelay)
-                        GameController.TouchTapPending = true; // win screen: back to the title
-
-                    if (!playing) continue;
-                    int player;
-                    Btn btn;
-                    if (HitButton(gui, out player, out btn)) Press(gc, player, btn);
-                    else swipes[t.fingerId] = new Swipe { start = gui, player = gui.x < Screen.width * 0.5f ? 0 : 1 };
-                }
-                else if (t.phase == TouchPhase.Moved || t.phase == TouchPhase.Stationary)
-                {
-                    Swipe sw;
-                    if (!playing || !swipes.TryGetValue(t.fingerId, out sw) || sw.done) continue;
-                    Vector2 d = gui - sw.start;
-                    if (d.magnitude < Screen.height * 0.07f) continue;
-                    sw.done = true; // one hop per swipe
-                    Btn dir = Mathf.Abs(d.x) > Mathf.Abs(d.y) ? (d.x > 0f ? Btn.Right : Btn.Left) : (d.y > 0f ? Btn.Down : Btn.Up);
-                    Press(gc, sw.player, dir);
-                }
-                else
-                {
-                    swipes.Remove(t.fingerId); // Ended / Canceled
-                }
+                bool released = t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled;
+                samples.Add(new TouchSample(t.fingerId, t.position.x, Screen.height - t.position.y, released)); // IMGUI y
             }
+            // Always called (also with no touches) so held virtual keys are released and key-downs last one frame.
+            mapper.Frame(samples, HitKey, SwipeToKey, Screen.height * 0.07f, GameKeys.Virtual);
+            InputLog.FrameDone();
         }
 
-        private void Press(GameController gc, int player, Btn btn)
+        // Key under a screen point: the player's button while playing, Space on the title/win screen, else none.
+        private int HitKey(float x, float y)
         {
-            pressedAt[player, (int)btn] = Time.unscaledTime;
-            Grandmother[] gs = gc.Grandmothers;
-            for (int i = 0; i < gs.Length; i++)
+            if (playing)
             {
-                Grandmother g = gs[i];
-                if (g == null || g.Id != player + 1) continue;
-                VirtualGrannyInput v = g.GetComponent<VirtualGrannyInput>();
-                if (v == null) return;
-                switch (btn)
-                {
-                    case Btn.Up: v.PressUp(); break;
-                    case Btn.Down: v.PressDown(); break;
-                    case Btn.Left: v.PressLeft(); break;
-                    case Btn.Right: v.PressRight(); break;
-                    default: v.PressFire(); break;
-                }
-                return;
+                int player;
+                Btn btn;
+                return HitButton(new Vector2(x, y), out player, out btn) ? PlayerKeys[player][(int)btn] : -1;
             }
+            return spaceAllowed ? Keys.Space : -1;
+        }
+
+        // A swipe on a player's half taps that player's direction key once.
+        private int SwipeToKey(float sx, float sy, float dx, float dy)
+        {
+            if (!playing) return -1;
+            int player = sx < Screen.width * 0.5f ? 0 : 1;
+            Btn dir = Mathf.Abs(dx) > Mathf.Abs(dy) ? (dx > 0f ? Btn.Right : Btn.Left) : (dy > 0f ? Btn.Down : Btn.Up);
+            return PlayerKeys[player][(int)dir];
         }
 
         // ------------------------------------------------------------------------------------------------
@@ -204,6 +177,7 @@ namespace GrannyChaos
 
         private void OnGUI()
         {
+            InputLog.DrawOverlay(); // only when the input log is enabled (editor, dev builds, ?inputlog)
             if (!Visible || Event.current.type != EventType.Repaint) return;
             int u = ArtScale();
             Color old = GUI.color;
@@ -213,7 +187,7 @@ namespace GrannyChaos
                 {
                     Btn btn = (Btn)b;
                     Rect r = ButtonRect(pl, btn);
-                    bool pressed = Time.unscaledTime - pressedAt[pl, b] < PressFlash;
+                    bool pressed = GameKeys.GetKey((KeyCode)PlayerKeys[pl][b]); // held by a finger or the keyboard
                     if (pressed) r.y += u; // sinks one art pixel
                     GUI.color = new Color(1f, 1f, 1f, pressed ? PressedAlpha : IdleAlpha);
                     GUI.DrawTexture(r, TextureFor(pl, btn));

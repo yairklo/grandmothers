@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using GrannyChaos;
 using UnityEngine;
 using UnityEngine.UI;
 using Random = UnityEngine.Random;
@@ -49,12 +50,6 @@ public class GameController : MonoBehaviour
     public bool IsGameOver => isGameOver;
     public Grandmother[] Grandmothers => grandmothers;
     public int LaneCount => MaxCars;
-
-    /// <summary>
-    /// Set by TouchControls when the screen is tapped: starts a match on the title screen (like any key) and returns to
-    /// the title from the win screen (like Space). Consumed on the next Update.
-    /// </summary>
-    public static bool TouchTapPending;
 
     /// <summary>Raised when a match begins (any key on the title screen).</summary>
     public static event Action MatchStarted;
@@ -173,11 +168,9 @@ public class GameController : MonoBehaviour
 
     private void Update()
     {
-        bool tap = TouchTapPending;
-        TouchTapPending = false;
-
-        if (((Input.GetKey(KeyCode.Space) || tap) && isGameOver) || 
-            (Input.GetKey(KeyCode.Escape) && isGameRunning))
+        // Keys come from GameKeys: the keyboard, or touch (a tap on the title/win screen holds Space).
+        if ((GameKeys.GetKey(KeyCode.Space) && isGameOver) || 
+            (GameKeys.GetKey(KeyCode.Escape) && isGameRunning))
         {
             
             StartCoroutine(FadeOut(crossTheRoad));
@@ -198,7 +191,7 @@ public class GameController : MonoBehaviour
             return;
         }
 
-        if (Input.GetKeyDown(KeyCode.Escape) && !isGameRunning) 
+        if (GameKeys.GetKeyDown(KeyCode.Escape) && !isGameRunning) 
         {
             Application.Quit();
             #if UNITY_EDITOR
@@ -207,7 +200,7 @@ public class GameController : MonoBehaviour
         }
         
         
-        if ((Input.anyKeyDown || tap) && !isGameRunning)
+        if (GameKeys.AnyKeyDown && !isGameRunning)
         {
             StartCoroutine(FadeOut(imageStartGame));
             StartCoroutine(FadeInOut(crossTheRoad));
@@ -220,6 +213,7 @@ public class GameController : MonoBehaviour
             }*/
 
             isGameRunning = true;
+            InputLog.Reset();
             if (MatchStarted != null) MatchStarted();
         }
 
