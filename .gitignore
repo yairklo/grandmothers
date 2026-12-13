@@ -78,3 +78,4 @@ crashlytics-build.properties
 Tools~/**/bin/
 Tools~/**/obj/
 Tools~/.cache/
+!Tools~/**/*.csproj

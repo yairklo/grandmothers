@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Offline compile check for the game scripts, no Unity install needed.
+    Compiles Assets/Scripts/** against the UnityEngine 2021.3 reference assemblies
+    (NuGet package UnityEngine.Modules) with C# 9 on the net48 profile.
+    UnityEngine.UI is replaced by a tiny stub (UiStub/) because it ships as a Unity package, not on NuGet.
+    Run: ./compile-check.sh
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>Assembly-CSharp</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <NoWarn>CS0414;CS0649;CS0169;CS0219</NoWarn>
+    <UnityModulesDir Condition="'$(UnityModulesDir)' == ''">$(MSBuildProjectDirectory)/../.cache/unity-modules</UnityModulesDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/Scripts/**/*.cs" />
+    <Compile Include="UiStub/*.cs" />
+    <Reference Include="$(UnityModulesDir)/*.dll" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
