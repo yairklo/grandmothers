@@ -40,6 +40,50 @@ public class GameController : MonoBehaviour
     private bool isGameRunning;
     private bool isGameOver;
 
+    // ---- Chaos hooks -------------------------------------------------------------------------------
+    public static GameController Instance { get; private set; }
+
+    /// <summary>True once Start() has built the cars and found the grannies.</summary>
+    public bool IsReady { get; private set; }
+    public bool IsGameRunning => isGameRunning;
+    public bool IsGameOver => isGameOver;
+    public Grandmother[] Grandmothers => grandmothers;
+    public int LaneCount => MaxCars;
+
+    /// <summary>Raised when a match begins (any key on the title screen).</summary>
+    public static event Action MatchStarted;
+    /// <summary>Raised when a granny crosses (winner id 1 or 2) or the players bail out to the title (0).</summary>
+    public static event Action<int> MatchEnded;
+
+    private void Awake()
+    {
+        Instance = this;
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
+
+    /// <summary>World X of a traffic lane (0..9).</summary>
+    public float LaneX(int lane)
+    {
+        return carsPos[Mathf.Clamp(lane, 0, MaxCars - 1)];
+    }
+
+    public bool LaneGoesUp(int lane)
+    {
+        return carsDirections[Mathf.Clamp(lane, 0, MaxCars - 1)].Equals("up");
+    }
+
+    /// <summary>Adds one more car to a lane (used by the escalating-traffic ramp). Returns the new, inactive car.</summary>
+    public Car SpawnExtraCar(int lane)
+    {
+        Car car = SpawnCar(lane, Random.Range(0f, 14f));
+        car.WrapStagger = 10f;
+        return car;
+    }
+
 
     static void LoadCarsSprites()
     {
@@ -63,28 +107,7 @@ public class GameController : MonoBehaviour
         // Screen.SetResolution(1920, 1080, true);
 
         for (int i = 0; i < MaxCars; i++)
-        {
-            var curPos = carsDirections[i].Equals("up")
-                ? new Vector2(carsPos[i], -fieldLimit)
-                : new Vector2(carsPos[i], fieldLimit);
-            Quaternion carDirection = carsDirections[i].Equals("up")
-                ? Quaternion.AngleAxis(180, Vector3.right)
-                : Quaternion.identity;
-
-            GameObject temp =
-                Instantiate(Resources.Load("Car"), curPos, carDirection, carsParent.transform) as GameObject;
-            if (temp == null)
-            {
-                throw new NullReferenceException("Car Prefab Not Found!");
-            }
-
-            temp.GetComponent<SpriteRenderer>().sprite = CarsTypes[Random.Range(0, NumCarsTypes)];
-
-            cars[i] = temp.GetComponent<Car>();
-            cars[i].SetDirection(carsDirections[i]);
-            cars[i].SetDirection(carsDirections[i].Equals("up") ? Vector3.up : Vector3.down);
-            cars[i].SetId(i);
-        }
+            cars[i] = SpawnCar(i, 0f);
 
         startGameCanvas = transform.GetChild(0).gameObject;
         imageStartGame = startGameCanvas.GetComponent<Transform>().GetChild(0).GetComponent<Image>();
@@ -103,6 +126,33 @@ public class GameController : MonoBehaviour
             players.transform.GetChild(0).GetComponent<Grandmother>(),
             players.transform.GetChild(1).GetComponent<Grandmother>()
         };
+        IsReady = true;
+    }
+
+    // Builds one car for a lane. Lane entry is the field edge the lane's cars drive in from.
+    private Car SpawnCar(int i, float extraDistance)
+    {
+        var curPos = carsDirections[i].Equals("up")
+            ? new Vector2(carsPos[i], -fieldLimit - extraDistance)
+            : new Vector2(carsPos[i], fieldLimit + extraDistance);
+        Quaternion carDirection = carsDirections[i].Equals("up")
+            ? Quaternion.AngleAxis(180, Vector3.right)
+            : Quaternion.identity;
+
+        GameObject temp =
+            Instantiate(Resources.Load("Car"), curPos, carDirection, carsParent.transform) as GameObject;
+        if (temp == null)
+        {
+            throw new NullReferenceException("Car Prefab Not Found!");
+        }
+
+        temp.GetComponent<SpriteRenderer>().sprite = CarsTypes[Random.Range(0, NumCarsTypes)];
+
+        Car car = temp.GetComponent<Car>();
+        car.SetDirection(carsDirections[i]);
+        car.SetDirection(carsDirections[i].Equals("up") ? Vector3.up : Vector3.down);
+        car.SetId(i);
+        return car;
     }
 
     public float GetFieldLimit()
@@ -132,8 +182,10 @@ public class GameController : MonoBehaviour
 
             StartCoroutine(FadeIn(imageStartGame));
 
+            bool wasRunning = isGameRunning;
             isGameRunning = false;
             isGameOver = false;
+            if (wasRunning && MatchEnded != null) MatchEnded(0);
             return;
         }
 
@@ -159,12 +211,14 @@ public class GameController : MonoBehaviour
             }*/
 
             isGameRunning = true;
+            if (MatchStarted != null) MatchStarted();
         }
 
         if (grandmothers[0].WhoWon() == 1 && !isGameOver)
         {
             winningSound.Play();
             isGameOver = true;
+            if (MatchEnded != null) MatchEnded(1);
             /*foreach (var car in cars)
                 car.EndGame();*/
             StartCoroutine(FadeIn(imagePlayer1Won));
@@ -173,6 +227,7 @@ public class GameController : MonoBehaviour
         {
             winningSound.Play();
             isGameOver = true;
+            if (MatchEnded != null) MatchEnded(2);
             /*foreach (var car in cars)
                 car.EndGame();*/
             StartCoroutine(FadeIn(imagePlayer2Won));

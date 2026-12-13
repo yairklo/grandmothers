@@ -1,0 +1,153 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d295112f0f34c6fa3b8786d51cde57c, type: 3}
+  m_Name: ChaosSettings
+  m_EditorClassIdentifier: 
+  chaosEnabled: 1
+  pickupsEnabled: 1
+  eventsEnabled: 1
+  startGraceSeconds: 3.75
+  rampDuration: 75
+  rampExponent: 1.2
+  stageThresholds:
+  - 0.2
+  - 0.4
+  - 0.6
+  - 0.8
+  stageNames:
+  - CALM
+  - BUSY
+  - RUSH HOUR
+  - MAYHEM
+  - TOTAL CHAOS
+  extraCarsAtMax: 8
+  carSpeedMultiplierAtMax: 1.8
+  carRespawnDelay: 2.5
+  firstPickupDelay: 4
+  pickupIntervalStart: 8
+  pickupIntervalAtMax: 2.5
+  pickupIntervalJitter: 0.3
+  maxPickupsStart: 2
+  maxPickupsAtMax: 6
+  pickupLifetime: 14
+  pickupGrabRadius: 2.7
+  islandSpawnChance: 0.25
+  pickups:
+  - kind: 0
+    enabled: 1
+    weight: 1.2
+    duration: 9
+    minChaos: 0
+  - kind: 1
+    enabled: 1
+    weight: 1.2
+    duration: 12
+    minChaos: 0
+  - kind: 2
+    enabled: 1
+    weight: 1.2
+    duration: 10
+    minChaos: 0
+  - kind: 3
+    enabled: 1
+    weight: 1.0
+    duration: 8
+    minChaos: 0
+  - kind: 4
+    enabled: 1
+    weight: 0.8
+    duration: 9
+    minChaos: 0.1
+  - kind: 5
+    enabled: 1
+    weight: 0.7
+    duration: 5
+    minChaos: 0.15
+  - kind: 6
+    enabled: 1
+    weight: 0.8
+    duration: 3
+    minChaos: 0.25
+  - kind: 7
+    enabled: 1
+    weight: 0.8
+    duration: 6
+    minChaos: 0.2
+  - kind: 8
+    enabled: 1
+    weight: 0.8
+    duration: 6
+    minChaos: 0.3
+  spreadCount: 5
+  spreadAngle: 13
+  speedBoostHopMultiplier: 1.7
+  magnetRadius: 18
+  magnetPullSpeed: 16
+  shieldHits: 2
+  slowMoScale: 0.5
+  wildArrowSpeedFactor: 3.3
+  firstEventChaos: 0.15
+  eventIntervalStart: 25
+  eventIntervalAtMax: 10
+  eventIntervalJitter: 0.25
+  eventTelegraphSeconds: 1.5
+  events:
+  - kind: 0
+    enabled: 1
+    weight: 1
+    duration: 10
+    minChaos: 0.2
+  - kind: 1
+    enabled: 1
+    weight: 0.8
+    duration: 10
+    minChaos: 0.25
+  - kind: 2
+    enabled: 1
+    weight: 1
+    duration: 9
+    minChaos: 0.35
+  - kind: 3
+    enabled: 1
+    weight: 0.9
+    duration: 9
+    minChaos: 0.4
+  - kind: 4
+    enabled: 1
+    weight: 1
+    duration: 1
+    minChaos: 0.15
+  - kind: 5
+    enabled: 1
+    weight: 0.9
+    duration: 8
+    minChaos: 0.5
+  - kind: 6
+    enabled: 1
+    weight: 0.7
+    duration: 10
+    minChaos: 0.55
+  dayNightEnabled: 1
+  dayNightMode: 0
+  cycleSeconds: 60
+  startPhase: 0
+  maxDarkness: 0.62
+  nightTint: {r: 0.05, g: 0.08, b: 0.26, a: 1}
+  duskTint: {r: 0.95, g: 0.42, b: 0.12, a: 1}
+  duskStrength: 0.3
+  lightIntensity: 0.85
+  headlightColor: {r: 1, g: 0.93, b: 0.62, a: 1}
+  roundFadeSeconds: 2.5
+  screenShake: 1
+  hitStopSeconds: 0.07
+  sfxVolume: 0.8
+  explosionClip: {fileID: 8300000, guid: c6c128cad614ff84b8a93740fc25fba4, type: 3}

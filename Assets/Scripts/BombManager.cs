@@ -10,16 +10,28 @@ public class BombManager : MonoBehaviour
     private const float Speed = 20;
     private Grandmother parentGrandma;
     private int id;
-    
+
+    // Chaos hooks
+    private bool hasPresetDirection;   // set by Grandmother.Fire (needed for spread throws, see Start)
+    private bool carBuster;            // "Car Buster" power: this throw blows up cars it touches
+    private const float CarHitRadius = 1.3f;
+    private static readonly Collider2D[] HitBuffer = new Collider2D[16];
+
     // Start is called before the first frame update
     void Start()
     {
         t = GetComponent<Transform>();
         Transform parent = t.parent;
         parentGrandma = parent.GetComponent<Grandmother>();
-        direction = parentGrandma.GetPointerPosition() - parent.position;
-        direction = direction.normalized;
+        if (!hasPresetDirection)
+        {
+            direction = parentGrandma.GetPointerPosition() - parent.position;
+            direction = direction.normalized;
+        }
         t.SetParent(parentGrandma.GetBombParent().transform);
+        // Thrown items are drawn above the night overlay so they stay visible after dark.
+        SpriteRenderer sr = GetComponent<SpriteRenderer>();
+        if (sr != null) sr.sortingOrder = 8;
     }
 
     // Update is called once per frame
@@ -27,11 +39,29 @@ public class BombManager : MonoBehaviour
     {
         t.position += direction * (Speed * Time.deltaTime);
         t.Rotate(Vector3.forward, 0.8f);
+        if (carBuster) BustCars();
+    }
+
+    // Car Buster: blow up any car overlapping this throw. The throw keeps flying (it can chain through traffic).
+    private void BustCars()
+    {
+        int n = Physics2D.OverlapCircleNonAlloc(t.position, CarHitRadius, HitBuffer);
+        for (int i = 0; i < n; i++)
+        {
+            Car car = HitBuffer[i].GetComponent<Car>();
+            if (car != null && car.IsAlive) car.Explode(shooterId);
+        }
+    }
+
+    public void SetCarBuster(bool value)
+    {
+        carBuster = value;
     }
 
     public void SetDirection(Vector3 other)
     {
         direction = other;
+        hasPresetDirection = true;
     }
 
     public int GetId()

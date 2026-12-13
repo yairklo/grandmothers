@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using GrannyChaos;
 using UnityEngine;
 using Random = UnityEngine.Random;
 using RandomS = System.Random;
@@ -64,6 +65,30 @@ public class Grandmother : MonoBehaviour
     public Animator animator;
     private bool isLongPress;
 
+    // ---- Chaos hooks -------------------------------------------------------------------------------
+    /// <summary>Seconds the grannies are held at the start line after a match begins.</summary>
+    public const float StartLockSeconds = 3.75f;
+
+    private IGrannyInput input;
+    private GrannyPowers powers;
+
+    public int Id => id;
+    public bool IsBeaten => isBeaten;
+    public GrannyPowers Powers => powers;
+    public SpriteRenderer BodyRenderer => spriteRenderer;
+    public Transform PointerTransform => pointer;
+    public Vector3 StartPosition => startPosition;
+
+    public void PlayDizzySound()
+    {
+        if (dizzySound != null) dizzySound.Play();
+    }
+
+    public void PlayConfusedSound()
+    {
+        if (confusedSound != null) confusedSound.Play();
+    }
+
     static void LoadSprites()
     {
         _bombsTypes = Resources.LoadAll<GameObject>(BombsFolder);
@@ -84,6 +109,18 @@ public class Grandmother : MonoBehaviour
         // Taking Components from this GameObject
         t = GetComponent<Transform>();
         spriteRenderer = GetComponent<SpriteRenderer>();
+
+        // Commands come from an IGrannyInput (keyboard by default) so touch controls or a bot can replace it.
+        input = GetComponent<IGrannyInput>();
+        if (input == null)
+        {
+            KeyboardGrannyInput keyboard = gameObject.AddComponent<KeyboardGrannyInput>();
+            keyboard.Configure(id);
+            input = keyboard;
+        }
+        powers = GetComponent<GrannyPowers>();
+        if (powers == null) powers = gameObject.AddComponent<GrannyPowers>();
+        powers.Init(this);
 
         // The Grandma is looking right or left (in the beginning)
         isTurnRight = id == 1;
@@ -122,9 +159,12 @@ public class Grandmother : MonoBehaviour
 
     void Update()
     {
+        GrannyInputFrame frame = input.Poll();
+        bool frozen = powers.IsFrozen;
         if (!isBeaten)
         {
-            SetMoveDirection();
+            if (frozen) moveDirection = Vector3.zero;
+            else SetMoveDirection(frame);
             PointerMove();
         }
         fireCoolDown -= Time.deltaTime;
@@ -132,11 +172,9 @@ public class Grandmother : MonoBehaviour
         float temp = (FireCoolDownMax - fireCoolDown) / FireCoolDownMax;
         loadingBombsPercentage = isBeaten ? 0 : temp >= 1 ? 1 : temp;
 
-        bool blueFired = id == 1 && Input.GetKeyDown(KeyCode.G);
-        bool redFired = id == 2 && Input.GetKeyDown(KeyCode.L);
-        if ((blueFired || redFired) && curBombs < MaxBombs && loadingBombsPercentage >= 1.0f)
+        if (frame.fire && !frozen && curBombs < MaxBombs && loadingBombsPercentage >= 1.0f)
             Fire();
-        
+
     }
 
 
@@ -194,10 +232,9 @@ public class Grandmother : MonoBehaviour
 
     private void PointerMove()
     {
-        if (pointerIsUnderControl)
-            pointer.RotateAround(t.position, Vector3.forward, PointerSpeed * Time.deltaTime);
-        else
-            pointer.RotateAround(t.position, Vector3.forward, PointerSpeedLoseControl * Time.deltaTime);
+        float speedNow = pointerIsUnderControl ? PointerSpeed : PointerSpeedLoseControl;
+        speedNow *= powers.PointerSpeedFactor; // wild-arrow curse: faster and randomly reversing
+        pointer.RotateAround(t.position, Vector3.forward, speedNow * Time.deltaTime);
     }
     
 
@@ -221,16 +258,41 @@ public class Grandmother : MonoBehaviour
     private void Fire()
     {
         throwSound.Play();
-        int i = Random.Range(0, MaxBombs);
-        while (bombs[i].gameObject.activeInHierarchy)
-            i = Random.Range(0, MaxBombs);
+        int wanted = powers.SpreadCount; // 1 normally, a fan with the shotgun power
+        Vector3 aim = (GetPointerPosition() - t.position).normalized;
+        int fired = 0;
+        for (int n = 0; n < wanted; n++)
+        {
+            int i = FindFreeBomb();
+            if (i < 0) break;
 
-        bombs[i].transform.position = GetPointerPosition();
-        bombs[i].SetDirection((GetPointerPosition() - t.position).normalized);
-        StartCoroutine(DelayForShootingAnimator(i));
-        curBombs++;
-        fireCoolDown = fireCollDownTime;
+            Vector3 dir = Quaternion.AngleAxis(powers.SpreadAngleFor(n, wanted), Vector3.forward) * aim;
+            bombs[i].transform.position = GetPointerPosition();
+            bombs[i].SetDirection(dir);
+            bombs[i].SetCarBuster(powers.CarBusterActive);
+            StartCoroutine(DelayForShootingAnimator(i));
+            curBombs++;
+            fired++;
+        }
+
+        if (fired > 0)
+        {
+            fireCoolDown = fireCollDownTime;
+            powers.OnFired(fired);
+        }
         // throwSound.Stop();
+    }
+
+    // Random free slot in the bomb pool, or -1 when every item is in flight.
+    private int FindFreeBomb()
+    {
+        int start = Random.Range(0, MaxBombs);
+        for (int k = 0; k < MaxBombs; k++)
+        {
+            int i = (start + k) % MaxBombs;
+            if (!bombs[i].gameObject.activeInHierarchy) return i;
+        }
+        return -1;
     }
 
     public GameObject GetBombParent()
@@ -287,23 +349,20 @@ public class Grandmother : MonoBehaviour
         curBombs += other;
     }
 
-    private void SetMoveDirection()
+    private void SetMoveDirection(GrannyInputFrame frame)
     {
-        if ((id == 1 && Input.GetKeyDown(KeyCode.W)) || (id == 2 && Input.GetKeyDown(KeyCode.UpArrow)))
-            MoveUp();
-        if ((id == 1 && Input.GetKeyDown(KeyCode.S)) || (id == 2 && Input.GetKeyDown(KeyCode.DownArrow)))
-            MoveDown();
-        if ((id == 1 && Input.GetKeyDown(KeyCode.D)) || (id == 2 && Input.GetKeyDown(KeyCode.RightArrow)))
-            MoveRight();
-        if ((id == 1 && Input.GetKeyDown(KeyCode.A)) || (id == 2 && Input.GetKeyDown(KeyCode.LeftArrow)))
-            MoveLeft();
+        if (powers.ReverseControls) frame = GrannyInputFrame.Reversed(frame);
+        if (frame.up) MoveUp();
+        if (frame.down) MoveDown();
+        if (frame.right) MoveRight();
+        if (frame.left) MoveLeft();
     }
     
 
     private IEnumerator Move()
     {
         yield return new WaitForSeconds(movementTime);
-        t.position += moveDirection * movementDistance;
+        t.position += moveDirection * (movementDistance * powers.HopMultiplier);
         // Debug.Log("move");
         moveDirection = Vector3.zero;
         StartCoroutine(Move());
@@ -320,6 +379,7 @@ public class Grandmother : MonoBehaviour
 
     private void HitByBomb(int bombId)
     {
+        if (powers.TryAbsorbBombHit()) return; // shield
         switch (bombId)
         {
             /*case FreezeInPlace:
@@ -415,6 +475,7 @@ public class Grandmother : MonoBehaviour
     {
         if (collision.collider.name.StartsWith("Car"))
         {
+            if (powers.TryAbsorbCarHit(collision.collider)) return; // shield
             hitByCarSound.Play();
             // return to last island
             ReturnLastIsland(collision.gameObject.GetComponent<Car>().GetId());
@@ -449,6 +510,7 @@ public class Grandmother : MonoBehaviour
 
     public void StartGame()
     {
+        if (powers != null) powers.ClearAll();
         t.position = startPosition;
         StartCoroutine(Stay());
         if (isTurnRight && id == 2 || !isTurnRight && id == 1)
@@ -473,7 +535,7 @@ public class Grandmother : MonoBehaviour
 
     private IEnumerator Stay()
     {
-        for (float i = 3.75f; i >= 0; i -= Time.deltaTime)
+        for (float i = StartLockSeconds; i >= 0; i -= Time.deltaTime)
         {
             t.position = startPosition;
             moveDirection = Vector3.zero;
