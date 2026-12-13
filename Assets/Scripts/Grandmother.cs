@@ -524,6 +524,7 @@ public class Grandmother : MonoBehaviour
         {
             bombs[i].gameObject.SetActive(false);
         }
+        curBombs = 0; // items that were still flying when the last match ended no longer count against the limit
         fireCoolDown = 0.8f;
         isBeaten = false;
         isUnderControl = true;

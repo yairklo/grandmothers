@@ -144,22 +144,26 @@ namespace GrannyChaos
 
         private void OnMatchEnded(int winner)
         {
-            if (!inMatch) return;
-            inMatch = false;
-            released = false;
-            EndEvent();
-            ClearPickups(true);
-            ClearGrannyPowers();
-            RestoreTime();
-            slowFactor = 1f;
+            if (inMatch)
+            {
+                inMatch = false;
+                released = false;
+                EndEvent();
+                ClearPickups(true);
+                ClearGrannyPowers();
+                RestoreTime();
+                slowFactor = 1f;
+            }
+
             if (winner == 0)
             {
-                ResetWorld(true); // back to the title screen: calm, day, original traffic
+                // Back on the title screen (also reached from the win screen): calm, day, original traffic.
+                ResetWorld(true);
                 dayNight.ResetToDay();
             }
             else
             {
-                Car.GlobalSpeedMultiplier = 1f;
+                Car.GlobalSpeedMultiplier = 1f; // win screen: traffic keeps driving, just not at chaos speed
             }
         }
 

@@ -109,7 +109,7 @@ The ramp defaults are a guess about how long matches last (roughly 40 to 90 s). 
 
 | File | Change |
 |---|---|
-| `Grandmother.cs` | Input via `IGrannyInput`; hooks for freeze / reversed controls / hop length / wild arrow / spread throw / shield; fixed a latent infinite loop when picking a free item from the pool; `StartGame()` clears powers. |
+| `Grandmother.cs` | Input via `IGrannyInput`; hooks for freeze / reversed controls / hop length / wild arrow / spread throw / shield; fixed a latent infinite loop when picking a free item from the pool and a leak of the in-flight counter across matches; `StartGame()` clears powers. |
 | `Car.cs` | Registry of active cars, global speed multiplier, `Explode()`/respawn, wrap-around that also works for reversed cars, scale hook. Behaviour with chaos disabled is identical. |
 | `BombManager.cs` | Car-buster overlap test; a pre-set direction is no longer overwritten in `Start()` (needed for spread throws). Items are drawn above the night overlay. |
 | `GameController.cs` | `MatchStarted` / `MatchEnded` events, state accessors, car spawning factored into `SpawnCar`, `SpawnExtraCar` for the traffic ramp. |
