@@ -14,11 +14,23 @@ namespace GrannyChaos
         // Sorting orders. The scene uses 0..3 for the world and 10 for the "cross the road" splash.
         private const int OverlayOrder = 4, LightOrder = 6, GrannyNightOrder = 7, PointerNightOrder = 8;
 
+        // Two headlight beams (front-left / front-right lamps) and two tail lights (rear corners) per car.
         private class CarRig
         {
-            public SpriteRenderer cone, glow, tail;
+            public SpriteRenderer[] beams = new SpriteRenderer[2];
+            public SpriteRenderer[] tails = new SpriteRenderer[2];
             public Transform root;
         }
+
+        // Lamp positions in the car sprite's local space (car sprites are 180 px at PPU 20 = 9 units, pivot centred;
+        // the body is drawn slightly left of centre). Measured from the yellow lamp pixels of the original car art.
+        // The pair at the end the car is driving towards is used for headlights, the other pair for tail lights.
+        private static readonly float[] LampXBottom = { -1.97f, 1.02f };
+        private static readonly float[] LampXTop = { -1.775f, 0.825f };
+        private const float LampYBottom = -3.34f, LampYTop = 3.555f;
+
+        private Sprite beamSprite, tailSprite, lanternSprite;
+        private float beamScale, tailScale, lanternScale;
 
         private ChaosSettings s;
         private Transform root;
@@ -49,6 +61,13 @@ namespace GrannyChaos
             s = settings;
         }
 
+        private void RefreshLightScales()
+        {
+            float len = Mathf.Max(1f, s.headlightBeamLength);
+            beamScale = beamSprite != null ? ArtKit.ScaleFor(beamSprite, len) : len;
+            tailScale = tailSprite != null ? ArtKit.ScaleFor(tailSprite, 1.0f) : 1.4f;
+        }
+
         private void Awake()
         {
             PhaseLabel = "DAY";
@@ -56,11 +75,17 @@ namespace GrannyChaos
             root.SetParent(transform, false);
             overlay = MakeSr("NightOverlay", ProcArt.Square(), OverlayOrder);
             overlay.enabled = false;
+            // Restyled pixel-art lights, or the procedural soft shapes if a sprite is missing.
+            beamSprite = ArtKit.Get(ArtKit.FxHeadlight);
+            tailSprite = ArtKit.Get(ArtKit.FxTaillight);
+            lanternSprite = ArtKit.Get(ArtKit.FxLantern);
+            lanternScale = lanternSprite != null ? ArtKit.ScaleFor(lanternSprite, 13f) : 15f;
+
             lanterns = new SpriteRenderer[2];
             for (int i = 0; i < 2; i++)
             {
-                lanterns[i] = MakeSr("Lantern" + i, ProcArt.SoftCircle(), LightOrder);
-                lanterns[i].transform.localScale = Vector3.one * 15f;
+                lanterns[i] = MakeSr("Lantern" + i, lanternSprite != null ? lanternSprite : ProcArt.SoftCircle(), LightOrder);
+                lanterns[i].transform.localScale = Vector3.one * lanternScale;
                 lanterns[i].enabled = false;
             }
         }
@@ -148,6 +173,7 @@ namespace GrannyChaos
             float nightK = NightFactor;
             float k = nightK * s.lightIntensity;
             Color lightColor = s.headlightColor;
+            RefreshLightScales();
             UpdateCarLights(k, lightColor);
             UpdateGrannies(nightK, k);
         }
@@ -170,26 +196,42 @@ namespace GrannyChaos
                 if (!show) continue;
 
                 Vector3 dir = car.Direction;
-                Vector3 pos = car.transform.position;
-                float size = car.transform.localScale.x;
-                float rot = dir.y > 0f ? 0f : 180f;
+                Transform ct = car.transform;
+                float size = ct.localScale.x;
+                bool frontIsLocalUp = Vector3.Dot(dir, ct.up) > 0f;
+                float[] frontX = frontIsLocalUp ? LampXTop : LampXBottom, rearX = frontIsLocalUp ? LampXBottom : LampXTop;
+                float frontY = frontIsLocalUp ? LampYTop : LampYBottom, rearY = frontIsLocalUp ? LampYBottom : LampYTop;
+                Quaternion beamRot = Quaternion.Euler(0f, 0f, dir.y > 0f ? 0f : 180f); // the beam art points up
 
-                rig.cone.transform.position = pos + dir * (3.2f * size);
-                rig.cone.transform.rotation = Quaternion.Euler(0f, 0f, rot);
-                rig.cone.transform.localScale = new Vector3(8.5f * size, 15f * size, 1f);
                 Color c = lightColor;
-                c.a = 0.62f * k;
-                rig.cone.color = c;
+                c.a = (beamSprite != null ? 0.55f : 0.5f) * k;
+                Color tc = tailSprite != null ? new Color(1f, 1f, 1f, 0.9f * k) : new Color(1f, 0.12f, 0.1f, 0.7f * k);
+                for (int side = 0; side < 2; side++)
+                {
+                    Vector3 lamp = ct.TransformPoint(new Vector3(frontX[side], frontY, 0f));
+                    lamp.z = 0f;
+                    SpriteRenderer b = rig.beams[side];
+                    b.transform.rotation = beamRot;
+                    if (beamSprite != null)
+                    {
+                        // fx_headlight's apex sits below the centre of its cell: shift so the apex is on the lamp.
+                        b.transform.position = lamp + dir * (ArtKit.HeadlightApexOffset * beamScale * size);
+                        b.transform.localScale = Vector3.one * (beamScale * size);
+                    }
+                    else
+                    {
+                        b.transform.position = lamp; // procedural cone: pivot at the apex
+                        b.transform.localScale = new Vector3(0.45f * beamScale * size, beamScale * size, 1f);
+                    }
+                    b.color = c;
 
-                rig.glow.transform.position = pos + dir * (4.2f * size);
-                rig.glow.transform.localScale = Vector3.one * (6.2f * size);
-                Color g = lightColor;
-                g.a = 0.5f * k;
-                rig.glow.color = g;
-
-                rig.tail.transform.position = pos - dir * (3.8f * size);
-                rig.tail.transform.localScale = Vector3.one * (3.4f * size);
-                rig.tail.color = new Color(1f, 0.12f, 0.1f, 0.7f * k);
+                    Vector3 rear = ct.TransformPoint(new Vector3(rearX[side], rearY, 0f));
+                    rear.z = 0f;
+                    SpriteRenderer t = rig.tails[side];
+                    t.transform.position = rear;
+                    t.transform.localScale = Vector3.one * (tailScale * size);
+                    t.color = tc;
+                }
             }
         }
 
@@ -198,9 +240,12 @@ namespace GrannyChaos
             CarRig r = new CarRig();
             r.root = new GameObject("CarLights").transform;
             r.root.SetParent(root, false);
-            r.cone = MakeIn(r.root, "cone", ProcArt.Cone());
-            r.glow = MakeIn(r.root, "glow", ProcArt.SoftCircle());
-            r.tail = MakeIn(r.root, "tail", ProcArt.SoftCircle());
+            for (int side = 0; side < 2; side++)
+            {
+                string n = side == 0 ? "L" : "R";
+                r.beams[side] = MakeIn(r.root, "beam" + n, beamSprite != null ? beamSprite : ProcArt.Cone());
+                r.tails[side] = MakeIn(r.root, "tail" + n, tailSprite != null ? tailSprite : ProcArt.SoftCircle());
+            }
             return r;
         }
 
@@ -237,7 +282,7 @@ namespace GrannyChaos
 
                 lanterns[i].enabled = k > 0.01f;
                 lanterns[i].transform.position = new Vector3(g.transform.position.x, g.transform.position.y, 0f);
-                lanterns[i].color = new Color(1f, 0.9f, 0.65f, 0.42f * k);
+                lanterns[i].color = lanternSprite != null ? new Color(1f, 1f, 1f, 0.38f * k) : new Color(1f, 0.9f, 0.65f, 0.42f * k);
             }
         }
 

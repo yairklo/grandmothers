@@ -29,6 +29,9 @@ namespace GrannyChaos
         // visuals (separate root objects, never children of the granny: Grandmother relies on child order)
         private Transform fxRoot;
         private SpriteRenderer shieldSr, iceSr, magnetSr;
+        // Scale for one world unit of visible art (pixel-art sprites) or 1 (procedural fallback sprites).
+        private float shieldUnit = 1f, magnetUnit = 1f;
+        private bool shieldArt, iceArt;
         private SpriteRenderer[] iconSrs;
         private static readonly int KindCount = System.Enum.GetValues(typeof(PowerKind)).Length;
 
@@ -172,7 +175,6 @@ namespace GrannyChaos
             Vector3 p = transform.position;
             Juice.Ring(p, new Color(0.5f, 0.8f, 1f, 0.95f), 4f, 11f, 0.35f);
             Juice.Sparkles(p, new Color(0.5f, 0.8f, 1f), 12, 16f);
-            Juice.PopText(p + new Vector3(0f, 3f, 0f), "BLOCKED!", new Color(0.55f, 0.85f, 1f), 56);
             Juice.Play(Sfx.ShieldPop(), 0.9f);
             Juice.Shake(0.3f);
             if (shieldHitsLeft <= 0) Remove(PowerKind.Shield);
@@ -243,9 +245,11 @@ namespace GrannyChaos
             {
                 float pulse = 1f + 0.05f * Mathf.Sin(time * 7f);
                 shieldSr.transform.position = new Vector3(p.x, p.y, 0f);
-                shieldSr.transform.localScale = Vector3.one * 6.4f * pulse;
+                shieldSr.transform.localScale = Vector3.one * (6.4f * shieldUnit * pulse);
                 float low = Remaining(PowerKind.Shield) < 2f ? (Mathf.Sin(time * 22f) > 0f ? 1f : 0.3f) : 1f;
-                Color c = shieldHitsLeft <= 1 ? new Color(0.7f, 0.85f, 1f, 0.9f) : new Color(0.3f, 0.65f, 1f, 0.9f);
+                Color c;
+                if (shieldArt) c = shieldHitsLeft <= 1 ? new Color(1f, 1f, 1f, 0.55f) : Color.white; // paler on the last hit
+                else c = shieldHitsLeft <= 1 ? new Color(0.7f, 0.85f, 1f, 0.9f) : new Color(0.3f, 0.65f, 1f, 0.9f);
                 c.a *= low;
                 shieldSr.color = c;
             }
@@ -257,7 +261,7 @@ namespace GrannyChaos
             {
                 iceSr.transform.position = new Vector3(p.x, p.y, 0f);
                 float a = 0.55f + 0.1f * Mathf.Sin(time * 9f);
-                iceSr.color = new Color(0.62f, 0.9f, 1f, a);
+                iceSr.color = iceArt ? new Color(1f, 1f, 1f, 0.85f) : new Color(0.62f, 0.9f, 1f, a);
             }
 
             // magnet field
@@ -268,7 +272,7 @@ namespace GrannyChaos
                 float r = ChaosDirector.CurrentSettings.magnetRadius;
                 float k = Mathf.Repeat(time * 0.9f, 1f);
                 magnetSr.transform.position = new Vector3(p.x, p.y, 0f);
-                magnetSr.transform.localScale = Vector3.one * (r * 2f * (1.05f - 0.25f * k));
+                magnetSr.transform.localScale = Vector3.one * (r * 2f * (1.05f - 0.25f * k) * magnetUnit);
                 magnetSr.color = new Color(1f, 0.3f, 0.35f, 0.35f * k);
             }
 
@@ -318,15 +322,26 @@ namespace GrannyChaos
         {
             fxRoot = new GameObject("GrannyFx_P" + granny.Id).transform;
 
-            shieldSr = MakeSr("Shield", ProcArt.Ring(), 9);
-            iceSr = MakeSr("Ice", ProcArt.Square(), 9);
-            iceSr.transform.localScale = new Vector3(3.6f, 4.8f, 1f);
-            magnetSr = MakeSr("MagnetField", ProcArt.Ring(), 6);
+            Sprite shield = ArtKit.Get(ArtKit.FxShield);
+            shieldArt = shield != null;
+            shieldSr = MakeSr("Shield", shieldArt ? shield : ProcArt.Ring(), 9);
+            shieldUnit = shieldArt ? ArtKit.ScaleFor(shield, 1f) : 1f;
+
+            Sprite ice = ArtKit.Get(ArtKit.FxIce);
+            iceArt = ice != null;
+            iceSr = MakeSr("Ice", iceArt ? ice : ProcArt.Square(), 9);
+            iceSr.transform.localScale = iceArt ? Vector3.one * ArtKit.ScaleFor(ice, 4.8f) : new Vector3(3.6f, 4.8f, 1f);
+
+            Sprite ring = ArtKit.Get(ArtKit.FxShockwave);
+            magnetSr = MakeSr("MagnetField", ring != null ? ring : ProcArt.Ring(), 6);
+            magnetUnit = ring != null ? ArtKit.ScaleFor(ring, 1f) : 1f;
 
             iconSrs = new SpriteRenderer[KindCount];
             foreach (PowerKind k in System.Enum.GetValues(typeof(PowerKind)))
             {
-                SpriteRenderer sr = MakeSr("Icon_" + k, ProcArt.Icon(k, 1.5f), 12);
+                Sprite art = ArtKit.PickupIcon(k);
+                SpriteRenderer sr = MakeSr("Icon_" + k, art != null ? art : ProcArt.Icon(k, 1.5f), 12);
+                if (art != null) sr.transform.localScale = Vector3.one * 0.5f; // badge at half size: ~1.4 units
                 iconSrs[(int)k] = sr;
             }
         }

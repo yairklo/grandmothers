@@ -409,7 +409,6 @@ namespace GrannyChaos
             Juice.Sparkles(at, col, 16, 20f);
             Juice.Shake(curse ? 0.3f : 0.15f);
             Juice.Play(curse ? Sfx.Curse() : Sfx.Pickup(), 0.9f);
-            Juice.PopText(target.transform.position + new Vector3(0f, 4.5f, 0f), PowerInfo.Title(kind), curse ? new Color(1f, 0.35f, 0.3f) : col, 62);
             if (curse)
             {
                 Juice.Ring(target.transform.position, new Color(1f, 0.3f, 0.3f, 0.8f), 2f, 12f, 0.5f);

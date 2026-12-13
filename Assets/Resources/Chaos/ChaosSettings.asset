@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9d295112f0f34c6fa3b8786d51cde57c, type: 3}
   m_Name: ChaosSettings
   m_EditorClassIdentifier: 
-  pickupsEnabled: 0
-  dayNightEnabled: 0
+  pickupsEnabled: 1
+  dayNightEnabled: 1
   trafficRampEnabled: 1
   trafficRampDelay: 20
   trafficRampSeconds: 360
@@ -89,14 +89,15 @@ MonoBehaviour:
   slowMoScale: 0.5
   wildArrowSpeedFactor: 3.3
   dayNightMode: 0
-  cycleSeconds: 60
+  cycleSeconds: 120
   startPhase: 0
   maxDarkness: 0.62
   nightTint: {r: 0.05, g: 0.08, b: 0.26, a: 1}
   duskTint: {r: 0.95, g: 0.42, b: 0.12, a: 1}
   duskStrength: 0.3
   lightIntensity: 0.85
-  headlightColor: {r: 1, g: 0.93, b: 0.62, a: 1}
+  headlightColor: {r: 1, g: 1, b: 1, a: 1}
+  headlightBeamLength: 8
   roundFadeSeconds: 2.5
   screenShake: 1
   hitStopSeconds: 0.07

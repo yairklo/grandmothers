@@ -3,13 +3,27 @@ using UnityEngine;
 namespace GrannyChaos
 {
     /// <summary>
-    /// IMGUI panels listing each player's active powers. Only added when pickups are enabled, and it draws nothing
-    /// until a granny actually holds a power. There is deliberately no traffic/chaos meter, clock, label or banner.
+    /// Minimal IMGUI HUD: a small panel in each player's bottom corner listing that granny's active powers (badge icon +
+    /// timer bar, no text), drawn with the restyled panel and timer-bar art at an integer pixel scale. Nothing is drawn
+    /// while a granny holds no power, and there is deliberately no traffic/chaos meter, clock, label or banner.
+    /// Only added when pickups are enabled. Falls back to flat boxes and procedural icons if the art is missing.
     /// </summary>
     public class ChaosHud : MonoBehaviour
     {
-        private static readonly Color PurpleTeam = new Color(0.78f, 0.55f, 1f);
-        private static readonly Color YellowTeam = new Color(1f, 0.88f, 0.3f);
+        private static readonly Color PurpleTeam = new Color32(177, 169, 219, 255);
+        private static readonly Color YellowTeam = new Color32(255, 235, 18, 255);
+
+        // Layout in art pixels (multiplied by GuiKit.PixelScale).
+        private const int Margin = 16, PadLeft = 16, PadRight = 12, PadY = 10, Icon = 64, Gap = 6, BarW = 140, BarH = 16, RowH = 64;
+
+        private Sprite panelPurple, panelYellow, timerBar;
+
+        private void Awake()
+        {
+            panelPurple = ArtKit.Get(ArtKit.PanelPurple);
+            panelYellow = ArtKit.Get(ArtKit.PanelYellow);
+            timerBar = ArtKit.Get(ArtKit.TimerBar);
+        }
 
         private void OnGUI()
         {
@@ -17,51 +31,74 @@ namespace GrannyChaos
             ChaosDirector d = ChaosDirector.Instance;
             GameController gc = GameController.Instance;
             if (d == null || gc == null || !gc.IsReady) return;
-            if (!d.InMatch || !gc.IsGameRunning || gc.IsGameOver) return;
+            if (!d.InMatch || !gc.IsGameRunning || gc.IsGameOver || !d.Settings.pickupsEnabled) return;
 
-            Matrix4x4 old = GuiKit.Begin();
-            float w = GuiKit.VirtualWidth;
-            if (d.Settings.pickupsEnabled) DrawPlayerPowers(gc, w);
-            GuiKit.End(old);
-        }
-
-        private void DrawPlayerPowers(GameController gc, float w)
-        {
             Grandmother[] gs = gc.Grandmothers;
             for (int i = 0; i < gs.Length; i++)
+                if (gs[i] != null && gs[i].Powers != null && gs[i].Powers.Active.Count > 0) DrawPanel(gs[i]);
+        }
+
+        private void DrawPanel(Grandmother g)
+        {
+            var active = g.Powers.Active;
+            int u = GuiKit.PixelScale;
+            bool left = g.Id == 1; // purple granny on the left, yellow on the right
+            float w = (PadLeft + Icon + Gap + BarW + PadRight) * u;
+            float h = (PadY * 2 + active.Count * RowH) * u;
+            float x = left ? Margin * u : Screen.width - Margin * u - w;
+            float y = Screen.height - Margin * u - h;
+            Rect panel = new Rect(x, y, w, h);
+
+            Sprite ps = left ? panelPurple : panelYellow;
+            if (ps != null) GuiKit.NineSlice(panel, ps, u, Color.white);
+            else
             {
-                Grandmother g = gs[i];
-                if (g == null || g.Powers == null) continue;
-                var active = g.Powers.Active;
-                if (active.Count == 0) continue;
+                GuiKit.Box(panel, Color.black);
+                GuiKit.Box(new Rect(x + 3 * u, y + 3 * u, w - 6 * u, h - 6 * u), new Color(0.85f, 0.85f, 0.85f));
+                GuiKit.Box(new Rect(x + 3 * u, y + 3 * u, 6 * u, h - 6 * u), left ? PurpleTeam : YellowTeam);
+            }
 
-                bool left = g.Id == 1;
-                float panelW = 380f, rowH = 58f;
-                float x = left ? 24f : w - 24f - panelW;
-                float y = 1080f - 24f - active.Count * rowH;
-                Color team = left ? PurpleTeam : YellowTeam;
-
-                GuiKit.Box(new Rect(x - 8f, y - 8f, panelW + 16f, active.Count * rowH + 12f), new Color(0.05f, 0.03f, 0.1f, 0.55f));
-                GuiKit.Box(new Rect(x - 8f, y - 8f, 5f, active.Count * rowH + 12f), team);
-
-                for (int r = 0; r < active.Count; r++)
+            for (int r = 0; r < active.Count; r++)
+            {
+                PowerKind k = active[r];
+                float ry = y + (PadY + r * RowH) * u;
+                Rect iconRect = new Rect(x + PadLeft * u, ry, Icon * u, Icon * u);
+                bool lowTime = g.Powers.Remaining(k) < 2f && Mathf.Repeat(Time.unscaledTime * 6f, 1f) < 0.5f;
+                Color iconTint = lowTime ? new Color(1f, 1f, 1f, 0.4f) : Color.white;
+                Sprite icon = ArtKit.PickupIcon(k);
+                if (icon != null) GuiKit.DrawSprite(iconRect, icon, iconTint);
+                else
                 {
-                    PowerKind k = active[r];
-                    float ry = y + r * rowH;
-                    Texture2D icon = ProcArt.IconTexture(k);
-                    GUI.DrawTexture(new Rect(x + 4f, ry + 2f, 46f, 46f), icon, ScaleMode.ScaleToFit);
+                    Color old = GUI.color;
+                    GUI.color = iconTint;
+                    GUI.DrawTexture(iconRect, ProcArt.IconTexture(k), ScaleMode.ScaleToFit);
+                    GUI.color = old;
+                }
 
-                    string title = PowerInfo.Title(k);
-                    if (k == PowerKind.Shield) title += "  x" + g.Powers.ShieldHitsLeft;
-                    Color tc = PowerInfo.IsCurse(k) ? new Color(1f, 0.45f, 0.4f) : Color.white;
-                    GuiKit.Text(new Rect(x + 60f, ry - 4f, panelW - 60f, 30f), title, 24, tc, TextAnchor.MiddleLeft);
+                // timer bar, vertically centred on the icon
+                Rect bar = new Rect(iconRect.xMax + Gap * u, ry + (RowH - BarH) * 0.5f * u, BarW * u, BarH * u);
+                if (timerBar != null) GuiKit.NineSlice(bar, timerBar, u, Color.white);
+                else
+                {
+                    GuiKit.Box(bar, Color.black);
+                    GuiKit.Box(new Rect(bar.x + 2 * u, bar.y + 2 * u, bar.width - 4 * u, bar.height - 4 * u), Color.white);
+                }
+                float frac = g.Powers.Fraction(k);
+                float inner = bar.width - 8 * u;
+                float fillW = Mathf.Round(inner * frac / u) * u; // whole art pixels
+                Color pc = ProcArt.PowerColor(k);
+                pc.a = 1f;
+                if (fillW > 0f) GuiKit.Box(new Rect(bar.x + 4 * u, bar.y + 4 * u, fillW, bar.height - 8 * u), lowTime ? Color.white : pc);
 
-                    float frac = g.Powers.Fraction(k);
-                    Rect bar = new Rect(x + 62f, ry + 31f, panelW - 74f, 10f);
-                    GuiKit.Box(bar, new Color(0f, 0f, 0f, 0.6f));
-                    Color pc = ProcArt.PowerColor(k);
-                    if (g.Powers.Remaining(k) < 2f) pc = Color.Lerp(pc, Color.white, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 18f));
-                    GuiKit.Box(new Rect(bar.x, bar.y, bar.width * frac, bar.height), pc);
+                // shield: one small square per hit left, under the bar
+                if (k == PowerKind.Shield)
+                {
+                    for (int p = 0; p < g.Powers.ShieldHitsLeft; p++)
+                    {
+                        Rect pip = new Rect(bar.x + p * 12 * u, bar.yMax + 4 * u, 8 * u, 8 * u);
+                        GuiKit.Box(pip, Color.black);
+                        GuiKit.Box(new Rect(pip.x + 2 * u, pip.y + 2 * u, 4 * u, 4 * u), pc);
+                    }
                 }
             }
         }

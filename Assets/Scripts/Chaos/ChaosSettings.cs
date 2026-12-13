@@ -38,11 +38,11 @@ namespace GrannyChaos
     {
         public const string ResourcePath = "Chaos/ChaosSettings";
 
-        [Header("Optional features (off = the original game)")]
-        [Tooltip("Power-up / curse pickups on the road, their effects and the power panels in the HUD.")]
-        public bool pickupsEnabled = false;
+        [Header("Additions (both off = the original game)")]
+        [Tooltip("Power-up / curse pickups on the road, their effects and the small power panels in the bottom corners.")]
+        public bool pickupsEnabled = true;
         [Tooltip("Day/night tint, car lights and granny lanterns. Settings in the Day / night section below.")]
-        public bool dayNightEnabled = false;
+        public bool dayNightEnabled = true;
 
         [Header("Traffic build-up")]
         [Tooltip("Off = traffic stays exactly as in the original game for the whole match.")]
@@ -106,8 +106,8 @@ namespace GrannyChaos
 
         [Header("Day / night (only used when dayNightEnabled is on)")]
         public DayNightMode dayNightMode = DayNightMode.Cycle;
-        [Tooltip("Seconds for one full day (Cycle mode). The match starts at noon.")]
-        public float cycleSeconds = 60f;
+        [Tooltip("Seconds for one full day (Cycle mode). The match starts at noon. Long = slow, unobtrusive light changes.")]
+        public float cycleSeconds = 120f;
         [Range(0f, 1f), Tooltip("Where in the cycle a match starts (0 = noon, 0.5 = midnight).")]
         public float startPhase = 0f;
         [Range(0f, 1f), Tooltip("How dark the screen gets at full night (1 = pitch black). Keep < 0.8 for playability.")]
@@ -117,7 +117,10 @@ namespace GrannyChaos
         [Range(0f, 1f)] public float duskStrength = 0.3f;
         [Range(0f, 1f), Tooltip("Brightness of headlights and granny lanterns at full night.")]
         public float lightIntensity = 0.85f;
-        public Color headlightColor = new Color(1f, 0.93f, 0.62f, 1f);
+        [Tooltip("Multiplies the headlight beam and lantern sprites (white = the art's own warm colour).")]
+        public Color headlightColor = Color.white;
+        [Tooltip("Length in world units of each of a car's two headlight beams (a car is 9 units long).")]
+        public float headlightBeamLength = 8f;
         [Tooltip("Seconds of fade between day and night when alternating rounds.")]
         public float roundFadeSeconds = 2.5f;
 

@@ -7,9 +7,9 @@
 Unity **2021.3.12f1**, 2D, 1920×1080 landscape, local two-player on one keyboard. The base game is
 [MohammadKhGh99/GrannyCrossing](https://github.com/MohammadKhGh99/GrannyCrossing) (developers Yair Klausner and
 Mohammad Ghanayem, designers Ofek Mizrahi and Noam Semo, [itch.io page](https://ofex.itch.io/granny-crossing)); this repo
-plays and looks like that original, with one change you feel rather than see: **traffic slowly builds up over a
-match**. Pickups/powers and a day/night theme are in the code but **switched off by default** (one toggle each). There is
-also a WebGL build that deploys to GitHub Pages.
+plays and looks like that original, plus two additions drawn in matching pixel art: **pickups with temporary powers**
+and a **day/night cycle**. Traffic also **builds up silently and slowly over a match**. There is a WebGL build that
+deploys to GitHub Pages.
 
 ## Run it
 
@@ -29,7 +29,8 @@ strip, first to her flag wins.
 
 Everything below is created at runtime by `ChaosBootstrap` when the game scene loads; no prefabs were changed (the
 only scene edit is the title-screen fix further down). Sprites, UI, screens, controls and the win flow are the
-original ones. There is **no extra HUD**: no meter, stage name, clock, banner, hint or event of any kind.
+original ones. Nothing is ever announced: no meter, stage name, clock, centre-screen title, banner, pop-up text, hint or
+sudden event. The only extra HUD is a small power panel in a player's bottom corner while that granny holds a power.
 
 ### Traffic builds up slowly
 
@@ -50,18 +51,20 @@ peak at about 6 min 20 s:
   it is too close. With the original 10 cars this never happens, so the opening is unchanged.
 * On the win screen traffic returns to the original speed. Back on the title screen the extra cars are removed.
 
-### Optional features (off by default)
+### Additions (on by default)
 
-Two toggles in the settings asset ([Tuning](#tuning)) turn these back on. While a toggle is off, that feature creates
+Two toggles in the settings asset ([Tuning](#tuning)) switch them off. While a toggle is off, that feature creates
 no objects, renders nothing and draws nothing in the HUD.
 
-**`dayNightEnabled`: day and night.** A day → dusk → night → dawn cycle inside every match (60 s per cycle by default).
-At night the screen is tinted, cars switch on headlights and tail-lights, and the grannies carry a lantern glow.
-Grannies, thrown items and pickups are drawn above the darkness. Other modes (`dayNightMode`): `AlternatingRounds`,
-`AlwaysDay`, `AlwaysNight`.
+**`dayNightEnabled`: day and night.** A slow day → dusk → night → dawn cycle inside every match (120 s per cycle by
+default, so the light changes gradually). At night the screen is tinted and every car switches on **two headlight
+beams** (from its front-left and front-right lamps) and **two tail lights** (rear corners). The grannies carry a lantern
+glow. Grannies, thrown items and pickups are drawn above the darkness. Other modes (`dayNightMode`):
+`AlternatingRounds`, `AlwaysDay`, `AlwaysNight`.
 
-**`pickupsEnabled`: pickups and powers.** Badges spawn on the roads and safe strips; walk into one to grab it. Powers
-are timed, and active ones show as icons over the granny's head and as timer bars in the bottom corners.
+**`pickupsEnabled`: pickups and powers.** Badges spawn on the roads and safe strips; walk into one to grab it. Powers are
+timed. Active ones show as badges over the granny's head and in a small panel in that player's bottom corner (badge +
+timer bar, no text; purple panel left, yellow panel right).
 
 | Pickup | Effect | Default |
 |---|---|---|
@@ -78,8 +81,23 @@ are timed, and active ones show as icons over the granny's head and as timer bar
 Pickups come more often as traffic builds (every 8 s at the start, 2.5 s at the peak), and each has a `minChaos`
 (traffic ramp level, 0–1) before it appears.
 
-The restyled pixel-art pack in `Assets/Art/Restyle/` is committed but **not used yet**. The pickups and day/night still
-draw their own procedural sprites.
+### Pixel art for the additions
+
+The additions use the restyled pixel-art pack (PPU 20, Point filter, no compression), which lives in
+**`Assets/Resources/Art/Restyle/`**. It was moved there from `Assets/Art/Restyle/` with its `.meta` files, so the GUIDs and
+import settings are unchanged. `ArtKit.cs` loads it by sprite name with `Resources.LoadAll`.
+
+| Sprite | Used for |
+|---|---|
+| `pickup_base` + `pickups_sheet` badge + `pickup_sparkle` (small) | Pickups on the road (~3.8 units, bobbing, pop-in, blinking before they vanish, twinkling sparkle) |
+| `pickups_sheet` badges | Icons over the granny's head and in the power panel |
+| `fx_headlight` ×2, `fx_taillight` ×2 per car, `fx_lantern` | Night lights (beam apex on each front lamp; tints in settings) |
+| `fx_shield_bubble`, `fx_ice`, `fx_shockwave` | Shield, freeze curse, magnet field and all expanding rings |
+| `fx_explosion`, `fx_lantern`, `sparkle_small` | Car Buster explosion (blast, flash, smoke) and sparkle bursts |
+| `hud_panel_purple` / `hud_panel_yellow` (9-slice), `hud_timer_bar` (9-slice) | The power panels, drawn at an integer pixel scale |
+
+The pack's `hud_meter_frame`, `hud_meter_fill` and `banner_strip` are deliberately **not used** (no meter, no banners).
+If a sprite is missing, that item falls back to the old procedural shape, and a warning names it once in the console.
 
 ### Input is pluggable
 
@@ -96,12 +114,12 @@ and assign one.
 
 | Section | Knobs |
 |---|---|
-| Optional features | `pickupsEnabled` (off), `dayNightEnabled` (off) |
+| Additions | `pickupsEnabled` (on), `dayNightEnabled` (on) |
 | Traffic build-up | `trafficRampEnabled` (on; off = original traffic all match), `trafficRampDelay` (20 s), `trafficRampSeconds` (360 s), `speedMultiplierStart` (1) / `speedMultiplierPeak` (1.4), `extraCarsStart` (0) / `extraCarsPeak` (6), `extraCarArrivalJitter`, `speedVariation` (0.05), `speedVariationPeriod` (20 s), `carRespawnDelay` |
 | Pickup rate | `firstPickupDelay`, `pickupIntervalStart/AtMax/Jitter`, `maxPickupsStart/AtMax`, `pickupLifetime`, `pickupGrabRadius`, `islandSpawnChance` |
 | Pickup table | per pickup: `enabled`, `weight`, `duration`, `minChaos` |
 | Power tuning | `spreadCount`, `spreadAngle`, `speedBoostHopMultiplier`, `magnetRadius`, `shieldHits`, `slowMoScale`, `wildArrowSpeedFactor` |
-| Day/night | `dayNightMode`, `cycleSeconds`, `maxDarkness`, tints, `lightIntensity`, `headlightColor` |
+| Day/night | `dayNightMode`, `cycleSeconds` (120), `maxDarkness`, tints, `lightIntensity`, `headlightColor` (multiplies the beam art), `headlightBeamLength` (8 units) |
 | Juice (pickups only) | `screenShake`, `hitStopSeconds`, `sfxVolume`, `explosionClip` |
 
 ## What changed in the original scripts and scene

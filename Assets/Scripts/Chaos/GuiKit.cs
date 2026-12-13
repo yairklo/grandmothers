@@ -76,5 +76,50 @@ namespace GrannyChaos
             GUI.DrawTexture(r, Texture2D.whiteTexture);
             GUI.color = old;
         }
+
+        /// <summary>Integer pixel scale for pixel-art UI drawn with an identity GUI.matrix (1 at 1080p and below, 2 at 4K).</summary>
+        public static int PixelScale
+        {
+            get { return Mathf.Max(1, Mathf.FloorToInt(Screen.height / RefHeight + 0.25f)); }
+        }
+
+        /// <summary>Draws a whole sprite into a screen rect, tinted.</summary>
+        public static void DrawSprite(Rect r, Sprite s, Color c)
+        {
+            if (s == null) return;
+            Color old = GUI.color;
+            GUI.color = c;
+            GUI.DrawTextureWithTexCoords(r, s.texture, ArtKit.Uv(s));
+            GUI.color = old;
+        }
+
+        /// <summary>9-slice draw of a sprite using its import borders (pixels), with borders drawn at <paramref name="borderScale"/>.</summary>
+        public static void NineSlice(Rect r, Sprite s, float borderScale, Color c)
+        {
+            if (s == null) return;
+            Texture2D tex = s.texture;
+            Rect tr = s.textureRect;
+            Vector4 b = s.border; // x = left, y = bottom, z = right, w = top
+            float tw = tex.width, th = tex.height;
+
+            float[] sx = { r.x, r.x + b.x * borderScale, r.xMax - b.z * borderScale, r.xMax };
+            float[] sy = { r.y, r.y + b.w * borderScale, r.yMax - b.y * borderScale, r.yMax }; // screen: top -> bottom
+            float[] ux = { tr.x, tr.x + b.x, tr.xMax - b.z, tr.xMax };
+            float[] uy = { tr.yMax, tr.yMax - b.w, tr.y + b.y, tr.y };                       // texture: top -> bottom
+
+            Color old = GUI.color;
+            GUI.color = c;
+            for (int row = 0; row < 3; row++)
+            {
+                for (int col = 0; col < 3; col++)
+                {
+                    Rect dst = Rect.MinMaxRect(sx[col], sy[row], sx[col + 1], sy[row + 1]);
+                    if (dst.width <= 0f || dst.height <= 0f) continue;
+                    Rect uv = Rect.MinMaxRect(ux[col] / tw, uy[row + 1] / th, ux[col + 1] / tw, uy[row] / th);
+                    GUI.DrawTextureWithTexCoords(dst, tex, uv);
+                }
+            }
+            GUI.color = old;
+        }
     }
 }
