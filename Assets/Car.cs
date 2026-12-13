@@ -1,46 +1,20 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class Car : MonoBehaviour
 {
+    private const float Border = -5f;
+    private Vector3 spawn;
 
-    private const float Border = -5;
-    private Transform t;
-
-    private int id;
-
-    private Vector3 startPosition;
-
-    public void SetId(int newId)
+    public void SetLane(Vector3 position)
     {
-        id = newId;
+        spawn = position;
+        ShowAt(0f);
     }
 
-    public void SetStartPosition(Vector3 position)
+    // All cars move left at one unit per second. Sampling the host clock
+    // also handles a wrap between snapshots without lerping across the road.
+    public void ShowAt(float elapsed)
     {
-        startPosition = position;
-    }
-
-    public void Reused()
-    {
-        t.position = startPosition;
-    }
-    
-    // Start is called before the first frame update
-    void Start()
-    {
-        t = GetComponent<Transform>();
-    }
-
-    // Update is called once per frame
-    void Update()
-    {
-        t.position += Vector3.left * Time.deltaTime;
-        if (t.position.x < Border)
-        {
-            Reused();
-        }
-        
+        transform.position = spawn + Vector3.left * Mathf.Repeat(elapsed, spawn.x - Border);
     }
 }

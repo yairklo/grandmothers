@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class Grandmother : MonoBehaviour
@@ -8,74 +6,53 @@ public class Grandmother : MonoBehaviour
     [SerializeField] private float movementTime = 0.25f;
     [SerializeField] private float movementDistance = 0.08f;
 
-    private Vector3 moveDirection;
+    public int Id => id;
+    public enum Step { None, Up, Down, Left, Right }
 
-    private Transform t;
+    private Vector3 spawn;
+    private Vector3 destination;
+    private Step queued;
 
-    private void SetMoveDirection()
+    private void Awake()
     {
-        switch (id)
+        spawn = transform.position;
+        ResetPosition();
+    }
+
+    public void ResetPosition()
+    {
+        transform.position = destination = spawn;
+        queued = Step.None;
+    }
+
+    public Step ReadInput()
+    {
+        bool wasd = id == 1;
+        if (Input.GetKeyDown(wasd ? KeyCode.W : KeyCode.UpArrow)) return Step.Up;
+        if (Input.GetKeyDown(wasd ? KeyCode.S : KeyCode.DownArrow)) return Step.Down;
+        if (Input.GetKeyDown(wasd ? KeyCode.A : KeyCode.LeftArrow)) return Step.Left;
+        if (Input.GetKeyDown(wasd ? KeyCode.D : KeyCode.RightArrow)) return Step.Right;
+        return Step.None;
+    }
+
+    // Only local play and the host advance movement. Buffer one tap during
+    // a step so rapid input cannot increase a player's speed.
+    public void Advance(Step input, float deltaTime)
+    {
+        if (input != Step.None) queued = input;
+        if (transform.position == destination)
         {
-            case 1:
-                if (Input.GetKeyDown(KeyCode.W))
-                {
-                    moveDirection = Vector3.right;
-                }
-                if (Input.GetKeyDown(KeyCode.S))
-                {
-                    moveDirection = Vector3.left;
-                }
-                
-                if (Input.GetKeyDown(KeyCode.A))
-                {
-                    moveDirection = Vector3.forward;
-                }
-                if (Input.GetKeyDown(KeyCode.D))
-                {
-                    moveDirection = Vector3.back;
-                }
-                break;
-            case 2:
-                if (Input.GetKeyDown(KeyCode.UpArrow))
-                {
-                    moveDirection = Vector3.right;
-                }
-                if (Input.GetKeyDown(KeyCode.DownArrow))
-                {
-                    moveDirection = Vector3.left;
-                }
-        
-                if (Input.GetKeyDown(KeyCode.LeftArrow))
-                {
-                    moveDirection = Vector3.forward;
-                }
-
-                if (Input.GetKeyDown(KeyCode.RightArrow))
-                {
-                    moveDirection = Vector3.back;
-                }
-                break;
+            switch (queued)
+            {
+                case Step.Up: destination += Vector3.right * movementDistance; break;
+                case Step.Down: destination += Vector3.left * movementDistance; break;
+                case Step.Left: destination += Vector3.forward * movementDistance; break;
+                case Step.Right: destination += Vector3.back * movementDistance; break;
+            }
+            queued = Step.None;
         }
-    }
-    
-    IEnumerator move()
-    {
-        yield return new WaitForSeconds(movementTime);
-        t.position += moveDirection * movementDistance;
-        moveDirection = Vector3.zero;
-    }
-    // Start is called before the first frame update
-    void Start()
-    {
-        moveDirection = Vector3.zero;
-        t = GetComponent<Transform>();
-    }
 
-    // Update is called once per frame
-    void Update()
-    {
-        SetMoveDirection();
-        StartCoroutine(move());
+        float speed = movementDistance / Mathf.Max(movementTime, 0.01f);
+        transform.position = Vector3.MoveTowards(transform.position, destination, speed * deltaTime);
     }
-    
 }
