@@ -14,8 +14,6 @@ namespace GrannyChaos
         public static AudioClip Pickup() { return Get("pickup", 0.28f, BuildPickup); }
         public static AudioClip Curse() { return Get("curse", 0.45f, BuildCurse); }
         public static AudioClip ShieldPop() { return Get("shield", 0.30f, BuildShieldPop); }
-        public static AudioClip Siren() { return Get("siren", 1.1f, BuildSiren); }
-        public static AudioClip StageUp() { return Get("stage", 0.7f, BuildStageUp); }
         public static AudioClip Expire() { return Get("expire", 0.18f, BuildExpire); }
 
         private static AudioClip Get(string key, float seconds, Action<float[]> fill)
@@ -84,33 +82,6 @@ namespace GrannyChaos
                 float env = Mathf.Exp(-t * 14f);
                 float noise = (float)(r.NextDouble() * 2.0 - 1.0) * 0.25f;
                 d[i] = (Mathf.Sin(phase) * 0.5f + noise) * env;
-            }
-        }
-
-        private static void BuildSiren(float[] d)
-        {
-            float phase = 0f;
-            for (int i = 0; i < d.Length; i++)
-            {
-                float t = i / (float)Rate;
-                float f = (Mathf.Repeat(t, 0.5f) < 0.25f) ? 760f : 520f;
-                phase += 2f * Mathf.PI * f / Rate;
-                float env = Mathf.Clamp01(t * 30f) * Mathf.Clamp01((d.Length - i) / (0.08f * Rate));
-                d[i] = (Mathf.Sin(phase) * 0.5f + Mathf.Sin(phase * 2f) * 0.15f) * env * 0.55f;
-            }
-        }
-
-        private static void BuildStageUp(float[] d)
-        {
-            float p1 = 0f, p2 = 0f;
-            for (int i = 0; i < d.Length; i++)
-            {
-                float t = i / (float)Rate;
-                float f = t < 0.28f ? 196f : 262f; // car-horn-ish two-note
-                p1 += 2f * Mathf.PI * f / Rate;
-                p2 += 2f * Mathf.PI * f * 1.26f / Rate;
-                float env = Mathf.Clamp01(t * 40f) * Mathf.Exp(-t * 2.6f);
-                d[i] = (Mathf.Sign(Mathf.Sin(p1)) * 0.22f + Mathf.Sign(Mathf.Sin(p2)) * 0.16f) * env;
             }
         }
 

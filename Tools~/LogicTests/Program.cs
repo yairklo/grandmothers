@@ -16,38 +16,61 @@ internal static class Program
 
     private static int Main()
     {
-        // --- ramp -----------------------------------------------------------------------------------------
-        Check(ChaosMath.Level(-5f, 120f, 1.2f) == 0f, "level is 0 before the match clock starts");
-        Check(ChaosMath.Level(0f, 120f, 1.2f) == 0f, "level is 0 at t=0");
-        Check(ChaosMath.Level(120f, 120f, 1.2f) == 1f, "level hits 1 at rampDuration");
-        Check(ChaosMath.Level(999f, 120f, 1.2f) == 1f, "level is clamped to 1");
-        Check(ChaosMath.Level(10f, 0f, 1.2f) == 1f, "zero ramp duration = instant chaos");
-        float prev = -1f; bool mono = true;
-        for (float t = 0; t <= 130; t += 0.5f) { float l = ChaosMath.Level(t, 120f, 1.2f); if (l < prev) mono = false; prev = l; }
-        Check(mono, "level never decreases over time");
-        Check(Near(ChaosMath.Level(60f, 120f, 1f), 0.5), "exponent 1 is linear");
-        Check(ChaosMath.Level(60f, 120f, 2f) < 0.5f, "exponent > 1 starts calmer than linear");
-        Check(ChaosMath.Level(60f, 120f, 0.5f) > 0.5f, "exponent < 1 starts faster than linear");
+        // --- traffic ramp ---------------------------------------------------------------------------------
+        Check(ChaosMath.TrafficRamp(-3f, 20f, 360f) == 0f, "ramp is 0 during the start countdown");
+        Check(ChaosMath.TrafficRamp(0f, 20f, 360f) == 0f, "ramp is 0 at release (original traffic)");
+        Check(ChaosMath.TrafficRamp(19.9f, 20f, 360f) == 0f, "ramp stays 0 during the delay");
+        Check(Near(ChaosMath.TrafficRamp(200f, 20f, 360f), 0.5), "ramp is halfway in the middle of the build-up");
+        Check(ChaosMath.TrafficRamp(380f, 20f, 360f) == 1f, "ramp peaks at delay + rampSeconds");
+        Check(ChaosMath.TrafficRamp(9999f, 20f, 360f) == 1f, "ramp is clamped at the peak");
+        Check(ChaosMath.TrafficRamp(5f, 0f, 0f) == 1f, "zero ramp time = instant peak");
+        Check(ChaosMath.TrafficRamp(80f, 20f, 360f) < 0.08f, "one minute into the build-up traffic has barely changed");
+        bool mono = true, smooth = true; float prev = 0f;
+        for (float t = 0; t <= 400; t += 1f / 60f)
+        {
+            float l = ChaosMath.TrafficRamp(t, 20f, 360f);
+            if (l < prev) mono = false;
+            if (l - prev > 0.0001f) smooth = false; // per-frame change at 60 fps: no visible steps
+            prev = l;
+        }
+        Check(mono, "ramp never goes down");
+        Check(smooth, "ramp changes by < 0.0001 per frame (no steps)");
 
-        // --- stages ---------------------------------------------------------------------------------------
-        float[] th = { 0.2f, 0.4f, 0.6f, 0.8f };
-        Check(ChaosMath.StageIndex(0f, th) == 0, "stage 0 at level 0");
-        Check(ChaosMath.StageIndex(0.199f, th) == 0, "stage 0 just below first threshold");
-        Check(ChaosMath.StageIndex(0.2f, th) == 1, "stage 1 at first threshold");
-        Check(ChaosMath.StageIndex(0.79f, th) == 3, "stage 3 below last threshold");
-        Check(ChaosMath.StageIndex(1f, th) == 4, "stage 4 at full chaos");
-        Check(ChaosMath.StageIndex(0.5f, null) == 0, "null thresholds are safe");
+        // --- extra cars -----------------------------------------------------------------------------------
+        Check(ChaosMath.ExtraCarThreshold(0, 0, 6, 0.4f, 0.5) > 0f, "with start 0 the first extra car waits for the ramp");
+        Check(ChaosMath.ExtraCarThreshold(1, 2, 6, 0.4f, 0.5) == 0f, "cars within extraCarsStart are there from the start");
+        Check(Near(ChaosMath.ExtraCarThreshold(0, 0, 4, 0f, 0.0), 0.125), "no jitter -> centred in its slot");
+        Check(Near(ChaosMath.ExtraCarThreshold(3, 0, 4, 0f, 0.0), 0.875), "last car centred in the last slot");
+        bool inRange = true;
+        Random rng0 = new Random(7);
+        for (int k = 0; k < 2000; k++)
+        {
+            float v = ChaosMath.ExtraCarThreshold(rng0.Next(0, 8), 0, 8, 0.5f, rng0.NextDouble());
+            if (v <= 0f || v > 1f) inRange = false;
+        }
+        Check(inRange, "thresholds stay in (0, 1]");
+        Check(ChaosMath.ExtraCarThreshold(0, 0, 0, 0.4f, 0.5) == 1f, "peak 0 is safe");
+        Check(ChaosMath.ExtraCarThreshold(0, 0, 6, 0.4f, 0.0) < ChaosMath.ExtraCarThreshold(0, 0, 6, 0.4f, 1.0), "jitter moves arrivals");
 
-        // --- intervals / counts ---------------------------------------------------------------------------
+        // --- speed wobble ---------------------------------------------------------------------------------
+        bool bounded = true, continuous = true; float pn = ChaosMath.SmoothNoise(0f, 42);
+        for (float x = 0; x < 50f; x += 0.001f)
+        {
+            float n = ChaosMath.SmoothNoise(x, 42);
+            if (n < -1f || n > 1f) bounded = false;
+            if (Math.Abs(n - pn) > 0.01f) continuous = false;
+            pn = n;
+        }
+        Check(bounded, "noise stays in [-1, 1]");
+        Check(continuous, "noise is continuous");
+        Check(ChaosMath.SmoothNoise(3.3f, 1) != ChaosMath.SmoothNoise(3.3f, 2), "different seeds give different drift");
+
+        // --- intervals ------------------------------------------------------------------------------------
         Check(Near(ChaosMath.NextInterval(10f, 2.5f, 0f, 0f, 0.5), 10), "interval at chaos 0 = start");
         Check(Near(ChaosMath.NextInterval(10f, 2.5f, 1f, 0f, 0.5), 2.5), "interval at chaos 1 = atMax");
         Check(ChaosMath.NextInterval(10f, 2.5f, 1f, 0.3f, 0.0) < ChaosMath.NextInterval(10f, 2.5f, 1f, 0.3f, 1.0), "jitter spreads the interval");
         Check(ChaosMath.NextInterval(0.1f, 0.1f, 0.5f, 0.9f, 0.0) >= 0.25f, "interval has a floor so spawns can't machine-gun");
         Check(ChaosMath.NextInterval(10f, 2.5f, 0.2f, 0f, 0.5) > ChaosMath.NextInterval(10f, 2.5f, 0.8f, 0f, 0.5), "later = more frequent");
-        Check(ChaosMath.CountForLevel(0f, 8) == 0, "no extra cars at chaos 0");
-        Check(ChaosMath.CountForLevel(1f, 8) == 8, "all extra cars at chaos 1");
-        Check(ChaosMath.CountForLevel(0.5f, 8) == 4, "half the extra cars at chaos 0.5");
-        Check(ChaosMath.CountForLevel(0.5f, 0) == 0, "max 0 is safe");
 
         // --- weighted pick --------------------------------------------------------------------------------
         float[] w = { 1f, 0f, 3f };

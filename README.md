@@ -7,8 +7,9 @@
 Unity **2021.3.12f1**, 2D, 1920×1080 landscape, local two-player on one keyboard. The base game is
 [MohammadKhGh99/GrannyCrossing](https://github.com/MohammadKhGh99/GrannyCrossing) (developers Yair Klausner and
 Mohammad Ghanayem, designers Ofek Mizrahi and Noam Semo, [itch.io page](https://ofex.itch.io/granny-crossing)); this repo
-adds a first feature pass on top: **day/night themes, pickups with temporary powers, and escalating chaos**, plus a
-WebGL build that deploys to GitHub Pages.
+plays and looks like that original, with one change you feel rather than see: **traffic slowly builds up over a
+match**. Pickups/powers and a day/night theme are in the code but **switched off by default** (one toggle each). There is
+also a WebGL build that deploys to GitHub Pages.
 
 ## Run it
 
@@ -24,60 +25,61 @@ WebGL build that deploys to GitHub Pages.
 Core rules are unchanged: a thrown item sends the other granny back to the start, a car sends her back to the last safe
 strip, first to her flag wins.
 
-## New features
+## What differs from the original
 
-Everything below is created at runtime by `ChaosBootstrap` when the game scene loads, so **the scene and prefabs are
-untouched**. Set `chaosEnabled` off in the settings asset (see [Tuning](#tuning)) to get the original game back.
+Everything below is created at runtime by `ChaosBootstrap` when the game scene loads; no prefabs were changed (the
+only scene edit is the title-screen fix further down). Sprites, UI, screens, controls and the win flow are the
+original ones. There is **no extra HUD**: no meter, stage name, clock, banner, hint or event of any kind.
 
-### 1. Day and night
+### Traffic builds up slowly
 
-A smooth **day → dusk → night → dawn cycle** inside every match (60 s per cycle by default). At night the screen is
-tinted, **cars switch on headlights and tail-lights**, and the grannies carry a lantern glow. Thrown items, grannies and
-pickups are drawn above the darkness so the game stays readable. No custom shaders: it is a tint overlay plus soft light
-sprites, so it works everywhere including WebGL.
+A match starts with exactly the original traffic: 10 cars, one per lane, original speeds. Twenty seconds after the
+grannies are released, traffic starts to build along a smoothstep curve that is almost flat at first and eases into the
+peak at about 6 min 20 s:
 
-Alternative modes (`dayNightMode`): `AlternatingRounds` (match 1 day, match 2 night, ...), `AlwaysDay`, `AlwaysNight`.
+| Time after release | 1 min | 2 min | 3 min | 4 min | 5 min | 6 min 20 s |
+|---|---|---|---|---|---|---|
+| Car speed | ×1.01 | ×1.08 | ×1.17 | ×1.27 | ×1.35 | ×1.40 |
+| Extra cars (on average) | 0 | ~1 | ~2–3 | ~4 | ~5 | 6 |
 
-### 2. Pickups
+* **Speed** changes continuously (less than 0.0001 of the ramp per frame), with a slow ±5 % random drift on top (one
+  wobble every ~20 s, faded in over the first 30 s, new random pattern each match).
+* **Extra cars** join one at a time at random moments spread over the build-up, in lanes dealt from a shuffled deck so
+  they spread across the road. Each starts off-screen and simply drives into view.
+* With more than one car in a lane, a car never drives through the one ahead: it matches its speed and drops back if
+  it is too close. With the original 10 cars this never happens, so the opening is unchanged.
+* On the win screen traffic returns to the original speed. Back on the title screen the extra cars are removed.
 
-Glowing badges spawn on the roads and on the safe strips. Walk into one to grab it. Powers are timed; grab the same one
-again to refresh it. Several can be active at once (a shotgun that also blows up cars is the point).
+### Optional features (off by default)
+
+Two toggles in the settings asset ([Tuning](#tuning)) turn these back on. While a toggle is off, that feature creates
+no objects, renders nothing and draws nothing in the HUD.
+
+**`dayNightEnabled`: day and night.** A day → dusk → night → dawn cycle inside every match (60 s per cycle by default).
+At night the screen is tinted, cars switch on headlights and tail-lights, and the grannies carry a lantern glow.
+Grannies, thrown items and pickups are drawn above the darkness. Other modes (`dayNightMode`): `AlternatingRounds`,
+`AlwaysDay`, `AlwaysNight`.
+
+**`pickupsEnabled`: pickups and powers.** Badges spawn on the roads and safe strips; walk into one to grab it. Powers
+are timed, and active ones show as icons over the granny's head and as timer bars in the bottom corners.
 
 | Pickup | Effect | Default |
 |---|---|---|
-| **Car Buster** | Your throws blow up cars they touch (and keep flying, so they can chain). Explosion with flash, shockwave, debris, smoke, screen shake, hit-stop and sound. The car drives back in after 2.5 s. | 9 s |
+| **Car Buster** | Your throws blow up cars they touch (explosion, shake, hit-stop). The car drives back in after 2.5 s. | 9 s |
 | **Shield** | Bubble that absorbs 2 hits from cars or thrown items. | 12 s |
 | **Shotgun Purse** | Each throw is a 5-item fan. | 10 s |
 | **Turbo Hops** | Hops are 1.7× longer. | 8 s |
 | **Magnet** | Pulls pickups toward you and widens your grab range. | 9 s |
-| **Slow-Mo** | The world slows to half speed (grannies' hops stay snappy). | 5 s |
+| **Slow-Mo** | The world slows to half speed. | 5 s |
 | **Freeze** (curse) | **The other granny** is frozen in an ice block. | 3 s |
 | **Wild Arrow** (curse) | The other granny's aim arrow spins fast and randomly reverses. | 6 s |
 | **Backwards** (curse) | The other granny's controls are reversed. | 6 s |
 
-Curses are the old commented-out hit effects (freeze, wild arrow, reversed directions) turned into pickups that hit your
-rival instead of a thrown item. Active powers show as icons over the granny's head and as timer bars in the screen corners.
+Pickups come more often as traffic builds (every 8 s at the start, 2.5 s at the peak), and each has a `minChaos`
+(traffic ramp level, 0–1) before it appears.
 
-### 3. Escalating chaos
-
-A **chaos meter** (top of the screen) fills from 0 to 100 % over `rampDuration` (75 s by default; the curve is
-`(t / duration) ^ exponent`). It crosses five named stages: **CALM, BUSY, RUSH HOUR, MAYHEM, TOTAL CHAOS**. Each stage-up
-gets a banner, a horn and a shake. As chaos rises:
-
-* **Traffic**: cars speed up to 1.8× and up to 8 extra cars join the original 10.
-* **Pickups**: the spawn gap shrinks from 8 s to 2.5 s, more can lie around at once (2 to 6), and nastier pickups unlock
-  (each pickup has a `minChaos`).
-* **Weird events** (one at a time, announced by a banner and siren, with 1.5 s warning before they hit):
-
-| Event | What happens | Unlocks at |
-|---|---|---|
-| Purse Rain | A burst of free pickups | 15 % |
-| Blackout | Sudden night, headlights only | 20 % |
-| Pea Soup Fog | Visibility drops | 25 % |
-| Wrong Way | Four lanes turn around | 35 % |
-| Monster Trucks | All cars grow 1.55× | 40 % |
-| Honk Hour | Cars +45 % speed and every extra car floods in | 50 % |
-| Disco Night | Colour-cycling lights | 55 % |
+The restyled pixel-art pack in `Assets/Art/Restyle/` is committed but **not used yet**. The pickups and day/night still
+draw their own procedural sprites.
 
 ### Input is pluggable
 
@@ -87,34 +89,41 @@ buttons or a bot: put it on the granny's GameObject and it is used instead of th
 
 ## Tuning
 
-All knobs live in one asset: **`Assets/Resources/Chaos/ChaosSettings.asset`** (select it and edit in the Inspector;
-every field has a tooltip). If it is missing, the built-in defaults are used. `Assets > Create > Granny Crossing > Chaos
-Settings` makes additional presets; drop a `ChaosDirector` component into the scene and assign a preset to use it.
+All knobs live in one asset: **`Assets/Resources/Chaos/ChaosSettings.asset`**. Select it and edit it in the
+Inspector; every field has a tooltip. If the asset is missing, the built-in defaults (the same values) are used.
+`Assets > Create > Granny Crossing > Game Settings` makes more presets: drop a `ChaosDirector` component into the scene
+and assign one.
 
 | Section | Knobs |
 |---|---|
-| Master | `chaosEnabled`, `pickupsEnabled`, `eventsEnabled` |
-| Chaos ramp | `rampDuration`, `rampExponent`, `stageThresholds`, `stageNames` |
-| Traffic | `extraCarsAtMax`, `carSpeedMultiplierAtMax`, `carRespawnDelay` |
+| Optional features | `pickupsEnabled` (off), `dayNightEnabled` (off) |
+| Traffic build-up | `trafficRampEnabled` (on; off = original traffic all match), `trafficRampDelay` (20 s), `trafficRampSeconds` (360 s), `speedMultiplierStart` (1) / `speedMultiplierPeak` (1.4), `extraCarsStart` (0) / `extraCarsPeak` (6), `extraCarArrivalJitter`, `speedVariation` (0.05), `speedVariationPeriod` (20 s), `carRespawnDelay` |
 | Pickup rate | `firstPickupDelay`, `pickupIntervalStart/AtMax/Jitter`, `maxPickupsStart/AtMax`, `pickupLifetime`, `pickupGrabRadius`, `islandSpawnChance` |
 | Pickup table | per pickup: `enabled`, `weight`, `duration`, `minChaos` |
 | Power tuning | `spreadCount`, `spreadAngle`, `speedBoostHopMultiplier`, `magnetRadius`, `shieldHits`, `slowMoScale`, `wildArrowSpeedFactor` |
-| Events | `firstEventChaos`, `eventIntervalStart/AtMax/Jitter`, `eventTelegraphSeconds`, per event: `enabled`, `weight`, `duration`, `minChaos` |
 | Day/night | `dayNightMode`, `cycleSeconds`, `maxDarkness`, tints, `lightIntensity`, `headlightColor` |
-| Juice | `screenShake`, `hitStopSeconds`, `sfxVolume`, `explosionClip` |
+| Juice (pickups only) | `screenShake`, `hitStopSeconds`, `sfxVolume`, `explosionClip` |
 
-The ramp defaults are a guess about how long matches last (roughly 40 to 90 s). Playtest and adjust `rampDuration` first.
-
-## What changed in the original scripts
+## What changed in the original scripts and scene
 
 | File | Change |
 |---|---|
-| `Grandmother.cs` | Input via `IGrannyInput`; hooks for freeze / reversed controls / hop length / wild arrow / spread throw / shield; fixed a latent infinite loop when picking a free item from the pool and a leak of the in-flight counter across matches; `StartGame()` clears powers. |
-| `Car.cs` | Registry of active cars, global speed multiplier, `Explode()`/respawn, wrap-around that also works for reversed cars, scale hook. Behaviour with chaos disabled is identical. |
-| `BombManager.cs` | Car-buster overlap test; a pre-set direction is no longer overwritten in `Start()` (needed for spread throws). Items are drawn above the night overlay. |
-| `GameController.cs` | `MatchStarted` / `MatchEnded` events, state accessors, car spawning factored into `SpawnCar`, `SpawnExtraCar` for the traffic ramp. |
+| `Grandmother.cs` | Input via `IGrannyInput` (same keys); hooks for the optional powers, all of them no-ops while no power is active; fixed a latent infinite loop when picking a free item from the pool and a leak of the in-flight item counter across matches. |
+| `Car.cs` | Registry of active cars, global speed multiplier (traffic build-up), car-following for lanes with extra cars, `Explode()`/respawn for Car Buster. With the original 10 cars and multiplier 1 it behaves exactly like the original. |
+| `BombManager.cs` | Car-buster overlap test; a pre-set direction is no longer overwritten in `Start()` (needed for spread throws). The night sorting order is only applied when day/night is on. |
+| `GameController.cs` | `MatchStarted` / `MatchEnded` events, state accessors, car spawning factored into `SpawnCar`, and `SpawnExtraCar` for the build-up. |
+| `SampleScene.unity` | Title-screen crop fix (below). |
 
-At night only, grannies and their arrows are drawn above the darkness (sorting order 7/8); by day the original sorting is restored.
+### Title screen crop fix
+
+**Before:** the StartGame, Player1Won and Player2Won canvases used *Constant Pixel Size*. Their image is a fixed
+1921×1082 screen pixels, so any window smaller than 1920×1080 cut it off at the edges. At 1280×720, about 320 px was
+lost on each side, and the title read "iRANNY CROSSINC".
+
+**After:** those three `CanvasScaler`s use *Scale With Screen Size*, with reference 1920×1080 and match mode *Expand*.
+At 1920×1080 nothing changes (scale factor 1). At any other size the whole image is scaled to fit: at 1280×720 the
+factor is 0.667 and the full "GRANNY CROSSING" shows. On aspect ratios other than 16:9 there are thin margins instead
+of cropping. The art itself is unchanged. The lives canvas (inactive) was already scaling and is untouched.
 
 ## WebGL build & GitHub Pages
 
@@ -163,7 +172,7 @@ Desktop browsers with a keyboard are the target. Touch controls are not implemen
 
 ```bash
 ./Tools~/CompileCheck/compile-check.sh     # compile Assets/Scripts against UnityEngine 2021.3 reference assemblies
-dotnet run --project Tools~/LogicTests     # unit tests for the chaos maths (ramp, stages, weighted picks, day/night)
+dotnet run --project Tools~/LogicTests     # unit tests for the pure maths (traffic ramp, extra-car timing, speed drift, weighted picks, day/night)
 ```
 
 Needs the .NET 8 SDK and internet (the Unity reference DLLs come from the `UnityEngine.Modules` NuGet package). These catch

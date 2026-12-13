@@ -21,6 +21,7 @@ namespace GrannyChaos
         private readonly List<PowerKind> expiredScratch = new List<PowerKind>();
 
         private SpriteRenderer pointerSr;
+        private Color pointerBaseColor = Color.white;
         private int shieldHitsLeft;
         private float wildSign = 1f;
         private float wildFlipTimer;
@@ -294,9 +295,10 @@ namespace GrannyChaos
                 if (ptr == null) return;
                 pointerSr = ptr.GetComponent<SpriteRenderer>();
                 if (pointerSr == null) return;
+                pointerBaseColor = pointerSr.color; // the scene's own colour, restored when no power tints it
             }
             SpriteRenderer sr = pointerSr;
-            Color c = Color.white;
+            Color c = pointerBaseColor;
             if (Has(PowerKind.CarBuster)) c = new Color(1f, 0.5f, 0.2f);
             else if (Has(PowerKind.SpreadShot)) c = new Color(0.6f, 1f, 0.6f);
             else if (Has(PowerKind.WildArrowCurse)) c = new Color(1f, 0.45f, 0.95f);

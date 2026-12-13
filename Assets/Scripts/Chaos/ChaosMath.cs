@@ -3,20 +3,63 @@ using System;
 namespace GrannyChaos
 {
     /// <summary>
-    /// Pure maths for the chaos ramp. No UnityEngine dependency on purpose, so it can be unit-tested
+    /// Pure maths for the traffic ramp, pickups and day/night. No UnityEngine dependency on purpose, so it can be unit-tested
     /// outside the editor (see Tools~/LogicTests).
     /// </summary>
     public static class ChaosMath
     {
-        /// <summary>Chaos level 0..1 for a match that has been running <paramref name="t"/> seconds.</summary>
-        public static float Level(float t, float rampDuration, float exponent)
+        /// <summary>
+        /// Traffic ramp 0..1 for a match that has been running <paramref name="t"/> seconds: flat (original traffic)
+        /// for <paramref name="delay"/> seconds, then a smoothstep over <paramref name="rampSeconds"/>. Smoothstep has
+        /// zero slope at both ends, so the build-up starts imperceptibly and eases into the peak - no visible steps.
+        /// </summary>
+        public static float TrafficRamp(float t, float delay, float rampSeconds)
         {
-            if (rampDuration <= 0.01f) return 1f;
-            float x = t / rampDuration;
+            float x = t - (delay > 0f ? delay : 0f);
             if (x <= 0f) return 0f;
+            if (rampSeconds <= 0.01f) return 1f;
+            x /= rampSeconds;
             if (x >= 1f) return 1f;
-            if (exponent < 0.05f) exponent = 0.05f;
-            return (float)Math.Pow(x, exponent);
+            return x * x * (3f - 2f * x);
+        }
+
+        /// <summary>
+        /// Ramp level (0..1) at which extra car <paramref name="index"/> (0-based) joins the traffic. The first
+        /// <paramref name="startCount"/> cars are there from the start (0); the rest are spread evenly over the ramp,
+        /// each nudged by up to +-<paramref name="jitter"/> of a slot (roll01 in [0,1]) so arrivals feel random.
+        /// Results never go below 0 or above 1.
+        /// </summary>
+        public static float ExtraCarThreshold(int index, int startCount, int peakCount, float jitter, double roll01)
+        {
+            if (index < startCount) return 0f;
+            int ramped = peakCount - startCount;
+            if (ramped <= 0) return 1f;
+            float slot = 1f / ramped;
+            float centre = (index - startCount + 0.5f) * slot;
+            float v = centre + (float)(roll01 * 2.0 - 1.0) * jitter * slot;
+            float lo = 0.02f, hi = 1f;
+            return v < lo ? lo : (v > hi ? hi : v);
+        }
+
+        /// <summary>Smooth value noise in [-1, 1] (cosine-interpolated random knots, one per unit of x).</summary>
+        public static float SmoothNoise(float x, int seed)
+        {
+            int i = (int)Math.Floor(x);
+            float f = (float)(x - i);
+            float a = Hash01(i, seed) * 2f - 1f, b = Hash01(i + 1, seed) * 2f - 1f;
+            float w = (float)(0.5 - 0.5 * Math.Cos(f * Math.PI));
+            return a + (b - a) * w;
+        }
+
+        private static float Hash01(int i, int seed)
+        {
+            unchecked
+            {
+                uint h = (uint)i * 374761393u + (uint)seed * 668265263u;
+                h = (h ^ (h >> 13)) * 1274126177u;
+                h ^= h >> 16;
+                return (h & 0xFFFFFF) / 16777215f;
+            }
         }
 
         public static float Lerp(float a, float b, float t)
@@ -31,16 +74,6 @@ namespace GrannyChaos
             if (Math.Abs(b - a) < 1e-6f) return 0f;
             float t = (v - a) / (b - a);
             return t < 0f ? 0f : (t > 1f ? 1f : t);
-        }
-
-        /// <summary>Index of the stage a level falls in. thresholds are the ascending lower bounds of stages 1..n.</summary>
-        public static int StageIndex(float level, float[] thresholds)
-        {
-            int stage = 0;
-            if (thresholds == null) return 0;
-            for (int i = 0; i < thresholds.Length; i++)
-                if (level >= thresholds[i]) stage = i + 1;
-            return stage;
         }
 
         /// <summary>Weighted pick. roll01 in [0,1). Returns -1 when every weight is <= 0.</summary>
@@ -65,7 +98,7 @@ namespace GrannyChaos
 
         /// <summary>
         /// Seconds until the next pickup/event: blends from <paramref name="atStart"/> to <paramref name="atMax"/> with
-        /// the chaos level, then applies +-<paramref name="jitter"/> (fraction) using roll01 in [0,1].
+        /// the ramp level, then applies +-<paramref name="jitter"/> (fraction) using roll01 in [0,1].
         /// </summary>
         public static float NextInterval(float atStart, float atMax, float level, float jitter, double roll01)
         {
@@ -73,14 +106,6 @@ namespace GrannyChaos
             float j = 1f + jitter * (float)(roll01 * 2.0 - 1.0);
             float v = baseInterval * j;
             return v < 0.25f ? 0.25f : v;
-        }
-
-        /// <summary>Linear stagger helper: how many of <paramref name="max"/> extra items are active at this level.</summary>
-        public static int CountForLevel(float level, int max)
-        {
-            if (max <= 0) return 0;
-            int n = (int)Math.Round(level * max);
-            return n < 0 ? 0 : (n > max ? max : n);
         }
 
         /// <summary>

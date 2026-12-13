@@ -16,16 +16,16 @@ public class Car : MonoBehaviour
     [SerializeField] private bool withoutCars;
 
     // ------------------------------------------------------------------------------------------------
-    // Chaos hooks (all default to the original behaviour)
+    // Hooks for the traffic build-up and pickups (all default to the original behaviour)
     // ------------------------------------------------------------------------------------------------
 
-    /// <summary>Every car that is currently active in the scene (original ten + any chaos extras).</summary>
+    /// <summary>Every car that is currently active in the scene (original ten + any extra traffic).</summary>
     public static readonly List<Car> All = new List<Car>();
 
     /// <summary>Raised when a car is blown up: (car, id of the granny who threw it, 0 = unknown).</summary>
     public static event Action<Car, int> Exploded;
 
-    /// <summary>Multiplies every car's speed. 1 = original game.</summary>
+    /// <summary>Multiplies every car's speed (traffic build-up). 1 = original game.</summary>
     public static float GlobalSpeedMultiplier = 1f;
 
     /// <summary>Seconds before an exploded car drives in again.</summary>
@@ -44,18 +44,17 @@ public class Car : MonoBehaviour
     private SpriteRenderer spriteRenderer;
     private Collider2D bodyCollider;
 
+    private const float FollowDistance = 12f; // car sprites are 9 units long
+    private const int OriginalCarCount = 10;  // one per lane
+    private float currentSpeed;
+
     private bool alive = true;
     private bool started;
-    private bool reversed;
-    private Vector3 baseScale = Vector3.one;
-    private float scaleTarget = 1f;
-    private float scaleNow = 1f;
 
     public bool IsAlive => alive;
     public int Lane => id;
     public Vector3 Direction => direction;
     public SpriteRenderer Renderer => spriteRenderer;
-    public bool IsReversed => reversed;
 
     private void OnEnable()
     {
@@ -76,7 +75,6 @@ public class Car : MonoBehaviour
         t = GetComponent<Transform>();
         spriteRenderer = t.GetComponent<SpriteRenderer>();
         bodyCollider = GetComponent<Collider2D>();
-        baseScale = t.localScale;
         if (controlPosition)
             t.position = new Vector3(x, y, 0);
         if (!withoutCars)
@@ -97,16 +95,10 @@ public class Car : MonoBehaviour
 
         if (!alive) return;
 
-        if (!Mathf.Approximately(scaleNow, scaleTarget))
-        {
-            scaleNow = Mathf.MoveTowards(scaleNow, scaleTarget, Time.unscaledDeltaTime * 1.6f);
-            t.localScale = new Vector3(baseScale.x * scaleNow, baseScale.y * scaleNow, baseScale.z);
-        }
+        currentSpeed = FollowSpeed(speed);
+        t.position += direction * (currentSpeed * GlobalSpeedMultiplier * Time.deltaTime);
 
-        t.position += direction * (speed * GlobalSpeedMultiplier * Time.deltaTime);
-
-        // Wrap when a car has left the field in its direction of travel (same as the original for
-        // un-reversed cars; also works for cars sent the wrong way by the "Wrong Way" event).
+        // Wrap when a car has left the field in its direction of travel (same test as the original).
         bool leaving = (direction.y > 0f && t.position.y > fieldLimit) || (direction.y < 0f && t.position.y < -fieldLimit);
         if (leaving)
         {
@@ -114,6 +106,27 @@ public class Car : MonoBehaviour
             speed = !controlSpeed ? id is 0 or 9 ? Random.Range(7, 12) : Random.Range(12, 18) : speed;
             spriteRenderer.sprite = GameController.CarsTypes[Random.Range(0, GameController.NumCarsTypes)];
         }
+    }
+
+    // Car-following for lanes that hold more than one car (only once the traffic build-up has added extra cars;
+    // with the original ten cars - one per lane - this returns the car's own speed unchanged). A car never
+    // drives through the car ahead of it in its lane: it matches that car's speed, and drops back if too close.
+    private float FollowSpeed(float own)
+    {
+        if (All.Count <= OriginalCarCount) return own;
+        Vector3 pos = t.position;
+        float result = own;
+        for (int i = 0; i < All.Count; i++)
+        {
+            Car other = All[i];
+            if (other == this || other.id != id || !other.alive || !other.started) continue;
+            float gap = Vector3.Dot(other.t.position - pos, direction); // > 0: the other car is ahead
+            if (gap <= 0f || gap > FollowDistance) continue;
+            float lead = other.currentSpeed > 0f ? other.currentSpeed : other.speed;
+            float cap = gap < FollowDistance * 0.7f ? lead * 0.8f : lead;
+            if (cap < result) result = cap;
+        }
+        return result;
     }
 
     // World position where this car enters the field, given its current direction.
@@ -196,29 +209,9 @@ public class Car : MonoBehaviour
         if (bodyCollider != null) bodyCollider.enabled = true;
     }
 
-    /// <summary>Send the car the other way (or back). Used by the "Wrong Way" event.</summary>
-    public void SetReversed(bool value)
-    {
-        if (reversed == value) return;
-        reversed = value;
-        direction = -direction;
-        Transform tr = transform;
-        tr.rotation = direction.y > 0f ? Quaternion.AngleAxis(180, Vector3.right) : Quaternion.identity;
-    }
-
-    /// <summary>Visual + collider size multiplier (the "Monster Trucks" event). 1 = normal.</summary>
-    public void SetScaleTarget(float multiplier)
-    {
-        scaleTarget = multiplier;
-    }
-
     /// <summary>Back to the original-game state (called when a match ends).</summary>
     public void ChaosReset()
     {
-        SetReversed(false);
-        scaleTarget = 1f;
-        scaleNow = 1f;
-        if (started) t.localScale = baseScale;
         if (!alive) Revive();
     }
 }

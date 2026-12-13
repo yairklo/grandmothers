@@ -11,7 +11,7 @@ public class BombManager : MonoBehaviour
     private Grandmother parentGrandma;
     private int id;
 
-    // Chaos hooks
+    // Hooks for the optional pickups
     private bool hasPresetDirection;   // set by Grandmother.Fire (needed for spread throws, see Start)
     private bool carBuster;            // "Car Buster" power: this throw blows up cars it touches
     private const float CarHitRadius = 1.3f;
@@ -29,9 +29,12 @@ public class BombManager : MonoBehaviour
             direction = direction.normalized;
         }
         t.SetParent(parentGrandma.GetBombParent().transform);
-        // Thrown items are drawn above the night overlay so they stay visible after dark.
-        SpriteRenderer sr = GetComponent<SpriteRenderer>();
-        if (sr != null) sr.sortingOrder = 8;
+        // With day/night on, thrown items are drawn above the night overlay so they stay visible after dark.
+        if (GrannyChaos.ChaosDirector.CurrentSettings.dayNightEnabled)
+        {
+            SpriteRenderer sr = GetComponent<SpriteRenderer>();
+            if (sr != null) sr.sortingOrder = 8;
+        }
     }
 
     // Update is called once per frame

@@ -4,9 +4,9 @@ using UnityEngine;
 namespace GrannyChaos
 {
     /// <summary>
-    /// The conductor of the feature pass. Watches the match state exposed by GameController and, while a match is
-    /// running, drives: the chaos ramp (traffic, pickups, events), pickup spawning/collection, weird events,
-    /// the day/night theme and the global time scale (slow-mo / hit-stop).
+    /// Watches the match state exposed by GameController and, while a match is running, drives the slow traffic
+    /// build-up (always on, invisible: no meter, labels or banners). The optional features - pickups/powers and the
+    /// day/night theme - only run, and only create anything visible, when their toggle in ChaosSettings is on.
     /// Created automatically at scene load by <see cref="ChaosBootstrap"/>; you can also drop it in the scene and
     /// assign a different ChaosSettings asset in the Inspector.
     /// </summary>
@@ -29,14 +29,6 @@ namespace GrannyChaos
         [Tooltip("Leave empty to load Resources/Chaos/ChaosSettings.asset.")]
         [SerializeField] private ChaosSettings settings;
 
-        private class ActiveEvent
-        {
-            public ChaosEventKind kind;
-            public float telegraph;
-            public float remaining;
-            public bool started;
-        }
-
         // ---- runtime state -------------------------------------------------------------------------------
         private ChaosSettings s;
         private DayNightCycle dayNight;
@@ -46,38 +38,23 @@ namespace GrannyChaos
         private bool inMatch;
         private bool released;
         private float clock;                 // seconds since the grannies were released (negative during countdown)
-        private float level;                 // 0..1 chaos
-        private int stage;
+        private float level;                 // 0..1 traffic build-up
         private float pickupTimer;
-        private float eventTimer;
-        private ActiveEvent activeEvent;
-        private ChaosEventKind lastEvent = (ChaosEventKind)(-1);
         private float slowFactor = 1f;
-        private int matchesPlayed;
+        private int noiseSeed;
 
+        // Extra cars for the build-up: each joins when the ramp passes its own (randomised) threshold.
         private readonly List<Car> extras = new List<Car>();
-        private readonly HashSet<int> reversedLanes = new HashSet<int>();
-        private float monsterScale = 1f;
-        private float eventSpeedMult = 1f;
-        private bool forceAllExtras;
-
-        // ---- banner / HUD data ---------------------------------------------------------------------------
-        public string BannerTitle { get; private set; }
-        public string BannerSub { get; private set; }
-        public Color BannerColor { get; private set; }
-        public float BannerAge { get; private set; }
-        public float BannerLife { get; private set; }
+        private readonly List<float> extraThresholds = new List<float>();
+        private readonly List<int> laneOrder = new List<int>();
 
         public ChaosSettings Settings { get { return s; } }
         public DayNightCycle DayNight { get { return dayNight; } }
         public bool InMatch { get { return inMatch; } }
         public bool Released { get { return released; } }
         public float Clock { get { return clock; } }
+        /// <summary>Traffic build-up 0..1 (not shown anywhere; also scales pickup frequency when pickups are on).</summary>
         public float Level { get { return level; } }
-        public int Stage { get { return stage; } }
-        public string StageName { get { return s.StageName(stage); } }
-        public int MatchesPlayed { get { return matchesPlayed; } }
-        public bool EventActive { get { return activeEvent != null; } }
 
         // ------------------------------------------------------------------------------------------------
         // Setup
@@ -90,12 +67,18 @@ namespace GrannyChaos
             current = s;
             baseFixedDelta = Time.fixedDeltaTime;
 
-            juice = gameObject.AddComponent<JuiceLayer>();
-            juice.Configure(s.sfxVolume, s.screenShake);
-            dayNight = gameObject.AddComponent<DayNightCycle>();
-            dayNight.Configure(s);
-            gameObject.AddComponent<ChaosHud>();
             Car.RespawnDelay = s.carRespawnDelay;
+            if (s.pickupsEnabled)
+            {
+                juice = gameObject.AddComponent<JuiceLayer>();
+                juice.Configure(s.sfxVolume, s.screenShake);
+                gameObject.AddComponent<ChaosHud>(); // power panels only
+            }
+            if (s.dayNightEnabled)
+            {
+                dayNight = gameObject.AddComponent<DayNightCycle>();
+                dayNight.Configure(s);
+            }
         }
 
         private void OnEnable()
@@ -125,21 +108,20 @@ namespace GrannyChaos
 
         private void OnMatchStarted()
         {
-            matchesPlayed++;
             inMatch = true;
             released = false;
-            clock = -Mathf.Max(0f, s.startGraceSeconds);
+            clock = -Grandmother.StartLockSeconds; // the match clock starts when the grannies are released
             level = 0f;
-            stage = 0;
-            activeEvent = null;
-            lastEvent = (ChaosEventKind)(-1);
             slowFactor = 1f;
-            BannerAge = BannerLife = 0f;
+            noiseSeed = Random.Range(1, 100000);
             ResetWorld(true);
-            dayNight.ResetToDay();
-            dayNight.OnMatchStart();
+            RollExtraCarPlan();
+            if (dayNight != null)
+            {
+                dayNight.ResetToDay();
+                dayNight.OnMatchStart();
+            }
             pickupTimer = s.firstPickupDelay;
-            eventTimer = ChaosMath.NextInterval(s.eventIntervalStart, s.eventIntervalAtMax, 0f, s.eventIntervalJitter, Random.value);
         }
 
         private void OnMatchEnded(int winner)
@@ -148,7 +130,6 @@ namespace GrannyChaos
             {
                 inMatch = false;
                 released = false;
-                EndEvent();
                 ClearPickups(true);
                 ClearGrannyPowers();
                 RestoreTime();
@@ -157,13 +138,13 @@ namespace GrannyChaos
 
             if (winner == 0)
             {
-                // Back on the title screen (also reached from the win screen): calm, day, original traffic.
+                // Back on the title screen (also reached from the win screen): day, original traffic.
                 ResetWorld(true);
-                dayNight.ResetToDay();
+                if (dayNight != null) dayNight.ResetToDay();
             }
             else
             {
-                Car.GlobalSpeedMultiplier = 1f; // win screen: traffic keeps driving, just not at chaos speed
+                Car.GlobalSpeedMultiplier = 1f; // win screen: traffic keeps driving at the original speed
             }
         }
 
@@ -172,12 +153,7 @@ namespace GrannyChaos
         {
             ClearPickups(false);
             ClearGrannyPowers();
-            EndEvent();
             Car.GlobalSpeedMultiplier = 1f;
-            eventSpeedMult = 1f;
-            monsterScale = 1f;
-            forceAllExtras = false;
-            reversedLanes.Clear();
             for (int i = 0; i < Car.All.Count; i++) Car.All[i].ChaosReset();
             if (deactivateExtras)
                 for (int i = 0; i < extras.Count; i++)
@@ -194,123 +170,115 @@ namespace GrannyChaos
             GameController gc = GameController.Instance;
             if (gc == null || !gc.IsReady) return;
 
-            if (BannerLife > 0f)
-            {
-                BannerAge += dt;
-                if (BannerAge >= BannerLife) BannerLife = BannerAge = 0f;
-            }
-
             bool playing = inMatch && gc.IsGameRunning && !gc.IsGameOver;
             if (playing)
             {
                 clock += dt;
-                if (!released && clock >= 0f)
+                if (!released && clock >= 0f) released = true;
+                if (released)
                 {
-                    released = true;
-                    OnReleased();
-                }
-                if (released && s.chaosEnabled) TickChaos(dt, gc);
-            }
-
-            dayNight.Tick(clock, inMatch && gc.IsGameRunning, dt);
-            UpdateTimeScale(dt, playing, gc);
-        }
-
-        private void OnReleased()
-        {
-            if (s.chaosEnabled) ShowBanner("GO GRANNIES!", "Grab the glowing badges", new Color(1f, 0.9f, 0.3f), 2.0f);
-        }
-
-        private void TickChaos(float dt, GameController gc)
-        {
-            level = ChaosMath.Level(clock, s.rampDuration, s.rampExponent);
-            int newStage = ChaosMath.StageIndex(level, s.stageThresholds);
-            if (newStage > stage)
-            {
-                stage = newStage;
-                OnStageUp();
-            }
-
-            ApplyTraffic(gc);
-
-            if (s.pickupsEnabled)
-            {
-                pickupTimer -= dt;
-                if (pickupTimer <= 0f)
-                {
-                    if (TrySpawnPickup(gc)) pickupTimer = ChaosMath.NextInterval(s.pickupIntervalStart, s.pickupIntervalAtMax, level, s.pickupIntervalJitter, Random.value);
-                    else pickupTimer = 0.75f; // field is full: look again soon
+                    TickTraffic(gc);
+                    if (s.pickupsEnabled) TickPickups(dt, gc);
                 }
             }
-            UpdatePickups(dt, gc);
 
-            if (s.eventsEnabled) TickEvents(dt, gc);
+            if (dayNight != null) dayNight.Tick(clock, inMatch && gc.IsGameRunning, dt);
+            if (s.pickupsEnabled) UpdateTimeScale(dt, playing, gc); // slow-mo / hit-stop only exist with pickups
         }
 
         // ------------------------------------------------------------------------------------------------
-        // Stage ramp
+        // Traffic build-up
         // ------------------------------------------------------------------------------------------------
 
-        private static readonly string[] StageSubs =
+        // Decide, once per match, when each extra car will join and in which lane. Lanes are dealt from a shuffled
+        // deck so extras spread across the road before any lane gets a second one.
+        private void RollExtraCarPlan()
         {
-            "", "Traffic is picking up", "Cars speed up, purses fall faster", "Everyone is late for bingo", "Nothing is safe. Nothing."
-        };
-
-        private void OnStageUp()
-        {
-            Color c = Color.Lerp(new Color(1f, 0.9f, 0.3f), new Color(1f, 0.2f, 0.15f), Mathf.Clamp01(stage / (float)Mathf.Max(1, s.stageNames.Length - 1)));
-            string sub = stage < StageSubs.Length ? StageSubs[stage] : "";
-            ShowBanner(s.StageName(stage) + "!", sub, c, 2.4f);
-            Juice.Play(Sfx.StageUp(), 0.9f);
-            Juice.Shake(0.35f + 0.1f * stage);
+            extraThresholds.Clear();
+            laneOrder.Clear();
+            int peak = Mathf.Max(s.extraCarsStart, s.extraCarsPeak);
+            for (int i = 0; i < peak; i++)
+                extraThresholds.Add(ChaosMath.ExtraCarThreshold(i, s.extraCarsStart, peak, s.extraCarArrivalJitter, Random.value));
+            extraThresholds.Sort();
         }
 
-        public void ShowBanner(string title, string sub, Color color, float seconds)
+        private int NextLane(GameController gc)
         {
-            BannerTitle = title;
-            BannerSub = sub;
-            BannerColor = color;
-            BannerAge = 0f;
-            BannerLife = seconds;
-        }
-
-        // ------------------------------------------------------------------------------------------------
-        // Traffic
-        // ------------------------------------------------------------------------------------------------
-
-        private void ApplyTraffic(GameController gc)
-        {
-            Car.GlobalSpeedMultiplier = ChaosMath.Lerp(1f, s.carSpeedMultiplierAtMax, level) * eventSpeedMult;
-
-            int want = ChaosMath.CountForLevel(level, s.extraCarsAtMax);
-            if (forceAllExtras) want = Mathf.Max(want, s.extraCarsAtMax);
-
-            while (extras.Count < want)
+            if (laneOrder.Count == 0)
             {
-                int lane = 1 + (extras.Count % 8);
-                Car c = gc.SpawnExtraCar(lane);
-                c.gameObject.SetActive(false);
-                extras.Add(c);
+                for (int l = 0; l < gc.LaneCount; l++) laneOrder.Add(l);
+                for (int l = laneOrder.Count - 1; l > 0; l--)
+                {
+                    int k = Random.Range(0, l + 1);
+                    int tmp = laneOrder[l];
+                    laneOrder[l] = laneOrder[k];
+                    laneOrder[k] = tmp;
+                }
+            }
+            int lane = laneOrder[laneOrder.Count - 1];
+            laneOrder.RemoveAt(laneOrder.Count - 1);
+            return lane;
+        }
+
+        private void TickTraffic(GameController gc)
+        {
+            if (!s.trafficRampEnabled)
+            {
+                level = 0f;
+                Car.GlobalSpeedMultiplier = 1f;
+                return;
             }
 
-            for (int i = 0; i < extras.Count; i++)
+            level = ChaosMath.TrafficRamp(clock, s.trafficRampDelay, s.trafficRampSeconds);
+
+            // Speed: smooth ramp plus a slow, small random drift (faded in over the first 30 s of play).
+            float speed = Mathf.Lerp(s.speedMultiplierStart, s.speedMultiplierPeak, level);
+            if (s.speedVariation > 0f)
             {
-                Car c = extras[i];
-                if (c == null) continue;
-                bool shouldBeOn = i < want;
-                if (shouldBeOn && !c.gameObject.activeSelf)
+                float fadeIn = Mathf.Clamp01(clock / 30f);
+                float wobble = ChaosMath.SmoothNoise(clock / Mathf.Max(1f, s.speedVariationPeriod), noiseSeed);
+                speed *= 1f + s.speedVariation * fadeIn * wobble;
+            }
+            Car.GlobalSpeedMultiplier = Mathf.Max(0.1f, speed);
+
+            // Density: an extra car joins when the ramp passes its threshold. It starts a random distance beyond
+            // the field edge, so it simply drives into view - nothing pops in on screen.
+            for (int i = 0; i < extraThresholds.Count; i++)
+            {
+                if (level < extraThresholds[i]) break;
+                if (i < extras.Count && extras[i] != null && extras[i].gameObject.activeSelf) continue;
+
+                Car c;
+                if (i < extras.Count && extras[i] != null)
                 {
-                    c.ResetToEntry(Random.value * 12f);
-                    c.gameObject.SetActive(true);
-                    c.SetReversed(reversedLanes.Contains(c.Lane));
-                    c.SetScaleTarget(monsterScale);
+                    c = extras[i];
                 }
+                else
+                {
+                    c = gc.SpawnExtraCar(NextLane(gc));
+                    c.gameObject.SetActive(false);
+                    if (i < extras.Count) extras[i] = c;
+                    else extras.Add(c);
+                }
+                c.ResetToEntry(4f + Random.value * 16f);
+                c.gameObject.SetActive(true);
             }
         }
 
         // ------------------------------------------------------------------------------------------------
         // Pickups
         // ------------------------------------------------------------------------------------------------
+
+        private void TickPickups(float dt, GameController gc)
+        {
+            pickupTimer -= dt;
+            if (pickupTimer <= 0f)
+            {
+                if (TrySpawnPickup(gc)) pickupTimer = ChaosMath.NextInterval(s.pickupIntervalStart, s.pickupIntervalAtMax, level, s.pickupIntervalJitter, Random.value);
+                else pickupTimer = 0.75f; // field is full: look again soon
+            }
+            UpdatePickups(dt, gc);
+        }
 
         private bool TrySpawnPickup(GameController gc)
         {
@@ -467,140 +435,12 @@ namespace GrannyChaos
         }
 
         // ------------------------------------------------------------------------------------------------
-        // Events
-        // ------------------------------------------------------------------------------------------------
-
-        private void TickEvents(float dt, GameController gc)
-        {
-            if (activeEvent == null)
-            {
-                eventTimer -= dt;
-                if (eventTimer <= 0f && level >= s.firstEventChaos)
-                {
-                    ChaosEventKind kind;
-                    if (PickEvent(out kind)) StartEvent(kind);
-                    else eventTimer = 3f;
-                }
-                return;
-            }
-
-            if (activeEvent.telegraph > 0f)
-            {
-                activeEvent.telegraph -= dt;
-                if (activeEvent.telegraph <= 0f)
-                {
-                    activeEvent.started = true;
-                    BeginEffect(activeEvent.kind, gc);
-                }
-                return;
-            }
-
-            activeEvent.remaining -= dt;
-            if (activeEvent.remaining <= 0f)
-            {
-                EndEvent();
-                eventTimer = ChaosMath.NextInterval(s.eventIntervalStart, s.eventIntervalAtMax, level, s.eventIntervalJitter, Random.value);
-            }
-        }
-
-        private bool PickEvent(out ChaosEventKind kind)
-        {
-            ChaosEventKind[] all = (ChaosEventKind[])System.Enum.GetValues(typeof(ChaosEventKind));
-            float[] weights = new float[all.Length];
-            for (int i = 0; i < all.Length; i++)
-            {
-                EventConfig cfg = s.EventFor(all[i]);
-                float w = (cfg.enabled && level >= cfg.minChaos) ? cfg.weight : 0f;
-                if (all[i] == lastEvent) w *= 0.15f; // avoid repeats
-                weights[i] = w;
-            }
-            int idx = ChaosMath.PickWeighted(weights, Random.value);
-            kind = idx >= 0 ? all[idx] : ChaosEventKind.Blackout;
-            return idx >= 0;
-        }
-
-        private void StartEvent(ChaosEventKind kind)
-        {
-            EventConfig cfg = s.EventFor(kind);
-            lastEvent = kind;
-            activeEvent = new ActiveEvent();
-            activeEvent.kind = kind;
-            activeEvent.telegraph = kind == ChaosEventKind.PickupRain ? 0.5f : s.eventTelegraphSeconds;
-            activeEvent.remaining = cfg.duration;
-            ShowBanner(PowerInfo.EventTitle(kind), PowerInfo.EventSubtitle(kind), new Color(1f, 0.35f + 0.4f * (1f - level), 0.2f), s.eventTelegraphSeconds + 1.4f);
-            Juice.Play(Sfx.Siren(), 0.8f);
-            Juice.Shake(0.4f);
-        }
-
-        private void BeginEffect(ChaosEventKind kind, GameController gc)
-        {
-            switch (kind)
-            {
-                case ChaosEventKind.Blackout:
-                    dayNight.BlackoutActive = true;
-                    break;
-                case ChaosEventKind.Fog:
-                    dayNight.FogActive = true;
-                    break;
-                case ChaosEventKind.DiscoNight:
-                    dayNight.DiscoActive = true;
-                    break;
-                case ChaosEventKind.WrongWay:
-                    reversedLanes.Clear();
-                    int guard = 0;
-                    while (reversedLanes.Count < 4 && guard++ < 50) reversedLanes.Add(Random.Range(0, gc.LaneCount));
-                    for (int i = 0; i < Car.All.Count; i++)
-                        if (reversedLanes.Contains(Car.All[i].Lane)) Car.All[i].SetReversed(true);
-                    break;
-                case ChaosEventKind.MonsterTrucks:
-                    monsterScale = 1.55f;
-                    for (int i = 0; i < Car.All.Count; i++) Car.All[i].SetScaleTarget(monsterScale);
-                    break;
-                case ChaosEventKind.HonkHour:
-                    eventSpeedMult = 1.45f;
-                    forceAllExtras = true;
-                    break;
-                case ChaosEventKind.PickupRain:
-                    int n = 3 + Mathf.RoundToInt(level * 4f);
-                    for (int i = 0; i < n; i++) SpawnPickupNow(gc);
-                    break;
-            }
-            Juice.Shake(0.25f);
-        }
-
-        private void EndEvent()
-        {
-            if (activeEvent == null) return;
-            ChaosEventKind kind = activeEvent.kind;
-            bool wasStarted = activeEvent.started;
-            activeEvent = null;
-            if (!wasStarted) return;
-            switch (kind)
-            {
-                case ChaosEventKind.Blackout: dayNight.BlackoutActive = false; break;
-                case ChaosEventKind.Fog: dayNight.FogActive = false; break;
-                case ChaosEventKind.DiscoNight: dayNight.DiscoActive = false; break;
-                case ChaosEventKind.WrongWay:
-                    reversedLanes.Clear();
-                    for (int i = 0; i < Car.All.Count; i++) Car.All[i].SetReversed(false);
-                    break;
-                case ChaosEventKind.MonsterTrucks:
-                    monsterScale = 1f;
-                    for (int i = 0; i < Car.All.Count; i++) Car.All[i].SetScaleTarget(1f);
-                    break;
-                case ChaosEventKind.HonkHour:
-                    eventSpeedMult = 1f;
-                    forceAllExtras = false;
-                    break;
-            }
-        }
-
-        // ------------------------------------------------------------------------------------------------
         // Explosions, time scale
         // ------------------------------------------------------------------------------------------------
 
         private void OnCarExploded(Car car, int byGranny)
         {
+            if (!s.pickupsEnabled) return;
             Vector3 pos = car.transform.position;
             Juice.Explosion(pos, CarColor(car), car.transform.localScale.x);
             AudioClip clip = s.explosionClip != null ? s.explosionClip : Sfx.Explosion();

@@ -14,7 +14,7 @@ namespace GrannyChaos
         public float weight = 1f;
         [Tooltip("How long the power lasts once collected (seconds). Curses use this on the victim.")]
         public float duration = 8f;
-        [Range(0f, 1f), Tooltip("Chaos level (0..1) at which this pickup starts to appear.")]
+        [Range(0f, 1f), Tooltip("Traffic ramp level (0..1) at which this pickup starts to appear.")]
         public float minChaos = 0f;
 
         public PickupConfig() { }
@@ -28,72 +28,55 @@ namespace GrannyChaos
         }
     }
 
-    [Serializable]
-    public class EventConfig
-    {
-        public ChaosEventKind kind;
-        public bool enabled = true;
-        public float weight = 1f;
-        [Tooltip("How long the effect lasts (seconds), after the warning banner.")]
-        public float duration = 9f;
-        [Range(0f, 1f), Tooltip("Chaos level (0..1) at which this event can start happening.")]
-        public float minChaos = 0.2f;
-
-        public EventConfig() { }
-
-        public EventConfig(ChaosEventKind kind, float weight, float duration, float minChaos)
-        {
-            this.kind = kind;
-            this.weight = weight;
-            this.duration = duration;
-            this.minChaos = minChaos;
-        }
-    }
-
     /// <summary>
-    /// All tuning knobs for the chaos systems in one asset: Assets/Resources/Chaos/ChaosSettings.asset.
+    /// All tuning knobs in one asset: Assets/Resources/Chaos/ChaosSettings.asset.
     /// Edit it in the Inspector (no code change needed). If the asset is missing the defaults below are used.
-    /// Create extra presets with: Assets > Create > Granny Crossing > Chaos Settings.
+    /// Create extra presets with: Assets > Create > Granny Crossing > Game Settings.
     /// </summary>
-    [CreateAssetMenu(menuName = "Granny Crossing/Chaos Settings", fileName = "ChaosSettings")]
+    [CreateAssetMenu(menuName = "Granny Crossing/Game Settings", fileName = "ChaosSettings")]
     public class ChaosSettings : ScriptableObject
     {
         public const string ResourcePath = "Chaos/ChaosSettings";
 
-        [Header("Master switches")]
-        [Tooltip("Off = the original game, none of the chaos systems run (day/night stays as configured below).")]
-        public bool chaosEnabled = true;
-        public bool pickupsEnabled = true;
-        public bool eventsEnabled = true;
-        [Tooltip("Seconds after pressing a key to start before the match clock starts (grannies are locked for 3.75 s).")]
-        public float startGraceSeconds = 3.75f;
+        [Header("Optional features (off = the original game)")]
+        [Tooltip("Power-up / curse pickups on the road, their effects and the power panels in the HUD.")]
+        public bool pickupsEnabled = false;
+        [Tooltip("Day/night tint, car lights and granny lanterns. Settings in the Day / night section below.")]
+        public bool dayNightEnabled = false;
 
-        [Header("Chaos ramp")]
-        [Tooltip("Seconds of play until chaos reaches 100%.")]
-        public float rampDuration = 75f;
-        [Tooltip("1 = linear ramp. Above 1 = calm start and a steeper finish. Below 1 = fast start.")]
-        public float rampExponent = 1.2f;
-        [Tooltip("Chaos level (0..1) at which stage 1, 2, 3 ... begins. Stage names below must have one more entry.")]
-        public float[] stageThresholds = { 0.2f, 0.4f, 0.6f, 0.8f };
-        public string[] stageNames = { "CALM", "BUSY", "RUSH HOUR", "MAYHEM", "TOTAL CHAOS" };
-
-        [Header("Traffic")]
-        [Tooltip("Extra cars added on top of the original 10 when chaos hits 100%.")]
-        [Range(0, 16)] public int extraCarsAtMax = 8;
-        [Tooltip("Car speed multiplier at chaos 100% (1 = unchanged).")]
-        public float carSpeedMultiplierAtMax = 1.8f;
-        [Tooltip("Seconds before an exploded car drives in again.")]
+        [Header("Traffic build-up")]
+        [Tooltip("Off = traffic stays exactly as in the original game for the whole match.")]
+        public bool trafficRampEnabled = true;
+        [Tooltip("Seconds after the grannies are released before traffic starts to build (original traffic until then).")]
+        public float trafficRampDelay = 20f;
+        [Tooltip("Seconds from the start of the build-up until traffic reaches its peak. The curve is a smoothstep: very gentle at first, easing into the peak.")]
+        public float trafficRampSeconds = 360f;
+        [Tooltip("Car speed multiplier at the start of a match (1 = original game).")]
+        public float speedMultiplierStart = 1f;
+        [Tooltip("Car speed multiplier at the peak.")]
+        public float speedMultiplierPeak = 1.4f;
+        [Tooltip("Extra cars on top of the original 10 at the start of a match (0 = original game).")]
+        [Range(0, 16)] public int extraCarsStart = 0;
+        [Tooltip("Extra cars on top of the original 10 at the peak. They join one at a time, at random moments spread over the build-up, driving in from off-screen.")]
+        [Range(0, 16)] public int extraCarsPeak = 6;
+        [Range(0f, 0.5f), Tooltip("How far (fraction of a slot) each extra car's arrival is randomly moved earlier or later.")]
+        public float extraCarArrivalJitter = 0.4f;
+        [Range(0f, 0.25f), Tooltip("Slow random wobble of traffic speed (+- fraction), faded in over the first 30 s. 0 = none.")]
+        public float speedVariation = 0.05f;
+        [Tooltip("Seconds per wobble of the speed variation (bigger = slower drift).")]
+        public float speedVariationPeriod = 20f;
+        [Tooltip("Seconds before an exploded car (Car Buster pickup) drives in again.")]
         public float carRespawnDelay = 2.5f;
 
         [Header("Pickup spawning")]
         public float firstPickupDelay = 4f;
-        [Tooltip("Seconds between pickups at chaos 0.")]
+        [Tooltip("Seconds between pickups at the start of a match.")]
         public float pickupIntervalStart = 8f;
-        [Tooltip("Seconds between pickups at chaos 100%.")]
+        [Tooltip("Seconds between pickups at the traffic peak.")]
         public float pickupIntervalAtMax = 2.5f;
         [Range(0f, 0.9f), Tooltip("Random +- fraction applied to each interval.")]
         public float pickupIntervalJitter = 0.3f;
-        [Tooltip("Max pickups lying around at chaos 0 / chaos 100%.")]
+        [Tooltip("Max pickups lying around at the start / at the traffic peak.")]
         public int maxPickupsStart = 2;
         public int maxPickupsAtMax = 6;
         public float pickupLifetime = 14f;
@@ -121,17 +104,7 @@ namespace GrannyChaos
         [Tooltip("Wild-arrow curse: how many times faster the arrow spins.")]
         public float wildArrowSpeedFactor = 3.3f;
 
-        [Header("Weird events")]
-        public float firstEventChaos = 0.15f;
-        public float eventIntervalStart = 25f;
-        public float eventIntervalAtMax = 10f;
-        [Range(0f, 0.9f)] public float eventIntervalJitter = 0.25f;
-        [Tooltip("Warning time between the banner and the effect starting.")]
-        public float eventTelegraphSeconds = 1.5f;
-        public List<EventConfig> events = DefaultEvents();
-
-        [Header("Day / night")]
-        public bool dayNightEnabled = true;
+        [Header("Day / night (only used when dayNightEnabled is on)")]
         public DayNightMode dayNightMode = DayNightMode.Cycle;
         [Tooltip("Seconds for one full day (Cycle mode). The match starts at noon.")]
         public float cycleSeconds = 60f;
@@ -175,20 +148,6 @@ namespace GrannyChaos
             };
         }
 
-        public static List<EventConfig> DefaultEvents()
-        {
-            return new List<EventConfig>
-            {
-                new EventConfig(ChaosEventKind.Blackout, 1f, 10f, 0.2f),
-                new EventConfig(ChaosEventKind.Fog, 0.8f, 10f, 0.25f),
-                new EventConfig(ChaosEventKind.WrongWay, 1f, 9f, 0.35f),
-                new EventConfig(ChaosEventKind.MonsterTrucks, 0.9f, 9f, 0.4f),
-                new EventConfig(ChaosEventKind.PickupRain, 1f, 1f, 0.15f),
-                new EventConfig(ChaosEventKind.HonkHour, 0.9f, 8f, 0.5f),
-                new EventConfig(ChaosEventKind.DiscoNight, 0.7f, 10f, 0.55f)
-            };
-        }
-
         public PickupConfig PickupFor(PowerKind kind)
         {
             if (pickups != null)
@@ -197,24 +156,6 @@ namespace GrannyChaos
             foreach (PickupConfig c in DefaultPickups())
                 if (c.kind == kind) return c;
             return new PickupConfig(kind, 1f, 8f, 0f);
-        }
-
-        public EventConfig EventFor(ChaosEventKind kind)
-        {
-            if (events != null)
-                for (int i = 0; i < events.Count; i++)
-                    if (events[i] != null && events[i].kind == kind) return events[i];
-            foreach (EventConfig c in DefaultEvents())
-                if (c.kind == kind) return c;
-            return new EventConfig(kind, 1f, 8f, 0.3f);
-        }
-
-        public string StageName(int stage)
-        {
-            if (stageNames == null || stageNames.Length == 0) return "";
-            if (stage < 0) stage = 0;
-            if (stage >= stageNames.Length) stage = stageNames.Length - 1;
-            return stageNames[stage];
         }
 
         public static ChaosSettings LoadOrDefault()

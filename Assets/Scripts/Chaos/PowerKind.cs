@@ -14,17 +14,6 @@ namespace GrannyChaos
         ReverseCurse = 8    // the OTHER granny's controls are reversed
     }
 
-    public enum ChaosEventKind
-    {
-        Blackout = 0,
-        Fog = 1,
-        WrongWay = 2,
-        MonsterTrucks = 3,
-        PickupRain = 4,
-        HonkHour = 5,
-        DiscoNight = 6
-    }
-
     public enum DayNightMode
     {
         Cycle = 0,             // smooth day -> dusk -> night -> dawn inside every match
@@ -70,36 +59,6 @@ namespace GrannyChaos
                 case PowerKind.FreezeCurse: return "Rival frozen in place";
                 case PowerKind.WildArrowCurse: return "Rival's arrow goes wild";
                 case PowerKind.ReverseCurse: return "Rival's controls flipped";
-                default: return "";
-            }
-        }
-
-        public static string EventTitle(ChaosEventKind k)
-        {
-            switch (k)
-            {
-                case ChaosEventKind.Blackout: return "BLACKOUT!";
-                case ChaosEventKind.Fog: return "PEA SOUP FOG!";
-                case ChaosEventKind.WrongWay: return "WRONG WAY!";
-                case ChaosEventKind.MonsterTrucks: return "MONSTER TRUCKS!";
-                case ChaosEventKind.PickupRain: return "PURSE RAIN!";
-                case ChaosEventKind.HonkHour: return "HONK HOUR!";
-                case ChaosEventKind.DiscoNight: return "DISCO NIGHT!";
-                default: return k.ToString();
-            }
-        }
-
-        public static string EventSubtitle(ChaosEventKind k)
-        {
-            switch (k)
-            {
-                case ChaosEventKind.Blackout: return "Lights out. Watch the headlights";
-                case ChaosEventKind.Fog: return "Can't see a thing";
-                case ChaosEventKind.WrongWay: return "Some lanes turn around";
-                case ChaosEventKind.MonsterTrucks: return "Cars just got bigger";
-                case ChaosEventKind.PickupRain: return "Free stuff, everywhere";
-                case ChaosEventKind.HonkHour: return "Everybody is late for bingo";
-                case ChaosEventKind.DiscoNight: return "Dodge to the beat";
                 default: return "";
             }
         }

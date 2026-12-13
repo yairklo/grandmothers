@@ -12,25 +12,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9d295112f0f34c6fa3b8786d51cde57c, type: 3}
   m_Name: ChaosSettings
   m_EditorClassIdentifier: 
-  chaosEnabled: 1
-  pickupsEnabled: 1
-  eventsEnabled: 1
-  startGraceSeconds: 3.75
-  rampDuration: 75
-  rampExponent: 1.2
-  stageThresholds:
-  - 0.2
-  - 0.4
-  - 0.6
-  - 0.8
-  stageNames:
-  - CALM
-  - BUSY
-  - RUSH HOUR
-  - MAYHEM
-  - TOTAL CHAOS
-  extraCarsAtMax: 8
-  carSpeedMultiplierAtMax: 1.8
+  pickupsEnabled: 0
+  dayNightEnabled: 0
+  trafficRampEnabled: 1
+  trafficRampDelay: 20
+  trafficRampSeconds: 360
+  speedMultiplierStart: 1
+  speedMultiplierPeak: 1.4
+  extraCarsStart: 0
+  extraCarsPeak: 6
+  extraCarArrivalJitter: 0.4
+  speedVariation: 0.05
+  speedVariationPeriod: 20
   carRespawnDelay: 2.5
   firstPickupDelay: 4
   pickupIntervalStart: 8
@@ -95,48 +88,6 @@ MonoBehaviour:
   shieldHits: 2
   slowMoScale: 0.5
   wildArrowSpeedFactor: 3.3
-  firstEventChaos: 0.15
-  eventIntervalStart: 25
-  eventIntervalAtMax: 10
-  eventIntervalJitter: 0.25
-  eventTelegraphSeconds: 1.5
-  events:
-  - kind: 0
-    enabled: 1
-    weight: 1
-    duration: 10
-    minChaos: 0.2
-  - kind: 1
-    enabled: 1
-    weight: 0.8
-    duration: 10
-    minChaos: 0.25
-  - kind: 2
-    enabled: 1
-    weight: 1
-    duration: 9
-    minChaos: 0.35
-  - kind: 3
-    enabled: 1
-    weight: 0.9
-    duration: 9
-    minChaos: 0.4
-  - kind: 4
-    enabled: 1
-    weight: 1
-    duration: 1
-    minChaos: 0.15
-  - kind: 5
-    enabled: 1
-    weight: 0.9
-    duration: 8
-    minChaos: 0.5
-  - kind: 6
-    enabled: 1
-    weight: 0.7
-    duration: 10
-    minChaos: 0.55
-  dayNightEnabled: 1
   dayNightMode: 0
   cycleSeconds: 60
   startPhase: 0

@@ -2,7 +2,10 @@ using UnityEngine;
 
 namespace GrannyChaos
 {
-    /// <summary>IMGUI heads-up display: chaos meter, day/night label, active powers per player, event banners.</summary>
+    /// <summary>
+    /// IMGUI panels listing each player's active powers. Only added when pickups are enabled, and it draws nothing
+    /// until a granny actually holds a power. There is deliberately no traffic/chaos meter, clock, label or banner.
+    /// </summary>
     public class ChaosHud : MonoBehaviour
     {
         private static readonly Color PurpleTeam = new Color(0.78f, 0.55f, 1f);
@@ -18,39 +21,8 @@ namespace GrannyChaos
 
             Matrix4x4 old = GuiKit.Begin();
             float w = GuiKit.VirtualWidth;
-            if (d.Released) DrawTop(d, w);
-            if (d.Settings.chaosEnabled)
-            {
-                DrawPlayerPowers(gc, w);
-                DrawBanner(d, w);
-                DrawHint(d, w);
-            }
+            if (d.Settings.pickupsEnabled) DrawPlayerPowers(gc, w);
             GuiKit.End(old);
-        }
-
-        private void DrawTop(ChaosDirector d, float w)
-        {
-            ChaosSettings s = d.Settings;
-            float cx = w * 0.5f;
-            float level = d.Level;
-
-            if (s.chaosEnabled)
-            {
-                Color stageColor = Color.Lerp(new Color(0.6f, 1f, 0.5f), new Color(1f, 0.25f, 0.15f), level);
-                GuiKit.Text(new Rect(cx - 300f, 8f, 600f, 52f), d.StageName, 40, stageColor, TextAnchor.MiddleCenter);
-
-                float bw = 480f, bh = 16f;
-                Rect bar = new Rect(cx - bw * 0.5f, 62f, bw, bh);
-                GuiKit.Box(new Rect(bar.x - 3f, bar.y - 3f, bar.width + 6f, bar.height + 6f), new Color(0.05f, 0.03f, 0.1f, 0.85f));
-                GuiKit.Box(new Rect(bar.x, bar.y, bar.width * level, bar.height), stageColor);
-                float[] th = s.stageThresholds;
-                for (int i = 0; th != null && i < th.Length; i++)
-                    GuiKit.Box(new Rect(bar.x + bar.width * th[i] - 1f, bar.y, 2f, bar.height), new Color(1f, 1f, 1f, 0.7f));
-            }
-
-            string clockText = Mathf.FloorToInt(d.Clock / 60f) + ":" + Mathf.FloorToInt(d.Clock % 60f).ToString("00");
-            string phase = s.dayNightEnabled ? d.DayNight.PhaseLabel + "   " : "";
-            GuiKit.Text(new Rect(cx - 300f, 84f, 600f, 30f), phase + clockText, 24, new Color(1f, 1f, 1f, 0.9f), TextAnchor.MiddleCenter);
         }
 
         private void DrawPlayerPowers(GameController gc, float w)
@@ -92,31 +64,6 @@ namespace GrannyChaos
                     GuiKit.Box(new Rect(bar.x, bar.y, bar.width * frac, bar.height), pc);
                 }
             }
-        }
-
-        private void DrawBanner(ChaosDirector d, float w)
-        {
-            if (d.BannerLife <= 0f || string.IsNullOrEmpty(d.BannerTitle)) return;
-            float age = d.BannerAge, life = d.BannerLife;
-            float a = Mathf.Clamp01(age / 0.15f) * Mathf.Clamp01((life - age) / 0.5f);
-            float pop = age < 0.25f ? Mathf.Lerp(1.6f, 1f, age / 0.25f) : 1f;
-
-            float bandY = 260f;
-            GuiKit.Box(new Rect(0f, bandY, w, 190f), new Color(0.03f, 0.02f, 0.08f, 0.5f * a));
-            Color c = d.BannerColor;
-            c.a = a;
-            GuiKit.Text(new Rect(w * 0.5f - 900f, bandY + 4f, 1800f, 130f), d.BannerTitle, Mathf.RoundToInt(104f * pop), c, TextAnchor.MiddleCenter);
-            if (!string.IsNullOrEmpty(d.BannerSub))
-                GuiKit.Text(new Rect(w * 0.5f - 900f, bandY + 128f, 1800f, 50f), d.BannerSub, 38, new Color(1f, 1f, 1f, a), TextAnchor.MiddleCenter);
-        }
-
-        private void DrawHint(ChaosDirector d, float w)
-        {
-            // Only teach for the first couple of matches.
-            if (d.MatchesPlayed > 2 || d.Clock > 16f) return;
-            float a = Mathf.Clamp01((16f - d.Clock) / 2f);
-            GuiKit.Text(new Rect(w * 0.5f - 800f, 1080f - 70f, 1600f, 40f),
-                "Walk into glowing badges for powers. Curses hit your rival!", 28, new Color(1f, 1f, 1f, 0.9f * a), TextAnchor.MiddleCenter);
         }
     }
 }

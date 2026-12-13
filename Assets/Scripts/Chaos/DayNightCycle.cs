@@ -7,11 +7,12 @@ namespace GrannyChaos
     /// Day/night themes without any custom shader: a screen-sized tint overlay whose alpha is the "darkness",
     /// plus additive-looking light sprites (car headlights and tail-lights, granny lanterns) drawn on top of it.
     /// Cars drive under the overlay, grannies / thrown items / pickups are drawn above it so the game stays readable.
+    /// Only created when ChaosSettings.dayNightEnabled is on.
     /// </summary>
     public class DayNightCycle : MonoBehaviour
     {
         // Sorting orders. The scene uses 0..3 for the world and 10 for the "cross the road" splash.
-        private const int OverlayOrder = 4, FogOrder = 5, LightOrder = 6, GrannyNightOrder = 7, PointerNightOrder = 8;
+        private const int OverlayOrder = 4, LightOrder = 6, GrannyNightOrder = 7, PointerNightOrder = 8;
 
         private class CarRig
         {
@@ -21,21 +22,14 @@ namespace GrannyChaos
 
         private ChaosSettings s;
         private Transform root;
-        private SpriteRenderer overlay, fog;
+        private SpriteRenderer overlay;
         private readonly Dictionary<Car, CarRig> rigs = new Dictionary<Car, CarRig>();
         private SpriteRenderer[] lanterns;
         private Camera cam;
 
-        private float darkness;      // current, 0..maxDarkness (+ event boosts)
-        private float fogAmount;     // 0..1
-        private float discoAmount;   // 0..1
+        private float darkness;      // current, 0..maxDarkness
         private float duskAmount;
         private int roundIndex;      // counts matches since the app started (alternating-rounds mode)
-
-        // Event overrides (set by ChaosDirector)
-        public bool BlackoutActive;
-        public bool FogActive;
-        public bool DiscoActive;
 
         // Matches the original sorting of the grannies/pointers so day looks exactly like the original game.
         private readonly Dictionary<SpriteRenderer, int> originalOrder = new Dictionary<SpriteRenderer, int>();
@@ -61,9 +55,7 @@ namespace GrannyChaos
             root = new GameObject("DayNight").transform;
             root.SetParent(transform, false);
             overlay = MakeSr("NightOverlay", ProcArt.Square(), OverlayOrder);
-            fog = MakeSr("FogOverlay", ProcArt.Square(), FogOrder);
             overlay.enabled = false;
-            fog.enabled = false;
             lanterns = new SpriteRenderer[2];
             for (int i = 0; i < 2; i++)
             {
@@ -128,14 +120,9 @@ namespace GrannyChaos
                 }
             }
 
-            if (BlackoutActive) { target = Mathf.Max(target, Mathf.Min(0.9f, s.maxDarkness + 0.25f)); label = "BLACKOUT"; }
-            if (DiscoActive) { target = Mathf.Max(target, s.maxDarkness * 0.75f); label = "DISCO"; }
-
             // Cycle mode is already smooth; the others fade. A single rate handles both.
             float rate = (s.maxDarkness / Mathf.Max(0.2f, s.roundFadeSeconds));
-            darkness = Mathf.MoveTowards(darkness, target, rate * dt * (BlackoutActive ? 2.5f : 1f));
-            fogAmount = Mathf.MoveTowards(fogAmount, FogActive ? 1f : 0f, dt / 1.5f);
-            discoAmount = Mathf.MoveTowards(discoAmount, DiscoActive ? 1f : 0f, dt / 0.8f);
+            darkness = Mathf.MoveTowards(darkness, target, rate * dt);
             PhaseLabel = label;
         }
 
@@ -152,29 +139,15 @@ namespace GrannyChaos
 
             Color tint = Color.Lerp(s.nightTint, s.duskTint, duskAmount);
             float alpha = Mathf.Max(darkness, duskAmount * s.duskStrength * (s.dayNightEnabled ? 1f : 0f));
-            if (discoAmount > 0.01f)
-            {
-                float hue = Mathf.Repeat(Time.unscaledTime * 0.45f, 1f);
-                float beat = 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 12.5f);
-                Color disco = Color.HSVToRGB(hue, 0.75f, 0.9f);
-                tint = Color.Lerp(tint, disco, discoAmount);
-                alpha = Mathf.Max(alpha, 0.34f * discoAmount * beat);
-            }
             overlay.enabled = alpha > 0.004f;
             overlay.transform.position = new Vector3(cp.x, cp.y, 0f);
             overlay.transform.localScale = new Vector3(w, h, 1f);
             overlay.color = new Color(tint.r, tint.g, tint.b, alpha);
 
-            fog.enabled = fogAmount > 0.004f;
-            fog.transform.position = new Vector3(cp.x, cp.y, 0f);
-            fog.transform.localScale = new Vector3(w, h, 1f);
-            fog.color = new Color(0.82f, 0.85f, 0.9f, 0.66f * fogAmount);
-
             // --- lights --------------------------------------------------------------------------------------
             float nightK = NightFactor;
             float k = nightK * s.lightIntensity;
             Color lightColor = s.headlightColor;
-            if (discoAmount > 0.01f) lightColor = Color.Lerp(lightColor, Color.HSVToRGB(Mathf.Repeat(Time.unscaledTime * 0.9f + 0.5f, 1f), 0.6f, 1f), discoAmount);
             UpdateCarLights(k, lightColor);
             UpdateGrannies(nightK, k);
         }
@@ -285,9 +258,6 @@ namespace GrannyChaos
         public void ResetToDay()
         {
             darkness = 0f;
-            fogAmount = 0f;
-            discoAmount = 0f;
-            BlackoutActive = FogActive = DiscoActive = false;
         }
     }
 }
