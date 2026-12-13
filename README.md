@@ -17,6 +17,9 @@ deploys to GitHub Pages.
 2. Open this folder as a project, open `Assets/Scenes/SampleScene.unity`, press Play.
 3. Press any key on the title screen. `Esc` returns to the title mid-match; `Space` on the win screen returns to the title.
 
+On a phone (the WebGL build in a mobile browser), two players share one phone in landscape; see
+[Mobile: two players on one phone](#mobile-two-players-on-one-phone).
+
 | | Purple granny (left) | Yellow granny (right) |
 |---|---|---|
 | Hop | `W` `A` `S` `D` | arrow keys |
@@ -99,11 +102,43 @@ import settings are unchanged. `ArtKit.cs` loads it by sprite name with `Resourc
 The pack's `hud_meter_frame`, `hud_meter_fill` and `banner_strip` are deliberately **not used** (no meter, no banners).
 If a sprite is missing, that item falls back to the old procedural shape, and a warning names it once in the console.
 
+### Mobile: two players on one phone
+
+Hold the phone in landscape. **Player 1 (purple) plays on the left half, Player 2 (yellow) on the right half.**
+
+| | Left half (Player 1) | Right half (Player 2) |
+|---|---|---|
+| Hop | D-pad in the bottom-left corner, or swipe anywhere on the left half | D-pad in the bottom-right corner, or swipe anywhere on the right half |
+| Throw | Purple round button | Yellow round button |
+| Title screen | Tap anywhere to start | |
+| Win screen | Tap anywhere to go back to the title (taps are ignored for the first 1.2 s) | |
+
+* **Multitouch**: both players can press at the same time. One tap (or one swipe) is one hop, exactly like one key press.
+* The buttons are drawn in the game's pixel style (thick black outline, light keys, team-coloured throw buttons with a
+  purse) and are semi-transparent. They only appear on touch devices: in mobile browsers, or as soon as a touch is seen
+  on a desktop touchscreen. They are only shown while a match is being played.
+* While the buttons are shown, the small power panels move from the bottom corners to the top corners.
+* The keyboard keeps working everywhere. Each granny reads the keyboard and the touch buttons together
+  (`MergedGrannyInput`).
+* There is no on-screen button for `Esc` (back to the title mid-match). Reload the page instead.
+
+**Web page (`Assets/WebGLTemplates/GrannyMobile/`, selected in Player Settings → WebGL → Resolution and Presentation):**
+
+* The game canvas fills the browser window at 16:9, with black bars where the screen is wider or taller, so the
+  original framing and screens are unchanged. It resizes on rotation and when the browser's address bar shows or hides.
+* Viewport meta tags turn off zoom. Page scrolling, pinch zoom, double-tap zoom and long-press menus are blocked.
+* In portrait on a touch device, a "ROTATE YOUR PHONE TO PLAY" screen is shown.
+* On the first tap, Android browsers switch to fullscreen and lock landscape. iPhone Safari allows neither, but the
+  page still fills the screen without scrolling.
+* Rendering resolution is capped at 2× device pixels to keep the frame rate up on phones.
+* The loading bar uses the same pixel style. Unity's "WebGL is not supported on mobile" banner is suppressed.
+
 ### Input is pluggable
 
-`Grandmother` reads commands from an `IGrannyInput` (`Assets/Scripts/Input/IGrannyInput.cs`). The default is
-`KeyboardGrannyInput` (the keys above). `VirtualGrannyInput` exposes `PressUp()/PressFire()/...` for on-screen touch
-buttons or a bot: put it on the granny's GameObject and it is used instead of the keyboard. No bot or touch UI is included.
+`Grandmother` reads commands from an `IGrannyInput` (`Assets/Scripts/Input/IGrannyInput.cs`). By default that is the
+keyboard (`KeyboardGrannyInput`) merged with `VirtualGrannyInput`, which the touch controls press. A bot can call
+`VirtualGrannyInput.PressUp()/PressFire()/...` too, or any `IGrannyInput` component put on the granny's GameObject
+replaces the default. No bot is included.
 
 ## Tuning
 
@@ -126,10 +161,10 @@ and assign one.
 
 | File | Change |
 |---|---|
-| `Grandmother.cs` | Input via `IGrannyInput` (same keys); hooks for the optional powers, all of them no-ops while no power is active; fixed a latent infinite loop when picking a free item from the pool and a leak of the in-flight item counter across matches. |
+| `Grandmother.cs` | Input via `IGrannyInput` (same keys, merged with the touch controls); hooks for the optional powers, all of them no-ops while no power is active; fixed a latent infinite loop when picking a free item from the pool and a leak of the in-flight item counter across matches. |
 | `Car.cs` | Registry of active cars, global speed multiplier (traffic build-up), car-following for lanes with extra cars, `Explode()`/respawn for Car Buster. With the original 10 cars and multiplier 1 it behaves exactly like the original. |
 | `BombManager.cs` | Car-buster overlap test; a pre-set direction is no longer overwritten in `Start()` (needed for spread throws). The night sorting order is only applied when day/night is on. |
-| `GameController.cs` | `MatchStarted` / `MatchEnded` events, state accessors, car spawning factored into `SpawnCar`, and `SpawnExtraCar` for the build-up. |
+| `GameController.cs` | `MatchStarted` / `MatchEnded` events, state accessors, car spawning factored into `SpawnCar`, `SpawnExtraCar` for the build-up, and `TouchTapPending`: a tap counts like any key on the title screen and like `Space` on the win screen. |
 | `SampleScene.unity` | Title-screen crop fix (below). |
 
 ### Title screen crop fix
@@ -148,7 +183,7 @@ of cropping. The art itself is unchanged. The lives canvas (inactive) was alread
 `.github/workflows/build-webgl.yml` builds the game with [game-ci/unity-builder](https://game.ci/docs/github/builder)
 (Unity 2021.3.12f1, WebGL) and deploys it to GitHub Pages. WebGL player settings are already set for static hosting:
 **compression disabled** (GitHub Pages cannot send the `Content-Encoding` header Unity's gzip/brotli builds need),
-1280×720 canvas, 128 MB initial memory.
+the custom responsive `GrannyMobile` page template (see the mobile section), and 128 MB initial memory.
 
 When it runs: pushes to `main` and manual runs build and deploy; pull requests from this repo build only and attach the
 result as a downloadable artifact. A separate workflow, `compile-check.yml`, needs no secrets.
@@ -184,7 +219,7 @@ licensing rules from time to time. Pro/Plus licenses use `UNITY_SERIAL` instead,
 `gh-pages` branch; this one uses the official Pages deployment instead, so that branch is no longer used.
 (`vercel.json` is left in place for anyone deploying to Vercel; it is not needed on Pages.)
 
-Desktop browsers with a keyboard are the target. Touch controls are not implemented (see "Input is pluggable").
+Desktop browsers (keyboard) and phones in landscape (touch, two players on one phone) both work from the same link.
 
 ## Developer tooling (no Unity needed)
 

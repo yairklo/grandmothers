@@ -68,6 +68,8 @@ namespace GrannyChaos
             baseFixedDelta = Time.fixedDeltaTime;
 
             Car.RespawnDelay = s.carRespawnDelay;
+            // On-screen controls for two players on one phone (they only appear on touch devices).
+            if (GetComponent<TouchControls>() == null) gameObject.AddComponent<TouchControls>();
             if (s.pickupsEnabled)
             {
                 juice = gameObject.AddComponent<JuiceLayer>();

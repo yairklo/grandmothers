@@ -66,7 +66,8 @@ namespace GrannyChaos
 
     /// <summary>
     /// Plumbing for touch buttons or a bot: call PressUp()/PressFire()/... from anywhere (UI button, AI script);
-    /// the presses are delivered on the granny's next Poll. Not used by default.
+    /// the presses are delivered on the granny's next Poll. Added to every granny by default and fed by
+    /// <see cref="TouchControls"/> on touch devices.
     /// </summary>
     public class VirtualGrannyInput : MonoBehaviour, IGrannyInput
     {
@@ -82,6 +83,33 @@ namespace GrannyChaos
         {
             GrannyInputFrame f = pending;
             pending = new GrannyInputFrame();
+            return f;
+        }
+    }
+
+    /// <summary>Combines several input sources (e.g. keyboard + touch): a press from any of them counts.</summary>
+    public class MergedGrannyInput : IGrannyInput
+    {
+        private readonly IGrannyInput[] parts;
+
+        public MergedGrannyInput(params IGrannyInput[] parts)
+        {
+            this.parts = parts;
+        }
+
+        public GrannyInputFrame Poll()
+        {
+            GrannyInputFrame f = new GrannyInputFrame();
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (parts[i] == null) continue;
+                GrannyInputFrame p = parts[i].Poll(); // poll every part so each one clears its own presses
+                f.up |= p.up;
+                f.down |= p.down;
+                f.left |= p.left;
+                f.right |= p.right;
+                f.fire |= p.fire;
+            }
             return f;
         }
     }

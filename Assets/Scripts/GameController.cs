@@ -50,6 +50,12 @@ public class GameController : MonoBehaviour
     public Grandmother[] Grandmothers => grandmothers;
     public int LaneCount => MaxCars;
 
+    /// <summary>
+    /// Set by TouchControls when the screen is tapped: starts a match on the title screen (like any key) and returns to
+    /// the title from the win screen (like Space). Consumed on the next Update.
+    /// </summary>
+    public static bool TouchTapPending;
+
     /// <summary>Raised when a match begins (any key on the title screen).</summary>
     public static event Action MatchStarted;
     /// <summary>Raised when a granny crosses (winner id 1 or 2) or the players bail out to the title (0).</summary>
@@ -167,7 +173,10 @@ public class GameController : MonoBehaviour
 
     private void Update()
     {
-        if ((Input.GetKey(KeyCode.Space) && isGameOver) || 
+        bool tap = TouchTapPending;
+        TouchTapPending = false;
+
+        if (((Input.GetKey(KeyCode.Space) || tap) && isGameOver) || 
             (Input.GetKey(KeyCode.Escape) && isGameRunning))
         {
             
@@ -198,7 +207,7 @@ public class GameController : MonoBehaviour
         }
         
         
-        if (Input.anyKeyDown && !isGameRunning)
+        if ((Input.anyKeyDown || tap) && !isGameRunning)
         {
             StartCoroutine(FadeOut(imageStartGame));
             StartCoroutine(FadeInOut(crossTheRoad));

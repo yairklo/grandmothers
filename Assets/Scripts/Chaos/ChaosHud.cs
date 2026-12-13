@@ -3,7 +3,7 @@ using UnityEngine;
 namespace GrannyChaos
 {
     /// <summary>
-    /// Minimal IMGUI HUD: a small panel in each player's bottom corner listing that granny's active powers (badge icon +
+    /// Minimal IMGUI HUD: a small panel in each player's bottom corner (top corner on touch devices) listing that granny's active powers (badge icon +
     /// timer bar, no text), drawn with the restyled panel and timer-bar art at an integer pixel scale. Nothing is drawn
     /// while a granny holds no power, and there is deliberately no traffic/chaos meter, clock, label or banner.
     /// Only added when pickups are enabled. Falls back to flat boxes and procedural icons if the art is missing.
@@ -46,7 +46,8 @@ namespace GrannyChaos
             float w = (PadLeft + Icon + Gap + BarW + PadRight) * u;
             float h = (PadY * 2 + active.Count * RowH) * u;
             float x = left ? Margin * u : Screen.width - Margin * u - w;
-            float y = Screen.height - Margin * u - h;
+            // bottom corners normally; top corners while the touch buttons occupy the bottom of the screen
+            float y = TouchControls.Visible ? Margin * u : Screen.height - Margin * u - h;
             Rect panel = new Rect(x, y, w, h);
 
             Sprite ps = left ? panelPurple : panelYellow;

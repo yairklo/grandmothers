@@ -110,13 +110,15 @@ public class Grandmother : MonoBehaviour
         t = GetComponent<Transform>();
         spriteRenderer = GetComponent<SpriteRenderer>();
 
-        // Commands come from an IGrannyInput (keyboard by default) so touch controls or a bot can replace it.
+        // Commands come from an IGrannyInput so touch controls or a bot can replace it. By default the keyboard
+        // and the on-screen touch buttons (VirtualGrannyInput, fed by TouchControls) both work.
         input = GetComponent<IGrannyInput>();
         if (input == null)
         {
             KeyboardGrannyInput keyboard = gameObject.AddComponent<KeyboardGrannyInput>();
             keyboard.Configure(id);
-            input = keyboard;
+            VirtualGrannyInput touch = gameObject.AddComponent<VirtualGrannyInput>();
+            input = new MergedGrannyInput(keyboard, touch);
         }
         powers = GetComponent<GrannyPowers>();
         if (powers == null) powers = gameObject.AddComponent<GrannyPowers>();
