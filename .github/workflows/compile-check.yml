@@ -1,0 +1,25 @@
+name: Compile check (no Unity licence needed)
+
+# Compiles Assets/Scripts against the UnityEngine 2021.3 reference assemblies and runs the pure-logic unit tests.
+# Catches C# compile errors and chaos-ramp regressions on every PR without needing UNITY_* secrets.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Compile game scripts against UnityEngine 2021.3
+        run: ./Tools~/CompileCheck/compile-check.sh
+      - name: Chaos-maths unit tests
+        run: dotnet run --project Tools~/LogicTests

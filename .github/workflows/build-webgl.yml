@@ -1,34 +1,71 @@
 name: Build & Deploy WebGL
 
+# Builds the game for WebGL with game-ci/unity-builder and publishes it to GitHub Pages.
+#   * push to main / manual run  -> build + deploy to Pages
+#   * pull request (same repo)   -> build only; the result is attached as a downloadable artifact
+#
+# Required repository secrets (Settings > Secrets and variables > Actions): UNITY_LICENSE, UNITY_EMAIL, UNITY_PASSWORD.
+# Required one-time setting: Settings > Pages > Build and deployment > Source = "GitHub Actions".
+# Full instructions: README.md ("WebGL build & GitHub Pages").
+
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: webgl-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     name: Build Unity WebGL
     runs-on: ubuntu-latest
+    # Fork PRs never get secrets, so don't even try.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    outputs:
+      built: ${{ steps.secrets.outputs.ok }}
     steps:
-      - name: Checkout repository
+      - name: Check Unity secrets
+        id: secrets
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          missing=""
+          [ -z "$UNITY_LICENSE" ]  && missing="$missing UNITY_LICENSE"
+          [ -z "$UNITY_EMAIL" ]    && missing="$missing UNITY_EMAIL"
+          [ -z "$UNITY_PASSWORD" ] && missing="$missing UNITY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::warning title=Unity secrets missing::Not set:$missing. See README.md > 'WebGL build & GitHub Pages'."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            # On main / manual runs a missing secret is an error; on PRs just skip the build.
+            if [ "${{ github.event_name }}" != "pull_request" ]; then exit 1; fi
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        if: steps.secrets.outputs.ok == 'true'
         uses: actions/checkout@v4
-        with:
-          lfs: true
 
       - name: Cache Unity Library
+        if: steps.secrets.outputs.ok == 'true'
         uses: actions/cache@v4
         with:
           path: Library
           key: Library-WebGL-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
           restore-keys: |
             Library-WebGL-
-            Library-
 
       - name: Build WebGL
+        if: steps.secrets.outputs.ok == 'true'
         uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -37,38 +74,46 @@ jobs:
         with:
           targetPlatform: WebGL
           unityVersion: 2021.3.12f1
+          projectPath: .
 
-      - name: Organize build files
+      - name: Locate the WebGL output folder
+        if: steps.secrets.outputs.ok == 'true'
+        id: out
         run: |
-          if [ -d "build/WebGL/WebGL" ]; then
-            echo "Found nested WebGL folder, flattening..."
-            cp -rn build/WebGL/WebGL/* build/WebGL/ || true
-          fi
-          # Copy vercel.json into the build output so it's packaged in the artifact
-          cp vercel.json build/WebGL/ || true
+          # game-ci puts the player in build/WebGL/WebGL; be tolerant of layout changes.
+          index=$(find build -maxdepth 4 -name index.html | head -n1)
+          if [ -z "$index" ]; then echo "::error::No index.html under build/"; find build | head -50; exit 1; fi
+          dir=$(dirname "$index")
+          touch "$dir/.nojekyll"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          ls -la "$dir" "$dir/Build" || true
 
-      - name: Upload WebGL Artifact
+      - name: Upload Pages artifact (main / manual runs)
+        if: steps.secrets.outputs.ok == 'true' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ steps.out.outputs.dir }}
+
+      - name: Upload preview build (pull requests)
+        if: steps.secrets.outputs.ok == 'true' && github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: granny-crossing-webgl
-          path: build/WebGL
+          name: granny-crossing-webgl-preview
+          path: ${{ steps.out.outputs.dir }}
+          retention-days: 7
 
-  deploy-github-pages:
+  deploy:
     name: Deploy to GitHub Pages
     needs: build
+    if: needs.build.outputs.built == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      pages: write      # publish to Pages
+      id-token: write   # verify the deployment origin
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Download WebGL Build Artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: granny-crossing-webgl
-          path: build/WebGL
-
-      - name: Deploy to gh-pages branch
-        uses: JamesIves/github-pages-deploy-action@v4
-        with:
-          branch: gh-pages
-          folder: build/WebGL
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
