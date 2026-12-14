@@ -11,10 +11,14 @@ public sealed class OnlineGame : MonoBehaviour
     [DllImport("__Internal")] private static extern string Granny_Action();
     [DllImport("__Internal")] private static extern int Granny_Pad(int player);
     [DllImport("__Internal")] private static extern void Granny_Screen(string mode, string text);
+    [DllImport("__Internal")] private static extern void Granny_BotMenu();
+    [DllImport("__Internal")] private static extern string Granny_BotAction();
 #else
     private static string Granny_Action() => null;
     private static int Granny_Pad(int player) => 0;
     private static void Granny_Screen(string mode, string text) { }
+    private static void Granny_BotMenu() { }
+    private static string Granny_BotAction() => null;
 #endif
 
     private static string notice = "";
@@ -24,6 +28,7 @@ public sealed class OnlineGame : MonoBehaviour
     private IGrannyInput guestInput;
     private MatchPhase? displayed;
     private bool local, started, background;
+    private BotLevel? bot; // vs Bot: the human is purple (P1), the bot drives yellow
     private string waitingCode;
     private int purpleWins, yellowWins;
 
@@ -45,6 +50,7 @@ public sealed class OnlineGame : MonoBehaviour
         WebGLInput.captureAllKeyboardInput = false; // the room field is a native HTML input
 #endif
         Granny_Screen("menu", message);
+        Granny_BotMenu();
     }
 
     private static IGrannyInput KeyboardAndPad(int player) =>
@@ -60,6 +66,11 @@ public sealed class OnlineGame : MonoBehaviour
         {
             game.Players[0].Controls = KeyboardAndPad(1);
             game.Players[1].Controls = KeyboardAndPad(2);
+        }
+        else if (bot.HasValue)
+        {
+            game.Players[0].Controls = KeyboardAndPad(1);
+            game.Players[1].Controls = new BotGrannyInput(game.Players[1], game, bot.Value);
         }
         else if (room.IsHost)
         {
@@ -86,7 +97,12 @@ public sealed class OnlineGame : MonoBehaviour
     {
         Advance = false;
         string action = Granny_Action();
-        if (local)
+        if (bot.HasValue && action == "leave")
+        {
+            Leave("");
+            return;
+        }
+        if (local || bot.HasValue)
         {
             UpdateSimulationControls(action);
             return;
@@ -100,6 +116,14 @@ public sealed class OnlineGame : MonoBehaviour
 
         if (room == null)
         {
+            string botAction = Granny_BotAction(); // the menu's vs Bot entry, see GrannyBot.jslib
+            if (action == null && botAction != null && botAction.StartsWith("bot:") &&
+                BotSettings.TryParse(botAction.Substring(4), out BotLevel level))
+            {
+                bot = level;
+                Begin();
+                return; // don't use the menu click as "any key"
+            }
             if (action == "local")
             {
                 local = true;
@@ -158,19 +182,20 @@ public sealed class OnlineGame : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!started || (!local && room == null)) return;
+        if (!started || (!local && !bot.HasValue && room == null)) return;
         MatchPhase phase = game.Phase;
         if (displayed != phase)
         {
             displayed = phase;
-            if (Hosting)
+            if (Hosting || bot.HasValue)
             {
                 if (phase == MatchPhase.PurpleWon) purpleWins++;
                 if (phase == MatchPhase.YellowWon) yellowWins++;
             }
             string view = phase == MatchPhase.Title ? "title" : phase == MatchPhase.Play ? "play" : "win";
             if (local) Granny_Screen("local", view);
-            else Granny_Screen(view, (room.IsHost ? "1" : "2") + "," + purpleWins + "," + yellowWins);
+            // vs Bot reuses the online views: P1's pad only, Leave, and the score.
+            else Granny_Screen(view, (bot.HasValue || room.IsHost ? "1" : "2") + "," + purpleWins + "," + yellowWins);
         }
         if (Hosting) room.Publish(game, purpleWins, yellowWins);
     }

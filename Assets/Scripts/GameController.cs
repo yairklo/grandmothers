@@ -162,6 +162,7 @@ public class GameController : MonoBehaviour
         
         if ((Input.anyKeyDown || advance) && !isGameRunning)
         {
+            if (online == null) ChooseDesktopOpponent();
             StartCoroutine(FadeOut(imageStartGame));
             StartCoroutine(FadeInOut(crossTheRoad));
             foreach (var granny in grandmothers)
@@ -193,6 +194,20 @@ public class GameController : MonoBehaviour
             winner = 2;
             StartCoroutine(FadeIn(imagePlayer2Won));
         }
+    }
+
+    // Editor and native builds have no HTML menu: on the title screen 1, 2 or 3
+    // starts a round against an Easy, Medium or Hard bot as the yellow granny,
+    // and any other key starts a 2-player round.
+    private void ChooseDesktopOpponent()
+    {
+        BotLevel? level = null;
+        if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) level = BotLevel.Easy;
+        else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) level = BotLevel.Medium;
+        else if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) level = BotLevel.Hard;
+        grandmothers[1].Controls = level.HasValue
+            ? new BotGrannyInput(grandmothers[1], this, level.Value)
+            : (IGrannyInput)new KeyboardGrannyInput(2);
     }
 
     private static float Alpha(Image image) => image.gameObject.activeSelf ? image.color.a : -1f;
