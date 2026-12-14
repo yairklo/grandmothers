@@ -9,11 +9,11 @@ public sealed class OnlineGame : MonoBehaviour
 {
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal")] private static extern string Granny_Action();
-    [DllImport("__Internal")] private static extern int Granny_Pad();
+    [DllImport("__Internal")] private static extern int Granny_Pad(int player);
     [DllImport("__Internal")] private static extern void Granny_Screen(string mode, string text);
 #else
     private static string Granny_Action() => null;
-    private static int Granny_Pad() => 0;
+    private static int Granny_Pad(int player) => 0;
     private static void Granny_Screen(string mode, string text) { }
 #endif
 
@@ -47,7 +47,8 @@ public sealed class OnlineGame : MonoBehaviour
         Granny_Screen("menu", message);
     }
 
-    private static GrannyButtons ReadPad() => (GrannyButtons)Granny_Pad();
+    private static IGrannyInput KeyboardAndPad(int player) =>
+        new KeyboardGrannyInput(player, () => (GrannyButtons)Granny_Pad(player));
 
     private void Begin()
     {
@@ -57,32 +58,40 @@ public sealed class OnlineGame : MonoBehaviour
         started = true;
         if (local)
         {
-            game.Players[0].Controls = new KeyboardGrannyInput(1);
-            game.Players[1].Controls = new KeyboardGrannyInput(2);
-            Granny_Screen("local", "");
+            game.Players[0].Controls = KeyboardAndPad(1);
+            game.Players[1].Controls = KeyboardAndPad(2);
         }
         else if (room.IsHost)
         {
-            game.Players[0].Controls = new KeyboardGrannyInput(1, ReadPad);
+            game.Players[0].Controls = KeyboardAndPad(1);
             game.Players[1].Controls = new RemoteGrannyInput(room);
         }
         else
         {
             guest = new GuestBoard(game);
-            guestInput = new KeyboardGrannyInput(2, ReadPad);
+            guestInput = KeyboardAndPad(2);
         }
+    }
+
+    private void UpdateSimulationControls(string action)
+    {
+        Simulate = true;
+        if (game.Phase == MatchPhase.Title)
+            Advance = action == "start" || room?.StartRequested == true;
+        else if (game.Phase != MatchPhase.Play)
+            Advance = action == "restart" || room?.RestartRequested == true;
     }
 
     private void Update()
     {
         Advance = false;
+        string action = Granny_Action();
         if (local)
         {
-            Simulate = true;
+            UpdateSimulationControls(action);
             return;
         }
 
-        string action = Granny_Action();
         if (action == "leave" || (room != null && Input.GetKeyDown(KeyCode.Escape)))
         {
             Leave("");
@@ -126,9 +135,7 @@ public sealed class OnlineGame : MonoBehaviour
         if (!started) Begin();
         if (room.IsHost)
         {
-            Simulate = true;
-            Advance = game.Phase == MatchPhase.Title ? action == "start" || room.StartRequested :
-                game.Phase != MatchPhase.Play && (action == "restart" || room.RestartRequested);
+            UpdateSimulationControls(action);
         }
         else
         {
@@ -151,20 +158,21 @@ public sealed class OnlineGame : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!started || room == null) return;
+        if (!started || (!local && room == null)) return;
         MatchPhase phase = game.Phase;
         if (displayed != phase)
         {
             displayed = phase;
-            if (room.IsHost)
+            if (Hosting)
             {
                 if (phase == MatchPhase.PurpleWon) purpleWins++;
                 if (phase == MatchPhase.YellowWon) yellowWins++;
             }
             string view = phase == MatchPhase.Title ? "title" : phase == MatchPhase.Play ? "play" : "win";
-            Granny_Screen(view, (room.IsHost ? "1" : "2") + "," + purpleWins + "," + yellowWins);
+            if (local) Granny_Screen("local", view);
+            else Granny_Screen(view, (room.IsHost ? "1" : "2") + "," + purpleWins + "," + yellowWins);
         }
-        if (room.IsHost) room.Publish(game, purpleWins, yellowWins);
+        if (Hosting) room.Publish(game, purpleWins, yellowWins);
     }
 
     private void Leave(string message)

@@ -9,8 +9,8 @@ mergeInto(LibraryManager.library, {
     return ptr;
   },
 
-  Granny_Pad: function () {
-    return window.GrannyUI.pad();
+  Granny_Pad: function (player) {
+    return window.GrannyUI.pad(player);
   },
 
   Granny_Screen: function (mode, text) {
