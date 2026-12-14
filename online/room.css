@@ -8,13 +8,16 @@ html, body {
   font: bold 20px/1 "Courier New", monospace; text-transform: uppercase;
 }
 /* The visible height changes as mobile browsers show or hide their toolbars. */
-:root { --height: 100vh; }
+:root { --height: 100vh; --toolbar: calc(40px + env(safe-area-inset-top)); }
 @supports (height: 100dvh) { :root { --height: 100dvh; } }
 #game {
   --purple: #b1a9db; --yellow: #ffeb12; --line: max(2px, min(.42vw, .75vh));
-  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  width: min(100vw, calc(var(--height) * 16 / 9)); height: min(var(--height), 56.25vw);
-  font-size: min(calc(var(--height) * .038), 2.14vw);
+  /* Without side gutters, leave a small strip above the playfield. */
+  --board: min(100vw, calc((var(--height) - var(--toolbar)) * 16 / 9));
+  position: fixed; left: 50%; transform: translate(-50%, -50%);
+  top: max(50%, calc(var(--toolbar) + var(--board) * 9 / 32));
+  width: var(--board); height: calc(var(--board) * 9 / 16);
+  font-size: calc(var(--board) * .021375);
 }
 canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; outline: none; }
 #loading { position: absolute; top: 48%; left: 22%; width: 56%; height: 5%; accent-color: var(--yellow); }
@@ -51,44 +54,91 @@ input {
 #advance { position: absolute; top: 30%; height: 11%; left: 24%; width: 52%; }
 #game[data-view="win"] #advance { top: 35%; }
 #leave { position: absolute; top: 2%; right: 1.5%; height: 9%; font-size: .85em; }
-#pad {
-  --key: min(calc(var(--height) * .145), 8.15vw);
-  position: absolute; top: 0; height: 100%; width: 100vw; left: calc(50% - 50vw);
-  display: flex; pointer-events: none;
+#touch-toggle {
+  --line: 2px; --fill: #18181e;
+  position: fixed; top: calc(4px + env(safe-area-inset-top)); left: max(6px, env(safe-area-inset-left));
+  width: 42px; height: 32px; padding: 0; display: grid; place-items: center;
+  background: var(--fill); border-color: #484850; color: #bcbcc7; box-shadow: none;
 }
-.controls { position: relative; flex: 1; }
+#touch-toggle svg { width: 24px; }
+#touch-toggle .cutouts { fill: var(--fill); }
+#touch-toggle[aria-pressed="true"] { --fill: #b1a9db; color: #17151d; border-color: var(--fill); }
+#touch-toggle:focus-visible { outline: 2px solid white; outline-offset: -3px; }
+#game[data-view="play"]:not(.with-pads) #leave {
+  top: -34px; right: 0; height: 32px; font-size: 14px;
+}
+
+/* Reserve the same two gutters for the canvas and the controls. The canvas
+   keeps its original internal resolution and uses any spare width up to 16:9. */
+#game.with-pads {
+  --key: clamp(56px, min(6.65vw, calc(var(--height) * .14)), 72px);
+  --safe: max(env(safe-area-inset-left), env(safe-area-inset-right));
+  --gutter: calc(2 * var(--key) + 16px + var(--safe));
+  --board: min(calc(100vw - 2 * var(--gutter)), calc(var(--height) * 16 / 9));
+  --columns: 1fr var(--board) 1fr;
+  top: 50%; width: 100vw; height: var(--height); padding-inline: var(--safe);
+  display: grid; grid-template-columns: var(--columns); grid-template-rows: 100%;
+}
+.with-pads canvas {
+  grid-area: 1 / 2; align-self: center;
+  width: var(--board); height: calc(var(--board) * 9 / 16);
+}
+.with-pads #leave {
+  position: static; grid-area: 1 / 3; place-self: start center;
+  margin-top: max(8px, env(safe-area-inset-top)); height: 56px; font-size: 16px;
+}
+#pad {
+  grid-area: 1 / 1 / 2 / -1; display: grid; grid-template-columns: var(--columns);
+  padding-block: var(--toolbar) env(safe-area-inset-bottom);
+  pointer-events: none;
+}
+.controls {
+  grid-area: 1 / 1 / 2 / -1; display: grid; grid-template-columns: var(--columns);
+  place-items: center;
+}
 .directions {
-  position: absolute; bottom: max(4%, env(safe-area-inset-bottom)); left: max(3%, env(safe-area-inset-left));
-  display: grid; grid-template: repeat(3, var(--key)) / repeat(3, var(--key));
-  gap: calc(var(--key) * .035);
+  grid-area: 1 / 1; display: grid; gap: 4px; justify-items: center;
+  grid-template: repeat(3, var(--key)) / repeat(2, var(--key));
 }
 #pad button {
-  width: var(--key); height: var(--key); padding: 0; opacity: .64;
+  width: var(--key); height: var(--key); padding: 0; opacity: .86;
   pointer-events: auto; touch-action: none; display: grid; place-items: center;
 }
-#pad button:active { opacity: .96; }
+#pad button:active { opacity: 1; }
 .directions button::after {
   content: ""; width: 50%; height: 50%; background: black;
   clip-path: polygon(40% 0,60% 0,60% 15%,75% 15%,75% 30%,90% 30%,90% 45%,100% 45%,100% 60%,65% 60%,65% 100%,35% 100%,35% 60%,0 60%,0 45%,10% 45%,10% 30%,25% 30%,25% 15%,40% 15%);
 }
-[data-key="1"] { grid-area: 1 / 2; }
+[data-key="1"] { grid-area: 1 / 1 / 2 / 3; }
 [data-key="8"] { grid-area: 2 / 1; }
-[data-key="4"] { grid-area: 2 / 3; }
-[data-key="2"] { grid-area: 3 / 2; }
+[data-key="4"] { grid-area: 2 / 2; }
+[data-key="2"] { grid-area: 3 / 1 / 4 / 3; }
 [data-key="8"]::after { transform: rotate(-90deg); }
 [data-key="4"]::after { transform: rotate(90deg); }
 [data-key="2"]::after { transform: rotate(180deg); }
 #pad .fire {
-  position: absolute; bottom: 14%; right: max(6%, env(safe-area-inset-right)); width: calc(var(--key) * 1.3);
-  height: calc(var(--key) * 1.3); border-radius: 50%; clip-path: none;
+  grid-area: 1 / 3; width: calc(var(--key) * 1.25); height: calc(var(--key) * 1.25);
+  border-radius: 50%; clip-path: none;
 }
 .fire svg { width: 65%; }
-/* Mirror only the right half of a shared phone. Each outside thumb gets a D-pad. */
-#pad.dual .controls[data-player="2"] .directions {
-  left: auto; right: max(3%, env(safe-area-inset-right));
+#pad:not(.dual) .fire { margin-top: 56px; }
+
+/* A shared phone stacks each player's throw below their own D-pad. */
+#pad.dual .controls {
+  grid-column: 1; display: flex; flex-direction: column;
+  gap: min(5vh, 24px); justify-content: center;
 }
-#pad.dual .controls[data-player="1"] .fire { right: 10%; }
-#pad.dual .controls[data-player="2"] .fire { left: 10%; right: auto; }
+#pad.dual .controls[data-player="2"] { grid-column: 3; }
+@media (max-height: 315px) {
+  /* Fit the throw beside Down when browser toolbars reduce the usable height. */
+  #pad.dual .controls {
+    display: grid; grid-template: repeat(3, var(--key)) / repeat(2, var(--key));
+    gap: 4px; place-content: center;
+  }
+  #pad.dual .directions { display: contents; }
+  #pad.dual [data-key="2"] { grid-column: 1; }
+  #pad.dual .fire { grid-area: 3 / 2; width: var(--key); height: var(--key); }
+}
 #rotate {
   display: none; position: fixed; inset: 0; z-index: 10; background: black; color: white;
   flex-direction: column; align-items: center; justify-content: center; gap: 32px;

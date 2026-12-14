@@ -41,19 +41,25 @@
       </div>
     </div>
   </main>
+  <button id="touch-toggle" type="button" aria-label="Touch controls" aria-controls="pad" aria-pressed="false">
+    <svg viewBox="0 0 24 16" aria-hidden="true" fill="currentColor">
+      <path d="M4 1h16v2h2v3h2v8h-2v2h-4v-2h-2v-2H8v2H6v2H2v-2H0V6h2V3h2z"/>
+      <path class="cutouts" d="M6 4h2v2h2v2H8v2H6V8H4V6h2zm9 3h2v2h-2zm3-3h2v2h-2z"/>
+    </svg>
+  </button>
   <div id="rotate"><div></div>Rotate your phone<br>to play</div>
   <div id="error" role="alert" hidden></div>
   <script src="room.js"></script>
-  <script src="Build/v2e-br.loader.js"></script>
+  <script src="Build/claude-bot-webgl2.loader.js"></script>
   <script>
     // The original title and win canvases use pixel coordinates at 1920 x 1080.
     // Fit with CSS so their layouts stay intact at any device pixel ratio.
     var canvas = document.getElementById('unity-canvas');
     var loading = document.getElementById('loading');
     createUnityInstance(canvas, {
-      dataUrl: 'Build/v2e-br.data.unityweb',
-      frameworkUrl: 'Build/v2e-br.framework.js.unityweb',
-      codeUrl: 'Build/v2e-br.wasm.unityweb',
+      dataUrl: 'Build/claude-bot-webgl2.data.unityweb',
+      frameworkUrl: 'Build/claude-bot-webgl2.framework.js.unityweb',
+      codeUrl: 'Build/claude-bot-webgl2.wasm.unityweb',
       streamingAssetsUrl: 'StreamingAssets',
       companyName: "DefaultCompany",
       productName: "grandmothers",
