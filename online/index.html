@@ -44,16 +44,16 @@
   <div id="rotate"><div></div>Rotate your phone<br>to play</div>
   <div id="error" role="alert" hidden></div>
   <script src="room.js"></script>
-  <script src="Build/grandmothers-v2c-webgl.loader.js"></script>
+  <script src="Build/v2e-br.loader.js"></script>
   <script>
     // The original title and win canvases use pixel coordinates at 1920 x 1080.
     // Fit with CSS so their layouts stay intact at any device pixel ratio.
     var canvas = document.getElementById('unity-canvas');
     var loading = document.getElementById('loading');
     createUnityInstance(canvas, {
-      dataUrl: 'Build/grandmothers-v2c-webgl.data',
-      frameworkUrl: 'Build/grandmothers-v2c-webgl.framework.js',
-      codeUrl: 'Build/grandmothers-v2c-webgl.wasm',
+      dataUrl: 'Build/v2e-br.data.unityweb',
+      frameworkUrl: 'Build/v2e-br.framework.js.unityweb',
+      codeUrl: 'Build/v2e-br.wasm.unityweb',
       streamingAssetsUrl: 'StreamingAssets',
       companyName: "DefaultCompany",
       productName: "grandmothers",
