@@ -6,7 +6,12 @@
   <meta name="theme-color" content="#000000">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Granny Crossing">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Granny Crossing</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="stylesheet" href="room.css">
 </head>
 <body>
@@ -41,25 +46,34 @@
       </div>
     </div>
   </main>
-  <button id="touch-toggle" type="button" aria-label="Touch controls" aria-controls="pad" aria-pressed="false">
-    <svg viewBox="0 0 24 16" aria-hidden="true" fill="currentColor">
-      <path d="M4 1h16v2h2v3h2v8h-2v2h-4v-2h-2v-2H8v2H6v2H2v-2H0V6h2V3h2z"/>
-      <path class="cutouts" d="M6 4h2v2h2v2H8v2H6V8H4V6h2zm9 3h2v2h-2zm3-3h2v2h-2z"/>
-    </svg>
-  </button>
+  <div id="page-tools" role="group" aria-label="Display controls">
+    <button id="touch-toggle" type="button" aria-label="Touch controls" aria-controls="pad" aria-pressed="false">
+      <svg viewBox="0 0 24 16" aria-hidden="true" fill="currentColor">
+        <path d="M4 1h16v2h2v3h2v8h-2v2h-4v-2h-2v-2H8v2H6v2H2v-2H0V6h2V3h2z"/>
+        <path class="cutouts" d="M6 4h2v2h2v2H8v2H6V8H4V6h2zm9 3h2v2h-2zm3-3h2v2h-2z"/>
+      </svg>
+    </button>
+    <button id="fullscreen-toggle" type="button" aria-label="Fullscreen" aria-pressed="false" title="Enter fullscreen">
+      <svg viewBox="0 0 24 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3">
+        <path class="expand" d="M9 2H2v5m13-5h7v5M2 11v5h7m6 0h7v-5"/>
+        <path class="collapse" d="M2 7h7V1m6 0v6h7M2 11h7v6m6 0v-6h7"/>
+      </svg>
+    </button>
+  </div>
+  <div id="fullscreen-hint" role="status" hidden></div>
   <div id="rotate"><div></div>Rotate your phone<br>to play</div>
   <div id="error" role="alert" hidden></div>
   <script src="room.js"></script>
-  <script src="Build/claude-bot-webgl2.loader.js"></script>
+  <script src="Build/botfix-webgl.loader.js"></script>
   <script>
     // The original title and win canvases use pixel coordinates at 1920 x 1080.
     // Fit with CSS so their layouts stay intact at any device pixel ratio.
     var canvas = document.getElementById('unity-canvas');
     var loading = document.getElementById('loading');
     createUnityInstance(canvas, {
-      dataUrl: 'Build/claude-bot-webgl2.data.unityweb',
-      frameworkUrl: 'Build/claude-bot-webgl2.framework.js.unityweb',
-      codeUrl: 'Build/claude-bot-webgl2.wasm.unityweb',
+      dataUrl: 'Build/botfix-webgl.data.unityweb',
+      frameworkUrl: 'Build/botfix-webgl.framework.js.unityweb',
+      codeUrl: 'Build/botfix-webgl.wasm.unityweb',
       streamingAssetsUrl: 'StreamingAssets',
       companyName: "DefaultCompany",
       productName: "grandmothers",
