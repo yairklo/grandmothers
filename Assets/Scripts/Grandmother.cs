@@ -507,6 +507,7 @@ public class Grandmother : MonoBehaviour
 
     private IEnumerator Stay()
     {
+        heldUntil = Time.time + 3.85f; // a little past the loop, which counts frame times
         for (float i = 3.75f; i >= 0; i -= Time.deltaTime)
         {
             t.position = startPosition;
@@ -559,6 +560,8 @@ public class Grandmother : MonoBehaviour
     // only through the buttons they return from Poll.
     internal int Id => id;
     internal bool IsRecovering => isBeaten;
+    internal bool IsHeld => Time.time < heldUntil; // pinned to the start as a round begins
+    private float heldUntil;
     internal Vector3 StartPosition => startPosition;
     internal float StepDistance => movementDistance;
     internal float StepTime => movementTime;
