@@ -1,6 +1,6 @@
 // Run with Playwright and Chromium installed: node Tests/GrannyMobile.cjs
 // Load the real template offline, substituting only the generated Unity loader.
-const { chromium } = require('playwright');
+const { chromium, devices } = require('playwright');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const assert = require('node:assert/strict');
@@ -16,7 +16,10 @@ const html = readFileSync(join(root, 'index.html'), 'utf8')
 async function loadTemplate(t, touch, { isMobile = touch, userAgent, pointers } = {}) {
     const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
     t.after(() => browser.close());
-    const page = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: touch, isMobile, userAgent });
+    const page = await browser.newPage({
+        viewport: { width: 844, height: 390 }, hasTouch: touch, isMobile,
+        userAgent: userAgent || (isMobile ? devices['Pixel 5'].userAgent : undefined)
+    });
     page.setDefaultTimeout(4000);
     const errors = [];
     page.on('pageerror', e => errors.push(e));
@@ -42,24 +45,40 @@ async function loadTemplate(t, touch, { isMobile = touch, userAgent, pointers } 
         if (path === '/online/') return route.fulfill({ body: html, contentType: 'text/html' });
         if (path === '/online/Build/loader.js') return route.fulfill({
             contentType: 'application/javascript',
-            body: 'window.createUnityInstance = async () => GrannyUI.screen("menu", "");'
+            body: 'var LibraryManager = {library:{}}, mergeInto = Object.assign, UTF8ToString = s => s;\n' +
+                bridge + '\nwindow.createUnityInstance = async () => GrannyUI.screen("menu", "");'
         });
         if (path === '/online/room.js' || path === '/online/room.css')
             return route.fulfill({ path: join(root, path.slice('/online/'.length)) });
         return route.abort();
     });
     await page.goto('https://granny.test/online/');
-    await page.addScriptTag({ content: 'var LibraryManager = {library:{}}, mergeInto = Object.assign, UTF8ToString = s => s;\n' + bridge });
     const screen = (view, detail = '') => page.evaluate(([v, d]) => LibraryManager.library.Granny_Screen(v, d), [view, detail]);
     const action = () => page.evaluate(() => GrannyUI.action());
     const pad = player => page.evaluate(id => LibraryManager.library.Granny_Pad(id), Number(player));
     return { page, screen, action, pad };
 }
 
+async function checkToggle(page, enabled) {
+    const toggle = page.getByRole('button', { name: 'Touch controls' });
+    assert.equal(await toggle.getAttribute('aria-pressed'), String(enabled));
+    const overlaps = await toggle.evaluate(button => {
+        const rect = button.getBoundingClientRect();
+        return [...document.querySelectorAll('canvas, #game button')].some(element => {
+            if (!element.getClientRects().length) return false;
+            const other = element.getBoundingClientRect();
+            return rect.left < other.right && rect.right > other.left &&
+                   rect.top < other.bottom && rect.bottom > other.top;
+        });
+    });
+    assert.ok(!overlaps, 'toggle must stay outside the canvas and other buttons');
+}
+
 async function checkGutters(page, local) {
+    await checkToggle(page, true);
     const { canvas, buttons, width, height } = await page.evaluate(() => ({
         canvas: document.querySelector('canvas').getBoundingClientRect().toJSON(),
-        buttons: [...document.querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => ({
+        buttons: [...document.querySelectorAll('#game button')].filter(b => b.getClientRects().length).map(b => ({
             ...b.getBoundingClientRect().toJSON(),
             player: b.closest('.controls')?.dataset.player,
             direction: !!b.closest('.directions')
@@ -181,7 +200,8 @@ test('desktop local play keeps the keyboard-only screens', async t => {
     const { page, screen } = await loadTemplate(t, false);
     for (const phase of ['title', 'play', 'win']) {
         await screen('local', phase);
-        assert.equal(await page.locator('button:visible').count(), 0);
+        assert.equal(await page.locator('#game button:visible').count(), 0);
+        await checkToggle(page, false);
     }
 });
 
@@ -202,7 +222,7 @@ test('keyboard hides both kinds of pads immediately and touch restores them', as
     }
 });
 
-test('fine pointers and hover veto touch support, even after a tap', async t => {
+test('touchscreen laptops stay keyboard-only unless explicitly enabled', async t => {
     const { page, screen } = await loadTemplate(t, true, {
         isMobile: false,
         userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
@@ -218,9 +238,52 @@ test('fine pointers and hover veto touch support, even after a tap', async t => 
     await page.evaluate(() => setPointers({ coarse: true, fine: false, hover: true }));
     assert.ok(!await page.isVisible('#pad'));
     await page.evaluate(() => setPointers({ coarse: true, fine: false, hover: false }));
-    await checkGutters(page, false);
-    await page.evaluate(() => setPointers({ coarse: false, fine: false, hover: false }));
     assert.ok(!await page.isVisible('#pad'));
+    await page.tap('#touch-toggle');
+    await checkGutters(page, false);
+    await page.evaluate(() => setPointers({ coarse: false, fine: true, hover: true }));
+    await page.keyboard.press('w');
+    await checkGutters(page, false);
+    await page.reload();
+    await checkToggle(page, true);
+    await screen('local', 'play');
+    await checkGutters(page, true);
+    await page.click('#touch-toggle');
+    await checkToggle(page, false);
+    assert.ok(!await page.isVisible('#pad'));
+});
+
+test('phone opt-out survives reload and touch, including after changing modes', async t => {
+    const { page, screen, pad } = await loadTemplate(t, true);
+    await screen('local', 'play');
+    await page.tap('.controls[data-player="1"] .fire');
+    await page.tap('#touch-toggle');
+    assert.equal(await pad(1), 0);
+    await checkToggle(page, false);
+    await page.reload();
+    await screen('play', '2,0,0');
+    await page.touchscreen.tap(422, 195);
+    await checkToggle(page, false);
+    assert.ok(!await page.isVisible('#pad'));
+    await page.tap('#touch-toggle');
+    await checkGutters(page, false);
+    await page.keyboard.press('ArrowLeft');
+    await checkGutters(page, false);
+    await page.tap('.controls:visible .fire');
+    assert.equal(await pad(2), 16);
+});
+
+test('manual control still works when storage is blocked', async t => {
+    const { page, screen } = await loadTemplate(t, false);
+    await page.addInitScript(() => Object.defineProperty(window, 'localStorage', {
+        get() { throw new DOMException('Storage disabled', 'SecurityError'); }
+    }));
+    await page.reload();
+    await page.click('#touch-toggle');
+    await screen('local', 'play');
+    await checkGutters(page, true);
+    await page.click('#touch-toggle');
+    await checkToggle(page, false);
 });
 
 test('mobile UA fallback, tablet and short landscape layouts, and portrait during play', async t => {
@@ -230,6 +293,8 @@ test('mobile UA fallback, tablet and short landscape layouts, and portrait durin
     });
     for (const [width, height] of [[1024, 768], [568, 248], [932, 430], [1280, 480]]) {
         await page.setViewportSize({ width, height });
+        await screen('menu');
+        await checkToggle(page, true);
         await screen('local', 'play');
         await checkGutters(page, true);
         await screen('play', '2,0,0');

@@ -8,13 +8,16 @@ html, body {
   font: bold 20px/1 "Courier New", monospace; text-transform: uppercase;
 }
 /* The visible height changes as mobile browsers show or hide their toolbars. */
-:root { --height: 100vh; }
+:root { --height: 100vh; --toolbar: calc(40px + env(safe-area-inset-top)); }
 @supports (height: 100dvh) { :root { --height: 100dvh; } }
 #game {
   --purple: #b1a9db; --yellow: #ffeb12; --line: max(2px, min(.42vw, .75vh));
-  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  width: min(100vw, calc(var(--height) * 16 / 9)); height: min(var(--height), 56.25vw);
-  font-size: min(calc(var(--height) * .038), 2.14vw);
+  /* Without side gutters, leave a small strip above the playfield. */
+  --board: min(100vw, calc((var(--height) - var(--toolbar)) * 16 / 9));
+  position: fixed; left: 50%; transform: translate(-50%, -50%);
+  top: max(50%, calc(var(--toolbar) + var(--board) * 9 / 32));
+  width: var(--board); height: calc(var(--board) * 9 / 16);
+  font-size: calc(var(--board) * .021375);
 }
 canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; outline: none; }
 #loading { position: absolute; top: 48%; left: 22%; width: 56%; height: 5%; accent-color: var(--yellow); }
@@ -51,12 +54,16 @@ input {
 #advance { position: absolute; top: 30%; height: 11%; left: 24%; width: 52%; }
 #game[data-view="win"] #advance { top: 35%; }
 #leave { position: absolute; top: 2%; right: 1.5%; height: 9%; font-size: .85em; }
-/* With a keyboard, keep Leave just above the online playfield. */
-#game[data-view="play"]:not([data-player=""]):not(.with-pads) {
-  --available: calc(var(--height) - 36px);
-  top: calc(50% + 18px);
-  width: min(100vw, calc(var(--available) * 16 / 9)); height: min(var(--available), 56.25vw);
+#touch-toggle {
+  --line: 2px; --fill: #18181e;
+  position: fixed; top: calc(4px + env(safe-area-inset-top)); left: max(6px, env(safe-area-inset-left));
+  width: 42px; height: 32px; padding: 0; display: grid; place-items: center;
+  background: var(--fill); border-color: #484850; color: #bcbcc7; box-shadow: none;
 }
+#touch-toggle svg { width: 24px; }
+#touch-toggle .cutouts { fill: var(--fill); }
+#touch-toggle[aria-pressed="true"] { --fill: #b1a9db; color: #17151d; border-color: var(--fill); }
+#touch-toggle:focus-visible { outline: 2px solid white; outline-offset: -3px; }
 #game[data-view="play"]:not(.with-pads) #leave {
   top: -34px; right: 0; height: 32px; font-size: 14px;
 }
@@ -69,7 +76,7 @@ input {
   --gutter: calc(2 * var(--key) + 16px + var(--safe));
   --board: min(calc(100vw - 2 * var(--gutter)), calc(var(--height) * 16 / 9));
   --columns: 1fr var(--board) 1fr;
-  width: 100vw; height: var(--height); padding-inline: var(--safe);
+  top: 50%; width: 100vw; height: var(--height); padding-inline: var(--safe);
   display: grid; grid-template-columns: var(--columns); grid-template-rows: 100%;
 }
 .with-pads canvas {
@@ -82,7 +89,7 @@ input {
 }
 #pad {
   grid-area: 1 / 1 / 2 / -1; display: grid; grid-template-columns: var(--columns);
-  padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  padding-block: var(--toolbar) env(safe-area-inset-bottom);
   pointer-events: none;
 }
 .controls {
@@ -122,7 +129,7 @@ input {
   gap: min(5vh, 24px); justify-content: center;
 }
 #pad.dual .controls[data-player="2"] { grid-column: 3; }
-@media (max-height: 300px) {
+@media (max-height: 315px) {
   /* Fit the throw beside Down when browser toolbars reduce the usable height. */
   #pad.dual .controls {
     display: grid; grid-template: repeat(3, var(--key)) / repeat(2, var(--key));

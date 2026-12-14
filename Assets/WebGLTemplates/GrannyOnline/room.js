@@ -10,6 +10,16 @@
   const landscape = matchMedia('(orientation: landscape)');
   const mobileHint = (navigator.userAgentData && navigator.userAgentData.mobile) ||
     /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  // iPadOS can request a desktop site and identify itself as a Mac.
+  const iPad = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  const desktop = !mobileHint && !iPad && /Windows NT|Macintosh|X11|CrOS/i.test(navigator.userAgent);
+  const toggle = byId('touch-toggle');
+  const preferenceKey = 'granny-crossing.touch-controls';
+  let manual = null;
+  try {
+    const saved = localStorage.getItem(preferenceKey);
+    if (saved === 'on' || saved === 'off') manual = saved === 'on';
+  } catch { /* Storage may be disabled. Keep the choice for this page. */ }
   let usingKeyboard = false;
   let action = null;
   const pad = byId('pad');
@@ -26,31 +36,41 @@
   }
 
   function updateControls() {
-    // A laptop touchscreen can report multiple touch points alongside its trackpad.
-    // A mobile UA only fills in missing coarse-pointer support.
-    const mobile = !fine.matches && !hover.matches && (coarse.matches || mobileHint);
+    const mobile = !desktop && !fine.matches && !hover.matches && (coarse.matches || mobileHint || iPad);
     const phase = game.dataset.view;
-    const show = mobile && landscape.matches && !usingKeyboard && phase === 'play';
+    const enabled = manual ?? (mobile && !usingKeyboard);
+    const show = enabled && landscape.matches && phase === 'play';
+    toggle.setAttribute('aria-pressed', String(enabled));
+    toggle.title = enabled ? 'Hide touch controls' : 'Show touch controls';
     document.body.classList.toggle('touch', mobile);
     game.classList.toggle('with-pads', show);
     pad.hidden = !show;
     if (!show) clearPads();
-    byId('advance').hidden = (pad.classList.contains('dual') && !mobile) ||
+    byId('advance').hidden = (pad.classList.contains('dual') && !(manual ?? mobile)) ||
       (phase !== 'title' && phase !== 'win');
   }
+
+  toggle.addEventListener('click', () => {
+    manual = toggle.getAttribute('aria-pressed') !== 'true';
+    try {
+      localStorage.setItem(preferenceKey, manual ? 'on' : 'off');
+    } catch { /* Keep the in-memory override. */ }
+    updateControls();
+    canvas.focus({ preventScroll: true });
+  });
 
   for (const query of [coarse, fine, hover, landscape]) {
     if (query.addEventListener) query.addEventListener('change', updateControls);
     else query.addListener(updateControls);
   }
   // Capture input before Unity handles it, without swallowing game keys or touches.
-  window.addEventListener('keydown', () => {
-    if (usingKeyboard) return;
+  window.addEventListener('keydown', event => {
+    if (manual !== null || usingKeyboard || event.composedPath().includes(toggle)) return;
     usingKeyboard = true;
     updateControls();
   }, true);
-  window.addEventListener('touchstart', () => {
-    if (!usingKeyboard) return;
+  window.addEventListener('touchstart', event => {
+    if (manual !== null || !usingKeyboard || event.composedPath().includes(toggle)) return;
     usingKeyboard = false;
     updateControls();
   }, { capture: true, passive: true });
@@ -88,7 +108,9 @@
   // Keep the input within the visible area above the mobile keyboard.
   function fit() {
     const viewport = window.visualViewport;
-    if (viewport && document.activeElement === code) {
+    const keyboardOpen = viewport && viewport.height < window.innerHeight - 1;
+    toggle.hidden = keyboardOpen && document.activeElement === code;
+    if (toggle.hidden) {
       game.style.top = viewport.offsetTop + viewport.height / 2 + 'px';
     } else {
       game.style.top = '';
