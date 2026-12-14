@@ -1,0 +1,140 @@
+using System;
+using System.Collections.Generic;
+
+// A model of SampleScene's field, taken from the scene and prefab files:
+// car lanes and colliders, the river with its bridge gap, bushes, walls, the
+// flags, knock-back islands (Grandmother.ReturnLastIsland) and recovery times.
+// Physics is approximated: a step into scenery doesn't happen.
+internal sealed class FieldSim
+{
+    public struct Box
+    {
+        public float MinX, MaxX, MinY, MaxY;
+        public Box(float minX, float maxX, float minY, float maxY) { MinX = minX; MaxX = maxX; MinY = minY; MaxY = maxY; }
+        public static Box Around(float x, float y, float hw, float hh) => new Box(x - hw, x + hw, y - hh, y + hh);
+        public bool Overlaps(Box o) => MinX < o.MaxX && o.MinX < MaxX && MinY < o.MaxY && o.MinY < MaxY;
+    }
+
+    public static readonly float[] LaneX = { -36.8f, -25.5f, -20.4f, -15.2f, -10.1f, 10.1f, 15.4f, 20.3f, 25.6f, 37f };
+    public static readonly bool[] LaneUp = { true, false, false, true, true, false, false, true, true, false };
+    public const float FieldLimit = 30;
+    // Car prefab polygon: x -2.77..1.82, y -4.5..3.93 (flipped for upward cars).
+    private const float CarHalfW = 2.297f, CarOffX = -0.477f, CarHalfH = 4.215f, CarOffY = -0.285f;
+    private const float BodyHalfW = 1, BodyHalfH = 1.75f, BodyOffY = -0.3f;
+
+    public static readonly List<Box> Scenery = new List<Box>
+    {
+        new Box(-4.5f, 3.1f, 2.7f, 29.7f),     // river collider
+        new Box(-4.7f, 3.0f, -33.1f, -4.4f),   // river collider (1); the bridge is the gap
+        new Box(-49.6f, 49.6f, -32f, -27f), new Box(-57.2f, 57.2f, 27f, 32f),
+        new Box(-53f, -48f, -29.8f, 29.7f), new Box(48f, 53f, -28.4f, 28.4f),
+        Bush(-43.8f, -18f), Bush(-47.1f, 17.8f), Bush(-31.1f, 26.7f), Bush(30.1f, -27.2f), Bush(47.7f, 16.6f),
+        Bush(43.1f, -27.2f, .73f), Bush(45.2f, -19.6f), Bush(30.4f, 5.8f), Bush(-30.7f, -8.5f), Bush(-31.6f, -10.4f, .73f),
+    };
+    private static Box Bush(float x, float y, float s = 1) => new Box(x - 2.05f * s, x + 2.05f * s, y - 1.95f * s, y + 2.15f * s);
+
+    private readonly Random random;
+    private readonly float[] carY = new float[10], carSpeed = new float[10];
+    public readonly int Id;
+    public float X, Y;               // granny transform
+    private readonly float startX, startY;
+    private float recoverUntil;
+    public int Hits;
+    public static bool Trace = Environment.GetEnvironmentVariable("BOT_TRACE") == "1";
+    public float Time;
+
+    public FieldSim(int id, int seed)
+    {
+        Id = id;
+        random = new Random(seed);
+        startX = id == 1 ? -45.4f : 45.5f;
+        startY = id == 1 ? -8.8f : -9.4f;
+        X = startX;
+        Y = startY;
+        for (int i = 0; i < 10; i++)
+        {
+            carSpeed[i] = Speed(i);
+            carY[i] = (float)(random.NextDouble() * 60 - 30);
+        }
+    }
+
+    private float Speed(int i) => i == 0 || i == 9 ? random.Next(7, 12) : random.Next(12, 18);
+
+    public static bool Blocked(float bodyX, float bodyY, float grow = 0)
+    {
+        Box b = Box.Around(bodyX, bodyY, BodyHalfW + grow, BodyHalfH + grow);
+        foreach (Box s in Scenery) if (b.Overlaps(s)) return true;
+        return false;
+    }
+
+    private Box CarBox(int i) => Box.Around(LaneX[i] + CarOffX, carY[i] + (LaneUp[i] ? -CarOffY : CarOffY), CarHalfW, CarHalfH);
+    private Box BodyBox => Box.Around(X, Y + BodyOffY, BodyHalfW, BodyHalfH);
+    public bool Won => Id == 2 ? BodyBox.Overlaps(new Box(-45.6f, -41.3f, -31.9f, 31f))
+                               : BodyBox.Overlaps(new Box(40.6f, 45.8f, -32.9f, 30.9f));
+    public static float Goal(int id) => id == 2 ? -41.3f - 0.5f : 40.6f + 0.5f;
+
+    public void Fill(BotView v)
+    {
+        v.Playing = true;
+        v.Recovering = Time < 3.75f || Time < recoverUntil;
+        v.CanFire = false;
+        v.X = X; v.Y = Y + BodyOffY; v.HalfWidth = BodyHalfW; v.HalfHeight = BodyHalfH;
+        v.OriginX = X; v.OriginY = Y;
+        v.StepDistance = 1; v.StepTime = 0;
+        v.TargetCount = 0; v.ShotCount = 0;
+        v.CarCount = 10;
+        for (int i = 0; i < 10; i++)
+        {
+            Box c = CarBox(i);
+            v.Cars[i] = new LaneCar {
+                Visible = true, X = (c.MinX + c.MaxX) / 2, HalfWidth = CarHalfW, Y = (c.MinY + c.MaxY) / 2, HalfHeight = CarHalfH,
+                VelocityY = LaneUp[i] ? carSpeed[i] : -carSpeed[i], WrapLimit = FieldLimit,
+                RespawnY = (LaneUp[i] ? -FieldLimit : FieldLimit) + ((c.MinY + c.MaxY) / 2 - carY[i]),
+                RespawnSpeed = carSpeed[i] * 1.25f
+            };
+        }
+    }
+
+    public void Step(GrannyButtons keys, float dt)
+    {
+        Time += dt;
+        if (Time >= 3.75f && Time >= recoverUntil)
+        {
+            float dx = 0, dy = 0;
+            if ((keys & GrannyButtons.Up) != 0) { dx = 0; dy = 1; }
+            if ((keys & GrannyButtons.Down) != 0) { dx = 0; dy = -1; }
+            if ((keys & GrannyButtons.Right) != 0) { dx = 1; dy = 0; }
+            if ((keys & GrannyButtons.Left) != 0) { dx = -1; dy = 0; }
+            if ((dx != 0 || dy != 0) && !Blocked(X + dx, Y + dy + BodyOffY)) { X += dx; Y += dy; }
+        }
+        else if (Time < 3.75f) { X = startX; Y = startY; }
+
+        for (int i = 0; i < 10; i++)
+        {
+            carY[i] += (LaneUp[i] ? 1 : -1) * carSpeed[i] * dt;
+            if (Math.Abs(carY[i]) > FieldLimit)
+            {
+                carY[i] = LaneUp[i] ? -FieldLimit : FieldLimit;
+                carSpeed[i] = Speed(i);
+            }
+            if (Time < recoverUntil || !CarBox(i).Overlaps(BodyBox)) continue;
+            Hits++;
+            if (Trace) Console.WriteLine($"  hit t={Time:0.0} car {i} at x={X:0.0} y={Y:0.0} carY={carY[i]:0.0} v={carSpeed[i]}");
+            ReturnLastIsland(i);
+            recoverUntil = Time + 2;
+        }
+    }
+
+    private void ReturnLastIsland(int car)
+    {
+        if (Id == 2)
+            X = car < 1 ? -29.9f : car < 5 ? -6f : car < 9 ? 29.8f : startX;
+        else
+            X = car > 8 ? 29.8f : car > 4 ? 5f : car > 0 ? -29.9f : startX;
+        if (X == startX) Y = startY;
+        // Physics pushes her out of a bush she lands in.
+        for (float r = 0.25f; Blocked(X, Y + BodyOffY) && r < 6; r += 0.25f)
+            foreach (var (ox, oy) in new[] { (r, 0f), (-r, 0f), (0f, r), (0f, -r) })
+                if (!Blocked(X + ox, Y + oy + BodyOffY)) { X += ox; Y += oy; break; }
+    }
+}

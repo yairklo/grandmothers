@@ -1,26 +1,42 @@
-// Difficulty presets for BotGrannyInput. Kept free of UnityEngine so the
-// numbers and the planner can be exercised by Tools~/BotTests without Unity.
+// Difficulty presets for the bot. Kept free of UnityEngine so the numbers,
+// the planner and the brain can be exercised by Tools~/BotTests without Unity.
+// The crossing-time targets (Easy 60-90 s, Medium 40-60 s, Hard 25-40 s on
+// the standard field) are checked there by simulation.
 internal enum BotLevel { Easy, Medium, Hard }
 
 internal sealed class BotSettings
 {
-    // Walking: seconds between presses while a path is clear, +/- a fraction.
+    // Walking: seconds between presses while a path is clear, and how far
+    // ahead (seconds) it plans its way between the cars.
     public float StepInterval;
-    public float StepJitter;
+    public float PlanHorizon;
 
-    // Reaction: the bot sees cars where they were this long ago, and hesitates
-    // about as long before it starts walking again after waiting.
+    // Reaction: a car that just came back onto the road is noticed this much
+    // later, and the bot hesitates about as long before it walks again after
+    // waiting or dodges a throw.
     public float ReactionDelay;
     public float ReactionJitter;
 
-    // Chance per decision, while a car blocks the way, to misjudge it and walk
-    // anyway or to freeze for a moment. A third of it is a stray step back.
-    public float MistakeChance;
+    // Judgement: each car's arrival is misjudged by a random error with this
+    // standard deviation, in seconds, renewed every second or so.
+    public float JudgementError;
 
-    // Caution: seconds of clearance wanted before and after a car passes, and
-    // whether the bot expects a car that leaves the road to come right back.
+    // Mistakes per second of play: misjudging the cars' speed for a step, or
+    // freezing on the spot for a moment.
+    public float MistakeRate;
+
+    // Dawdling: pauses per second of walking on the grass, half a second to
+    // a second and a half each. Slows a round down without more hits.
+    public float PauseRate;
+
+    // Caution: seconds of clearance wanted around each car, and whether it
+    // expects a car that leaves the road to come right back.
     public float SafetyMargin;
     public bool PredictRespawn;
+
+    // With no progress for this long it stops being careful: it plans with no
+    // margin, and after twice as long it sidesteps to another row.
+    public float StuckTime;
 
     // Throwing. The aim arrow turns on its own, so accuracy is timing: the
     // standard deviation, in seconds, of when the throw is pressed.
@@ -40,31 +56,34 @@ internal sealed class BotSettings
             case BotLevel.Easy:
                 return new BotSettings
                 {
-                    StepInterval = 0.22f, StepJitter = 0.25f,
-                    ReactionDelay = 0.45f, ReactionJitter = 0.15f,
-                    MistakeChance = 0.05f,
-                    SafetyMargin = 0.12f, PredictRespawn = false,
-                    AimTimingError = 0.07f, ThrowRange = 22f, ThrowChance = 0.45f, ThrowGap = 2.4f,
+                    StepInterval = 0.19f, PlanHorizon = 5.5f,
+                    ReactionDelay = 0.45f, ReactionJitter = 0.15f, JudgementError = 0.1f,
+                    MistakeRate = 0.1f, PauseRate = 1f,
+                    SafetyMargin = 0.1f, PredictRespawn = true,
+                    StuckTime = 8f,
+                    AimTimingError = 0.06f, ThrowRange = 32f, ThrowChance = 0.6f, ThrowGap = 2.2f,
                     LeadFactor = 0f, DodgeChance = 0f
                 };
             case BotLevel.Hard:
                 return new BotSettings
                 {
-                    StepInterval = 0.115f, StepJitter = 0.1f,
-                    ReactionDelay = 0.16f, ReactionJitter = 0.05f,
-                    MistakeChance = 0.006f,
-                    SafetyMargin = 0.3f, PredictRespawn = true,
-                    AimTimingError = 0.015f, ThrowRange = 42f, ThrowChance = 1f, ThrowGap = 1.0f,
+                    StepInterval = 0.15f, PlanHorizon = 5f,
+                    ReactionDelay = 0.16f, ReactionJitter = 0.05f, JudgementError = 0.04f,
+                    MistakeRate = 0.03f, PauseRate = 0.01f,
+                    SafetyMargin = 0.2f, PredictRespawn = true,
+                    StuckTime = 4f,
+                    AimTimingError = 0.015f, ThrowRange = 60f, ThrowChance = 1f, ThrowGap = 1.0f,
                     LeadFactor = 1f, DodgeChance = 0.6f
                 };
             default:
                 return new BotSettings
                 {
-                    StepInterval = 0.155f, StepJitter = 0.18f,
-                    ReactionDelay = 0.28f, ReactionJitter = 0.08f,
-                    MistakeChance = 0.02f,
-                    SafetyMargin = 0.22f, PredictRespawn = true,
-                    AimTimingError = 0.035f, ThrowRange = 32f, ThrowChance = 0.8f, ThrowGap = 1.5f,
+                    StepInterval = 0.18f, PlanHorizon = 5.5f,
+                    ReactionDelay = 0.28f, ReactionJitter = 0.08f, JudgementError = 0.07f,
+                    MistakeRate = 0.08f, PauseRate = 0.04f,
+                    SafetyMargin = 0.14f, PredictRespawn = true,
+                    StuckTime = 6f,
+                    AimTimingError = 0.035f, ThrowRange = 45f, ThrowChance = 0.8f, ThrowGap = 1.5f,
                     LeadFactor = 0.5f, DodgeChance = 0.3f
                 };
         }
