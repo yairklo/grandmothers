@@ -13,6 +13,7 @@
   // iPadOS can request a desktop site and identify itself as a Mac.
   const iPad = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
   const desktop = !mobileHint && !iPad && /Windows NT|Macintosh|X11|CrOS/i.test(navigator.userAgent);
+  const pageTools = byId('page-tools');
   const toggle = byId('touch-toggle');
   const preferenceKey = 'granny-crossing.touch-controls';
   let manual = null;
@@ -65,12 +66,12 @@
   }
   // Capture input before Unity handles it, without swallowing game keys or touches.
   window.addEventListener('keydown', event => {
-    if (manual !== null || usingKeyboard || event.composedPath().includes(toggle)) return;
+    if (manual !== null || usingKeyboard || event.composedPath().includes(pageTools)) return;
     usingKeyboard = true;
     updateControls();
   }, true);
   window.addEventListener('touchstart', event => {
-    if (manual !== null || !usingKeyboard || event.composedPath().includes(toggle)) return;
+    if (manual !== null || !usingKeyboard || event.composedPath().includes(pageTools)) return;
     usingKeyboard = false;
     updateControls();
   }, { capture: true, passive: true });
@@ -109,8 +110,8 @@
   function fit() {
     const viewport = window.visualViewport;
     const keyboardOpen = viewport && viewport.height < window.innerHeight - 1;
-    toggle.hidden = keyboardOpen && document.activeElement === code;
-    if (toggle.hidden) {
+    pageTools.hidden = keyboardOpen && document.activeElement === code;
+    if (pageTools.hidden) {
       game.style.top = viewport.offsetTop + viewport.height / 2 + 'px';
     } else {
       game.style.top = '';
@@ -118,6 +119,53 @@
   }
   code.onfocus = code.onblur = fit;
   if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+
+  // The page root keeps Unity, the pads and both corner buttons in fullscreen.
+  const page = document.documentElement;
+  const fullscreen = byId('fullscreen-toggle');
+  const enter = page.requestFullscreen || page.webkitRequestFullscreen;
+  const exit = document.exitFullscreen || document.webkitExitFullscreen;
+  const isFullscreen = () => (document.fullscreenElement || document.webkitFullscreenElement) === page;
+  const iOS = iPad || /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const hint = byId('fullscreen-hint');
+  let hintTimeout;
+
+  function fullscreenUnavailable() {
+    hint.textContent = iOS ? 'Tap Share, then Add to Home Screen.' : 'Fullscreen is unavailable in this browser.';
+    hint.hidden = false;
+    clearTimeout(hintTimeout);
+    hintTimeout = setTimeout(() => { hint.hidden = true; }, 4500);
+  }
+
+  async function fullscreenChanged() {
+    const active = isFullscreen();
+    if (active === (fullscreen.getAttribute('aria-pressed') === 'true')) return;
+    fullscreen.setAttribute('aria-pressed', String(active));
+    fullscreen.title = active ? 'Exit fullscreen' : 'Enter fullscreen';
+    hint.hidden = true;
+    // Let the viewport units and safe-area insets settle before refreshing the layout.
+    requestAnimationFrame(() => { fit(); updateControls(); });
+    if (!desktop && window.screen.orientation) {
+      try {
+        if (active) await window.screen.orientation.lock('landscape');
+        else window.screen.orientation.unlock();
+      } catch { /* Orientation locking is optional on mobile browsers. */ }
+    }
+  }
+
+  fullscreen.hidden = iOS && navigator.standalone === true;
+  fullscreen.addEventListener('click', async () => {
+    canvas.focus({ preventScroll: true });
+    if (!enter || !exit) return fullscreenUnavailable();
+    try {
+      if (isFullscreen()) await exit.call(document);
+      else await enter.call(page);
+    } catch { fullscreenUnavailable(); }
+  });
+  document.addEventListener('fullscreenchange', fullscreenChanged);
+  document.addEventListener('webkitfullscreenchange', fullscreenChanged);
+  document.addEventListener('fullscreenerror', fullscreenUnavailable);
+  document.addEventListener('webkitfullscreenerror', fullscreenUnavailable);
 
   function advance() {
     if (byId('advance').hidden) return;

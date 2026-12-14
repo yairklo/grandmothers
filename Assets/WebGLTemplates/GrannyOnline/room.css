@@ -54,16 +54,26 @@ input {
 #advance { position: absolute; top: 30%; height: 11%; left: 24%; width: 52%; }
 #game[data-view="win"] #advance { top: 35%; }
 #leave { position: absolute; top: 2%; right: 1.5%; height: 9%; font-size: .85em; }
-#touch-toggle {
-  --line: 2px; --fill: #18181e;
+#page-tools {
   position: fixed; top: calc(4px + env(safe-area-inset-top)); left: max(6px, env(safe-area-inset-left));
+  display: flex; gap: 4px; z-index: 11;
+}
+#page-tools button {
+  --line: 2px; --fill: #18181e;
   width: 42px; height: 32px; padding: 0; display: grid; place-items: center;
   background: var(--fill); border-color: #484850; color: #bcbcc7; box-shadow: none;
 }
-#touch-toggle svg { width: 24px; }
+#page-tools svg { width: 24px; }
 #touch-toggle .cutouts { fill: var(--fill); }
-#touch-toggle[aria-pressed="true"] { --fill: #b1a9db; color: #17151d; border-color: var(--fill); }
-#touch-toggle:focus-visible { outline: 2px solid white; outline-offset: -3px; }
+#page-tools button[aria-pressed="true"] { --fill: #b1a9db; color: #17151d; border-color: var(--fill); }
+#page-tools button:focus-visible { outline: 2px solid white; outline-offset: -3px; }
+#fullscreen-toggle[aria-pressed="false"] .collapse,
+#fullscreen-toggle[aria-pressed="true"] .expand { display: none; }
+#fullscreen-hint {
+  position: fixed; top: var(--toolbar); left: max(6px, env(safe-area-inset-left));
+  z-index: 11; pointer-events: none; padding: 8px 10px;
+  background: #18181e; color: white; font-size: 14px; line-height: 1.4; text-transform: none;
+}
 #game[data-view="play"]:not(.with-pads) #leave {
   top: -34px; right: 0; height: 32px; font-size: 14px;
 }

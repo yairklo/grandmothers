@@ -48,7 +48,7 @@ async function loadTemplate(t, touch, { isMobile = touch, userAgent, pointers } 
             body: 'var LibraryManager = {library:{}}, mergeInto = Object.assign, UTF8ToString = s => s;\n' +
                 bridge + '\nwindow.createUnityInstance = async () => GrannyUI.screen("menu", "");'
         });
-        if (path === '/online/room.js' || path === '/online/room.css')
+        if (/^\/online\/(room\.(js|css)|manifest\.webmanifest|(apple-touch-icon|icon-192|icon-512)\.png)$/.test(path))
             return route.fulfill({ path: join(root, path.slice('/online/'.length)) });
         return route.abort();
     });
@@ -62,7 +62,13 @@ async function loadTemplate(t, touch, { isMobile = touch, userAgent, pointers } 
 async function checkToggle(page, enabled) {
     const toggle = page.getByRole('button', { name: 'Touch controls' });
     assert.equal(await toggle.getAttribute('aria-pressed'), String(enabled));
-    const overlaps = await toggle.evaluate(button => {
+    // On touch screens the pressed style can outlast the tap by a few frames.
+    await page.waitForFunction(() => !document.querySelector('#page-tools button:active'));
+    const touch = await toggle.boundingBox();
+    const fullscreen = await page.getByRole('button', { name: 'Fullscreen' }).boundingBox();
+    assert.equal(fullscreen.y, touch.y);
+    assert.ok(fullscreen.x >= touch.x + touch.width && fullscreen.x <= touch.x + touch.width + 8);
+    const overlaps = await page.locator('#page-tools').evaluate(button => {
         const rect = button.getBoundingClientRect();
         return [...document.querySelectorAll('canvas, #game button')].some(element => {
             if (!element.getClientRects().length) return false;
@@ -71,7 +77,7 @@ async function checkToggle(page, enabled) {
                    rect.top < other.bottom && rect.bottom > other.top;
         });
     });
-    assert.ok(!overlaps, 'toggle must stay outside the canvas and other buttons');
+    assert.ok(!overlaps, 'corner controls must stay outside the canvas and other buttons');
 }
 
 async function checkGutters(page, local) {
@@ -306,4 +312,109 @@ test('mobile UA fallback, tablet and short landscape layouts, and portrait durin
     await page.setViewportSize({ width: 844, height: 390 });
     await page.waitForSelector('#pad');
     await checkGutters(page, false);
+});
+
+async function checkFullscreen(page, active) {
+    await page.waitForSelector(`#fullscreen-toggle[aria-pressed="${active}"]`);
+    assert.equal(await page.isVisible('#fullscreen-toggle .expand'), !active);
+    assert.equal(await page.isVisible('#fullscreen-toggle .collapse'), active);
+    const root = await page.evaluate(() => (document.fullscreenElement || document.webkitFullscreenElement)?.tagName);
+    assert.equal(root, active ? 'HTML' : undefined);
+}
+
+test('desktop fullscreen follows browser exit and keeps keyboard play', async t => {
+    const { page, screen } = await loadTemplate(t, false);
+    await screen('local', 'play');
+    await checkFullscreen(page, false);
+    await page.click('#fullscreen-toggle');
+    await checkFullscreen(page, true);
+    await checkToggle(page, false);
+    assert.ok(!await page.isVisible('#pad'));
+    await page.evaluate(() => document.exitFullscreen());
+    await checkFullscreen(page, false);
+    await checkToggle(page, false);
+});
+
+test('phone fullscreen keeps both layouts usable even if orientation locking is denied', async t => {
+    const { page, screen, pad } = await loadTemplate(t, true);
+    await page.evaluate(() => {
+        window.orientationCalls = [];
+        window.screen.orientation.lock = async mode => {
+            window.orientationCalls.push(mode);
+            throw new Error('Lock unavailable');
+        };
+        window.screen.orientation.unlock = () => window.orientationCalls.push('unlock');
+    });
+    await screen('local', 'play');
+    await page.tap('#fullscreen-toggle');
+    await checkFullscreen(page, true);
+    await page.setViewportSize({ width: 932, height: 430 });
+    await checkGutters(page, true);
+    await page.tap('.controls[data-player="1"] [data-key="4"]');
+    assert.equal(await pad(1), 4);
+    await screen('play', '2,0,0');
+    await checkGutters(page, false);
+    await page.tap('.controls:visible .fire');
+    assert.equal(await pad(2), 16);
+    await page.tap('#fullscreen-toggle');
+    await checkFullscreen(page, false);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await checkGutters(page, false);
+    assert.deepEqual(await page.evaluate(() => window.orientationCalls), ['landscape', 'unlock']);
+});
+
+test('WebKit-prefixed fullscreen entry, change and exit', async t => {
+    const { page, screen } = await loadTemplate(t, false);
+    await page.addInitScript(() => {
+        Element.prototype.requestFullscreen = undefined;
+        Document.prototype.exitFullscreen = undefined;
+        let active = null;
+        Object.defineProperty(document, 'webkitFullscreenElement', { get: () => active });
+        Element.prototype.webkitRequestFullscreen = function () {
+            active = this;
+            document.dispatchEvent(new Event('webkitfullscreenchange'));
+        };
+        document.webkitExitFullscreen = () => {
+            active = null;
+            document.dispatchEvent(new Event('webkitfullscreenchange'));
+        };
+    });
+    await page.reload();
+    await screen('play', '1,0,0');
+    await page.click('#fullscreen-toggle');
+    await checkFullscreen(page, true);
+    await page.click('#fullscreen-toggle');
+    await checkFullscreen(page, false);
+});
+
+test('iPhone fallback and home-screen assets resolve under the hosted subdirectory', async t => {
+    const { page } = await loadTemplate(t, true, { userAgent: devices['iPhone 13'].userAgent });
+    await page.addInitScript(() => {
+        Element.prototype.requestFullscreen = undefined;
+        Element.prototype.webkitRequestFullscreen = undefined;
+    });
+    await page.reload();
+    await page.tap('#fullscreen-toggle');
+    assert.match(await page.innerText('#fullscreen-hint'), /Share.*Add to Home Screen/);
+    await checkFullscreen(page, false);
+    const manifest = await page.evaluate(async () => {
+        const url = document.querySelector('link[rel="manifest"]').href;
+        const data = await (await fetch(url)).json();
+        const apple = document.querySelector('link[rel="apple-touch-icon"]');
+        const sizes = [];
+        for (const icon of [...data.icons, { src: apple.href }]) {
+            const image = new Image();
+            image.src = new URL(icon.src, url);
+            await image.decode();
+            sizes.push([image.naturalWidth, image.naturalHeight]);
+        }
+        return { data, sizes, start: new URL(data.start_url, url).pathname, scope: new URL(data.scope, url).pathname };
+    });
+    assert.equal(manifest.data.name, 'Granny Crossing');
+    assert.equal(manifest.data.display, 'fullscreen');
+    assert.equal(manifest.data.orientation, 'landscape');
+    assert.equal(manifest.start, '/online/');
+    assert.equal(manifest.scope, '/online/');
+    assert.deepEqual(manifest.sizes, [[192, 192], [512, 512], [180, 180]]);
+    assert.equal(await page.getAttribute('meta[name="apple-mobile-web-app-capable"]', 'content'), 'yes');
 });
