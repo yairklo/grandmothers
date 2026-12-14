@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Granny Crossing</title>
+  <link rel="stylesheet" href="room.css">
+</head>
+<body>
+  <main id="game">
+    <canvas id="unity-canvas" width="1920" height="1080" tabindex="-1" aria-label="Granny Crossing"></canvas>
+    <progress id="loading" max="1" value="0" aria-label="Loading game"></progress>
+    <form id="menu" class="row" hidden>
+      <button type="button" id="local">Local 2P</button>
+      <button type="button" id="create" class="purple">Create room</button>
+      <input id="code" type="text" aria-label="Room code" autocomplete="off" autocapitalize="characters"
+             autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="6" placeholder="CODE">
+      <button id="join" class="yellow">Join</button>
+    </form>
+    <section id="waiting" class="row" hidden>
+      <span id="status" aria-live="polite"></span>
+      <button id="cancel">Cancel</button>
+    </section>
+    <div id="notice" role="alert" hidden></div>
+    <button id="advance" hidden></button>
+    <button id="leave" hidden>Leave</button>
+    <div id="pad" hidden>
+      <div id="directions">
+        <button aria-label="Up" data-key="1"></button>
+        <button aria-label="Left" data-key="8"></button>
+        <button aria-label="Right" data-key="4"></button>
+        <button aria-label="Down" data-key="2"></button>
+      </div>
+      <button id="fire" data-key="16" aria-label="Throw">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 1h4v1H4zM3 2h1v2H3zm5 0h1v2H8zM1 4h10v6H1zM2 10h8v1H2z"/><path fill="white" d="M2 5h8v1H2zm3 1h2v1H5z"/></svg>
+      </button>
+    </div>
+  </main>
+  <div id="rotate"><div></div>Rotate your phone<br>to play</div>
+  <div id="error" role="alert" hidden></div>
+  <script src="room.js"></script>
+  <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+  <script>
+    // The original title and win canvases use pixel coordinates at 1920 x 1080.
+    // Fit with CSS so their layouts stay intact at any device pixel ratio.
+    var canvas = document.getElementById('unity-canvas');
+    var loading = document.getElementById('loading');
+    createUnityInstance(canvas, {
+      dataUrl: 'Build/{{{ DATA_FILENAME }}}',
+      frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}',
+      codeUrl: 'Build/{{{ CODE_FILENAME }}}',
+      streamingAssetsUrl: 'StreamingAssets',
+      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+      matchWebGLToCanvasSize: false,
+      showBanner: function (message, type) { if (type === 'error') showError(message); }
+    }, function (progress) { loading.value = progress; })
+      .then(function () { loading.hidden = true; })
+      .catch(showError);
+
+    function showError(message) {
+      var error = document.getElementById('error');
+      error.textContent = message;
+      error.hidden = false;
+    }
+  </script>
+</body>
+</html>

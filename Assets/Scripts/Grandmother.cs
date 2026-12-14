@@ -5,6 +5,34 @@ using Random = UnityEngine.Random;
 using RandomS = System.Random;
 
 
+internal interface IGrannyInput
+{
+    GrannyButtons Poll();
+}
+
+internal sealed class KeyboardGrannyInput : IGrannyInput
+{
+    private readonly bool first;
+    private readonly Func<GrannyButtons> pad;
+
+    public KeyboardGrannyInput(int id, Func<GrannyButtons> pad = null)
+    {
+        first = id == 1;
+        this.pad = pad;
+    }
+
+    public GrannyButtons Poll()
+    {
+        GrannyButtons keys = pad == null ? GrannyButtons.None : pad();
+        if (Input.GetKeyDown(first ? KeyCode.W : KeyCode.UpArrow)) keys |= GrannyButtons.Up;
+        if (Input.GetKeyDown(first ? KeyCode.S : KeyCode.DownArrow)) keys |= GrannyButtons.Down;
+        if (Input.GetKeyDown(first ? KeyCode.D : KeyCode.RightArrow)) keys |= GrannyButtons.Right;
+        if (Input.GetKeyDown(first ? KeyCode.A : KeyCode.LeftArrow)) keys |= GrannyButtons.Left;
+        if (Input.GetKeyDown(first ? KeyCode.G : KeyCode.L)) keys |= GrannyButtons.Fire;
+        return keys;
+    }
+}
+
 public class Grandmother : MonoBehaviour
 {
     [SerializeField] private int id;
@@ -33,7 +61,11 @@ public class Grandmother : MonoBehaviour
     private const float RecoveryTime = 2;
 
     private BombManager[] bombs;
-    private const int MaxBombs = 15;
+    private const int MaxBombs = WorldSnapshot.PoolSize;
+    private readonly int[] bombSprites = new int[MaxBombs];
+    private bool bombHit;
+    internal IGrannyInput Controls { get; set; }
+    internal static GameObject[] BombTypes => _bombsTypes;
     private Vector3 startPosition;
     private float fireCoolDown = 0.8f;
     private const float FireCoolDownMax = 0.8f;
@@ -73,6 +105,8 @@ public class Grandmother : MonoBehaviour
     // Start is called before the first frame update
     void Start()
     {
+        // The WebGL lobby assigns the two sources when a mode is chosen.
+        if (!PeerRoom.Supported) Controls = new KeyboardGrannyInput(id);
         won = false;
         winner = 0;
         if (!_hasLoaded)
@@ -103,7 +137,8 @@ public class Grandmother : MonoBehaviour
         bombs = new BombManager[MaxBombs]; // Jewelry, shoe, teeth, medicine, phone, radio, todo etc
         for (int i = 0; i < MaxBombs; i++)
         {
-            GameObject bombToLoad = _bombsTypes[Random.Range(0, _bombsTypes.Length)];
+            bombSprites[i] = Random.Range(0, _bombsTypes.Length);
+            GameObject bombToLoad = _bombsTypes[bombSprites[i]];
             GameObject temp = Instantiate(bombToLoad, pointer.position, Quaternion.identity, t);
             if (temp == null)
             {
@@ -122,9 +157,11 @@ public class Grandmother : MonoBehaviour
 
     void Update()
     {
+        if (Controls == null) return;
+        GrannyButtons keys = Controls.Poll();
         if (!isBeaten)
         {
-            SetMoveDirection();
+            SetMoveDirection(keys);
             PointerMove();
         }
         fireCoolDown -= Time.deltaTime;
@@ -132,9 +169,7 @@ public class Grandmother : MonoBehaviour
         float temp = (FireCoolDownMax - fireCoolDown) / FireCoolDownMax;
         loadingBombsPercentage = isBeaten ? 0 : temp >= 1 ? 1 : temp;
 
-        bool blueFired = id == 1 && Input.GetKeyDown(KeyCode.G);
-        bool redFired = id == 2 && Input.GetKeyDown(KeyCode.L);
-        if ((blueFired || redFired) && curBombs < MaxBombs && loadingBombsPercentage >= 1.0f)
+        if ((keys & GrannyButtons.Fire) != 0 && curBombs < MaxBombs && loadingBombsPercentage >= 1.0f)
             Fire();
         
     }
@@ -287,18 +322,13 @@ public class Grandmother : MonoBehaviour
         curBombs += other;
     }
 
-    private void SetMoveDirection()
+    private void SetMoveDirection(GrannyButtons keys)
     {
-        if ((id == 1 && Input.GetKeyDown(KeyCode.W)) || (id == 2 && Input.GetKeyDown(KeyCode.UpArrow)))
-            MoveUp();
-        if ((id == 1 && Input.GetKeyDown(KeyCode.S)) || (id == 2 && Input.GetKeyDown(KeyCode.DownArrow)))
-            MoveDown();
-        if ((id == 1 && Input.GetKeyDown(KeyCode.D)) || (id == 2 && Input.GetKeyDown(KeyCode.RightArrow)))
-            MoveRight();
-        if ((id == 1 && Input.GetKeyDown(KeyCode.A)) || (id == 2 && Input.GetKeyDown(KeyCode.LeftArrow)))
-            MoveLeft();
+        if ((keys & GrannyButtons.Up) != 0) MoveUp();
+        if ((keys & GrannyButtons.Down) != 0) MoveDown();
+        if ((keys & GrannyButtons.Right) != 0) MoveRight();
+        if ((keys & GrannyButtons.Left) != 0) MoveLeft();
     }
-    
 
     private IEnumerator Move()
     {
@@ -336,6 +366,7 @@ public class Grandmother : MonoBehaviour
                 break;*/
             case GoBackToStart:
                 //dizzySound.Play();
+                bombHit = true;
                 hitByBombSound.Play();
                 //animator.SetBool("Dead", true);
                 t.position = startPosition;
@@ -415,6 +446,7 @@ public class Grandmother : MonoBehaviour
     {
         if (collision.collider.name.StartsWith("Car"))
         {
+            bombHit = false;
             hitByCarSound.Play();
             // return to last island
             ReturnLastIsland(collision.gameObject.GetComponent<Car>().GetId());
@@ -447,7 +479,7 @@ public class Grandmother : MonoBehaviour
         }
     }
 
-    public void StartGame()
+    public void StartGame(bool onlineRound = false)
     {
         t.position = startPosition;
         StartCoroutine(Stay());
@@ -462,6 +494,8 @@ public class Grandmother : MonoBehaviour
         {
             bombs[i].gameObject.SetActive(false);
         }
+        // In-flight throws disabled by an online rematch won't exit the field.
+        if (onlineRound) curBombs = 0;
         fireCoolDown = 0.8f;
         isBeaten = false;
         isUnderControl = true;
@@ -482,6 +516,45 @@ public class Grandmother : MonoBehaviour
         }
     }
     
+    internal void Capture(WorldSnapshot frame, int player)
+    {
+        Vector3 aim = pointer.localPosition;
+        frame.players[player] = new WorldSnapshot.Player {
+            position = new WorldSnapshot.Point(t.position.x, t.position.y),
+            aim = new WorldSnapshot.Point(aim.x, aim.y), angle = pointer.localEulerAngles.z,
+            opacity = spriteRenderer.color.a, flipped = spriteRenderer.flipX,
+            shooting = animator.GetBool("isShooting"), pointerVisible = pointer.gameObject.activeSelf,
+            recovering = isBeaten, bombHit = bombHit
+        };
+        for (int i = 0; i < MaxBombs; i++)
+        {
+            if (!bombs[i].gameObject.activeInHierarchy) continue;
+            Transform shot = bombs[i].transform;
+            frame.shots[player * MaxBombs + i] = new WorldSnapshot.Entity {
+                active = true, sprite = bombSprites[i], angle = shot.eulerAngles.z,
+                position = new WorldSnapshot.Point(shot.position.x, shot.position.y)
+            };
+        }
+    }
+
+    internal void Render(WorldSnapshot.Player a, WorldSnapshot.Player b, float blend)
+    {
+        var pos = a.position.Towards(b.position, blend);
+        t.position = new Vector3(pos.x, pos.y, t.position.z);
+        var aim = a.aim.Towards(b.aim, blend);
+        pointer.localPosition = new Vector3(aim.x, aim.y, 0);
+        pointer.localRotation = Quaternion.Euler(0, 0, Mathf.LerpAngle(a.angle, b.angle, blend));
+        pointer.gameObject.SetActive(a.pointerVisible);
+        spriteRenderer.flipX = a.flipped;
+        Color color = spriteRenderer.color;
+        color.a = Mathf.Lerp(a.opacity, b.opacity, blend);
+        spriteRenderer.color = color;
+        if (a.shooting && !animator.GetBool("isShooting")) throwSound.Play();
+        animator.SetBool("isShooting", a.shooting);
+        if (a.recovering && !isBeaten) (a.bombHit ? hitByBombSound : hitByCarSound).Play();
+        isBeaten = a.recovering;
+    }
+
     // return the id winner, 0 if game not over yet
     public int WhoWon()
     {

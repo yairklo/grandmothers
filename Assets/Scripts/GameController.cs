@@ -18,7 +18,7 @@ public class GameController : MonoBehaviour
     [SerializeField] private string[] carsDirections =
         { "up", "down", "down", "up", "up", "down", "down", "up", "up", "down" };
 
-    private const int MaxCars = 10;
+    private const int MaxCars = WorldSnapshot.Lanes;
 
     private readonly Car[] cars = new Car[MaxCars];
     private float[] carsPos = { -36.8f, -25.5f, -20.4f, -15.2f, -10.1f, 10.1f, 15.2f, 20.3f, 25.6f, 37f };
@@ -39,6 +39,12 @@ public class GameController : MonoBehaviour
 
     private bool isGameRunning;
     private bool isGameOver;
+    private OnlineGame online;
+    private int winner;
+    internal Grandmother[] Players => grandmothers;
+    internal Car[] Cars => cars;
+    internal MatchPhase Phase => !isGameRunning ? MatchPhase.Title : !isGameOver ? MatchPhase.Play :
+        winner == 1 ? MatchPhase.PurpleWon : MatchPhase.YellowWon;
 
 
     static void LoadCarsSprites()
@@ -103,6 +109,12 @@ public class GameController : MonoBehaviour
             players.transform.GetChild(0).GetComponent<Grandmother>(),
             players.transform.GetChild(1).GetComponent<Grandmother>()
         };
+
+        if (PeerRoom.Supported)
+        {
+            online = gameObject.AddComponent<OnlineGame>();
+            online.Init(this);
+        }
     }
 
     public float GetFieldLimit()
@@ -117,7 +129,9 @@ public class GameController : MonoBehaviour
 
     private void Update()
     {
-        if ((Input.GetKey(KeyCode.Space) && isGameOver) || 
+        if (online != null && !online.Simulate) return;
+        bool advance = online != null && online.Advance;
+        if (((Input.GetKey(KeyCode.Space) || advance) && isGameOver) ||
             (Input.GetKey(KeyCode.Escape) && isGameRunning))
         {
             
@@ -128,7 +142,7 @@ public class GameController : MonoBehaviour
             /*foreach (var car in cars)
                 car.EndGame();*/
             foreach (var granny in grandmothers)
-                granny.StartGame();
+                granny.StartGame(online != null && online.Hosting);
 
             StartCoroutine(FadeIn(imageStartGame));
 
@@ -146,12 +160,12 @@ public class GameController : MonoBehaviour
         }
         
         
-        if (Input.anyKeyDown && !isGameRunning)
+        if ((Input.anyKeyDown || advance) && !isGameRunning)
         {
             StartCoroutine(FadeOut(imageStartGame));
             StartCoroutine(FadeInOut(crossTheRoad));
             foreach (var granny in grandmothers)
-                granny.StartGame();
+                granny.StartGame(online != null && online.Hosting);
             /*foreach (var car in cars)
             {
                 car.gameObject.SetActive(true);
@@ -167,6 +181,7 @@ public class GameController : MonoBehaviour
             isGameOver = true;
             /*foreach (var car in cars)
                 car.EndGame();*/
+            winner = 1;
             StartCoroutine(FadeIn(imagePlayer1Won));
         }
         else if (grandmothers[1].WhoWon() == 2 && !isGameOver)
@@ -175,8 +190,41 @@ public class GameController : MonoBehaviour
             isGameOver = true;
             /*foreach (var car in cars)
                 car.EndGame();*/
+            winner = 2;
             StartCoroutine(FadeIn(imagePlayer2Won));
         }
+    }
+
+    private static float Alpha(Image image) => image.gameObject.activeSelf ? image.color.a : -1f;
+
+    internal void CaptureScreens(float[] screens)
+    {
+        screens[0] = Alpha(imageStartGame);
+        screens[1] = Alpha(crossTheRoad);
+        screens[2] = Alpha(imagePlayer1Won);
+        screens[3] = Alpha(imagePlayer2Won);
+    }
+
+    private static void Show(Image image, float alpha)
+    {
+        if (image.gameObject.activeSelf != (alpha >= 0)) image.gameObject.SetActive(alpha >= 0);
+        if (alpha < 0) return;
+        Color c = image.color;
+        c.a = alpha;
+        image.color = c;
+    }
+
+    internal void ShowScreens(WorldSnapshot frame)
+    {
+        bool wasOver = isGameOver;
+        isGameRunning = frame.phase != MatchPhase.Title;
+        isGameOver = frame.phase == MatchPhase.PurpleWon || frame.phase == MatchPhase.YellowWon;
+        winner = frame.phase == MatchPhase.PurpleWon ? 1 : 2;
+        if (isGameOver && !wasOver) winningSound.Play();
+        Show(imageStartGame, frame.screens[0]);
+        Show(crossTheRoad, frame.screens[1]);
+        Show(imagePlayer1Won, frame.screens[2]);
+        Show(imagePlayer2Won, frame.screens[3]);
     }
 
     private IEnumerator DelayForWinningSound()
