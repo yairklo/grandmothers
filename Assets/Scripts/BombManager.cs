@@ -34,6 +34,8 @@ public class BombManager : MonoBehaviour
         direction = other;
     }
 
+    public Vector3 Velocity => direction * Speed;
+
     public int GetId()
     {
         return id;

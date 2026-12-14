@@ -80,6 +80,10 @@ public class Car : MonoBehaviour
         id = newId;
     }
 
+    // World-space velocity and respawn point, read by BotGrannyInput.
+    public Vector3 Velocity => direction * speed;
+    public Vector3 StartPosition => startPosition;
+
     public int GetId()
     {
         return id;

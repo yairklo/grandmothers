@@ -555,6 +555,39 @@ public class Grandmother : MonoBehaviour
         isBeaten = a.recovering;
     }
 
+    // Read-only view for input sources such as BotGrannyInput. They still act
+    // only through the buttons they return from Poll.
+    internal int Id => id;
+    internal bool IsRecovering => isBeaten;
+    internal Vector3 StartPosition => startPosition;
+    internal float StepDistance => movementDistance;
+    internal float StepTime => movementTime;
+    internal bool CanFire => !isBeaten && bombs != null && curBombs < MaxBombs && loadingBombsPercentage >= 1.0f;
+    internal int ShotCapacity => bombs == null ? 0 : bombs.Length;
+
+    internal Vector3 AimDirection
+    {
+        get
+        {
+            if (pointer == null) return id == 2 ? Vector3.left : Vector3.right;
+            Vector3 aim = pointer.position - transform.position;
+            return aim.sqrMagnitude > 0 ? aim.normalized : Vector3.right;
+        }
+    }
+
+    internal bool TryGetShot(int index, out Vector3 position, out Vector3 velocity)
+    {
+        BombManager shot = bombs != null && index >= 0 && index < bombs.Length ? bombs[index] : null;
+        if (shot == null || !shot.gameObject.activeInHierarchy)
+        {
+            position = velocity = Vector3.zero;
+            return false;
+        }
+        position = shot.transform.position;
+        velocity = shot.Velocity;
+        return true;
+    }
+
     // return the id winner, 0 if game not over yet
     public int WhoWon()
     {
