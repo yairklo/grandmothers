@@ -28,30 +28,32 @@
     <button id="advance" hidden></button>
     <button id="leave" hidden>Leave</button>
     <div id="pad" hidden>
-      <div id="directions">
-        <button aria-label="Up" data-key="1"></button>
-        <button aria-label="Left" data-key="8"></button>
-        <button aria-label="Right" data-key="4"></button>
-        <button aria-label="Down" data-key="2"></button>
+      <div class="controls" role="group">
+        <div class="directions">
+          <button aria-label="Up" data-key="1"></button>
+          <button aria-label="Left" data-key="8"></button>
+          <button aria-label="Right" data-key="4"></button>
+          <button aria-label="Down" data-key="2"></button>
+        </div>
+        <button class="fire" data-key="16" aria-label="Throw">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 1h4v1H4zM3 2h1v2H3zm5 0h1v2H8zM1 4h10v6H1zM2 10h8v1H2z"/><path fill="white" d="M2 5h8v1H2zm3 1h2v1H5z"/></svg>
+        </button>
       </div>
-      <button id="fire" data-key="16" aria-label="Throw">
-        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 1h4v1H4zM3 2h1v2H3zm5 0h1v2H8zM1 4h10v6H1zM2 10h8v1H2z"/><path fill="white" d="M2 5h8v1H2zm3 1h2v1H5z"/></svg>
-      </button>
     </div>
   </main>
   <div id="rotate"><div></div>Rotate your phone<br>to play</div>
   <div id="error" role="alert" hidden></div>
   <script src="room.js"></script>
-  <script src="Build/grandmothers-v2-webgl.loader.js"></script>
+  <script src="Build/grandmothers-v2c-webgl.loader.js"></script>
   <script>
     // The original title and win canvases use pixel coordinates at 1920 x 1080.
     // Fit with CSS so their layouts stay intact at any device pixel ratio.
     var canvas = document.getElementById('unity-canvas');
     var loading = document.getElementById('loading');
     createUnityInstance(canvas, {
-      dataUrl: 'Build/grandmothers-v2-webgl.data',
-      frameworkUrl: 'Build/grandmothers-v2-webgl.framework.js',
-      codeUrl: 'Build/grandmothers-v2-webgl.wasm',
+      dataUrl: 'Build/grandmothers-v2c-webgl.data',
+      frameworkUrl: 'Build/grandmothers-v2c-webgl.framework.js',
+      codeUrl: 'Build/grandmothers-v2c-webgl.wasm',
       streamingAssetsUrl: 'StreamingAssets',
       companyName: "DefaultCompany",
       productName: "grandmothers",

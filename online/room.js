@@ -4,10 +4,21 @@
   const game = byId('game');
   const code = byId('code');
   const canvas = byId('unity-canvas');
-  const touch = navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
+  const touch = navigator.maxTouchPoints > 0 || 'ontouchstart' in window || matchMedia('(pointer: coarse)').matches;
   document.body.classList.toggle('touch', touch);
   let action = null;
-  const presses = [];
+  const pad = byId('pad');
+  const first = pad.querySelector('.controls');
+  const controls = [first, pad.appendChild(first.cloneNode(true))];
+  const queues = { 1: [], 2: [] };
+  controls.forEach((group, index) => {
+    group.dataset.player = index + 1;
+    group.setAttribute('aria-label', 'Player ' + (index + 1));
+  });
+
+  function clearPads() {
+    queues[1].length = queues[2].length = 0;
+  }
 
   function notify(message) {
     byId('notice').textContent = message;
@@ -51,6 +62,7 @@
   if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
 
   function advance() {
+    if (byId('advance').hidden) return;
     if (game.dataset.view === 'title') request('start');
     if (game.dataset.view === 'win') request('restart');
   }
@@ -60,6 +72,7 @@
   // Buttons use the same bits as GrannyButtons. A held finger never repeats.
   // OR simultaneous direction + throw into one key-down frame.
   for (const button of document.querySelectorAll('[data-key]')) {
+    const presses = queues[button.closest('.controls').dataset.player];
     button.addEventListener('pointerdown', event => {
       event.preventDefault();
       if (event.button !== 0) return;
@@ -71,29 +84,34 @@
       else if (presses.length < 16) presses.push(key);
     });
   }
-  window.addEventListener('blur', () => { presses.length = 0; });
+  window.addEventListener('blur', clearPads);
   game.addEventListener('contextmenu', event => {
     if (event.target !== code) event.preventDefault();
   });
 
   window.GrannyUI = {
     action() { const result = action; action = null; return result; },
-    pad() { return presses.shift() || 0; },
+    pad(player) { return queues[player].shift() || 0; },
     screen(view, detail) {
       const [player, p1, p2] = detail.split(',');
+      const local = view === 'local';
+      const phase = local ? detail : view;
       const online = view === 'play' || view === 'title' || view === 'win';
-      presses.length = 0;
+      clearPads();
       action = null;
-      game.dataset.view = view;
+      game.dataset.view = phase;
       game.dataset.player = online ? player : '';
       byId('menu').hidden = view !== 'menu';
       byId('waiting').hidden = view !== 'waiting';
       byId('leave').hidden = !online;
-      byId('pad').hidden = !touch || view !== 'play';
-      byId('advance').hidden = view !== 'title' && view !== 'win';
+      pad.hidden = !touch || phase !== 'play';
+      pad.classList.toggle('dual', local);
+      for (const group of controls) group.hidden = !local && group.dataset.player !== player;
+      byId('advance').hidden = (local && !touch) || (phase !== 'title' && phase !== 'win');
       notify(view === 'menu' ? detail : '');
       if (view === 'menu') code.value = '';
       if (view === 'waiting') byId('status').textContent = detail ? 'Room code  ' + detail : 'Connecting...';
+      if (local) byId('advance').textContent = phase === 'title' ? 'Start' : 'Continue';
       if (view === 'title') byId('advance').textContent =
         (player === '1' ? 'P1  Purple' : 'P2  Yellow') + '  /  Start';
       if (view === 'win') byId('advance').textContent = 'P1 ' + p1 + ' - ' + p2 + ' P2  /  Continue';
