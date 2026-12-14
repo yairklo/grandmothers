@@ -4,8 +4,13 @@
   const game = byId('game');
   const code = byId('code');
   const canvas = byId('unity-canvas');
-  const touch = navigator.maxTouchPoints > 0 || 'ontouchstart' in window || matchMedia('(pointer: coarse)').matches;
-  document.body.classList.toggle('touch', touch);
+  const coarse = matchMedia('(pointer: coarse)');
+  const fine = matchMedia('(any-pointer: fine)');
+  const hover = matchMedia('(hover: hover)');
+  const landscape = matchMedia('(orientation: landscape)');
+  const mobileHint = (navigator.userAgentData && navigator.userAgentData.mobile) ||
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  let usingKeyboard = false;
   let action = null;
   const pad = byId('pad');
   const first = pad.querySelector('.controls');
@@ -19,6 +24,37 @@
   function clearPads() {
     queues[1].length = queues[2].length = 0;
   }
+
+  function updateControls() {
+    // A laptop touchscreen can report multiple touch points alongside its trackpad.
+    // A mobile UA only fills in missing coarse-pointer support.
+    const mobile = !fine.matches && !hover.matches && (coarse.matches || mobileHint);
+    const phase = game.dataset.view;
+    const show = mobile && landscape.matches && !usingKeyboard && phase === 'play';
+    document.body.classList.toggle('touch', mobile);
+    game.classList.toggle('with-pads', show);
+    pad.hidden = !show;
+    if (!show) clearPads();
+    byId('advance').hidden = (pad.classList.contains('dual') && !mobile) ||
+      (phase !== 'title' && phase !== 'win');
+  }
+
+  for (const query of [coarse, fine, hover, landscape]) {
+    if (query.addEventListener) query.addEventListener('change', updateControls);
+    else query.addListener(updateControls);
+  }
+  // Capture input before Unity handles it, without swallowing game keys or touches.
+  window.addEventListener('keydown', () => {
+    if (usingKeyboard) return;
+    usingKeyboard = true;
+    updateControls();
+  }, true);
+  window.addEventListener('touchstart', () => {
+    if (!usingKeyboard) return;
+    usingKeyboard = false;
+    updateControls();
+  }, { capture: true, passive: true });
+  updateControls();
 
   function notify(message) {
     byId('notice').textContent = message;
@@ -104,10 +140,9 @@
       byId('menu').hidden = view !== 'menu';
       byId('waiting').hidden = view !== 'waiting';
       byId('leave').hidden = !online;
-      pad.hidden = !touch || phase !== 'play';
       pad.classList.toggle('dual', local);
       for (const group of controls) group.hidden = !local && group.dataset.player !== player;
-      byId('advance').hidden = (local && !touch) || (phase !== 'title' && phase !== 'win');
+      updateControls();
       notify(view === 'menu' ? detail : '');
       if (view === 'menu') code.value = '';
       if (view === 'waiting') byId('status').textContent = detail ? 'Room code  ' + detail : 'Connecting...';

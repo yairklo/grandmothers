@@ -13,14 +13,30 @@ const html = readFileSync(join(root, 'index.html'), 'utf8')
     .replace(/\{\{\{ JSON.stringify\(.+?\) \}\}\}/g, '"test"')
     .replace(/\{\{\{ .*? \}\}\}/g, 'test');
 
-async function loadTemplate(t, touch) {
+async function loadTemplate(t, touch, { isMobile = touch, userAgent, pointers } = {}) {
     const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
     t.after(() => browser.close());
-    const page = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: touch, isMobile: touch });
+    const page = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: touch, isMobile, userAgent });
     page.setDefaultTimeout(4000);
     const errors = [];
     page.on('pageerror', e => errors.push(e));
     t.after(() => assert.deepEqual(errors, []));
+    if (pointers) await page.addInitScript(initial => {
+        // Emulate a touchscreen laptop or a tablet gaining/losing a trackpad.
+        // Keep the browser's real orientation and viewport queries.
+        const original = window.matchMedia.bind(window);
+        const queries = new Map();
+        window.matchMedia = query => queries.get(query) || original(query);
+        window.setPointers = ({ coarse, fine, hover }) => {
+            for (const [name, matches] of [['(pointer: coarse)', coarse], ['(any-pointer: fine)', fine], ['(hover: hover)', hover]]) {
+                if (!queries.has(name)) queries.set(name, new EventTarget());
+                const query = queries.get(name);
+                query.matches = matches;
+                query.dispatchEvent(new Event('change'));
+            }
+        };
+        window.setPointers(initial);
+    }, pointers);
     await page.route('**/*', route => {
         const path = new URL(route.request().url()).pathname;
         if (path === '/online/') return route.fulfill({ body: html, contentType: 'text/html' });
@@ -38,6 +54,31 @@ async function loadTemplate(t, touch) {
     const action = () => page.evaluate(() => GrannyUI.action());
     const pad = player => page.evaluate(id => LibraryManager.library.Granny_Pad(id), Number(player));
     return { page, screen, action, pad };
+}
+
+async function checkGutters(page, local) {
+    const { canvas, buttons, width, height } = await page.evaluate(() => ({
+        canvas: document.querySelector('canvas').getBoundingClientRect().toJSON(),
+        buttons: [...document.querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => ({
+            ...b.getBoundingClientRect().toJSON(),
+            player: b.closest('.controls')?.dataset.player,
+            direction: !!b.closest('.directions')
+        })),
+        width: innerWidth, height: innerHeight
+    }));
+    assert.ok(canvas.width > 0 && Math.abs(canvas.width * 9 / 16 - canvas.height) < .1);
+    assert.ok(Math.abs(canvas.left + canvas.right - width) < .1);
+    assert.ok(canvas.top >= 0 && canvas.bottom <= height);
+    assert.equal(buttons.length, local ? 10 : 6); // includes Leave online
+    for (const [index, button] of buttons.entries()) {
+        const left = local ? button.player === '1' : button.direction;
+        assert.ok(left ? button.right <= canvas.left : button.left >= canvas.right, 'button in the correct gutter');
+        assert.ok(button.width >= 56 && button.height >= 56, 'touch target size');
+        assert.ok(button.left >= 0 && button.right <= width && button.top >= 0 && button.bottom <= height);
+        for (const other of buttons.slice(0, index))
+            assert.ok(button.right <= other.left || button.left >= other.right ||
+                      button.bottom <= other.top || button.top >= other.bottom, 'buttons must not overlap');
+    }
 }
 
 test('phone room entry, controls for each side and rotation', async t => {
@@ -66,7 +107,7 @@ test('phone room entry, controls for each side and rotation', async t => {
         assert.equal(await page.locator('[data-key]:visible').count(), 5);
         const group = page.locator('.controls:visible');
         assert.equal(await group.getAttribute('data-player'), role);
-        assert.equal((await group.boundingBox()).width, 844);
+        await checkGutters(page, false);
         for (const key of [1, 2, 4, 8, 16]) {
             await group.locator('[data-key="' + key + '"]').tap();
             assert.equal(await pad(3 - role), 0);
@@ -106,6 +147,7 @@ test('local phone controls move and throw independently with four fingers down',
     const session = await page.context().newCDPSession(page);
     for (const [width, height] of [[844, 390], [568, 320]]) {
         await page.setViewportSize({ width, height });
+        await checkGutters(page, true);
         const touchPoints = [];
         for (const player of [1, 2]) {
             for (const bit of [1, 2, 4, 8, 16]) {
@@ -141,4 +183,62 @@ test('desktop local play keeps the keyboard-only screens', async t => {
         await screen('local', phase);
         assert.equal(await page.locator('button:visible').count(), 0);
     }
+});
+
+test('keyboard hides both kinds of pads immediately and touch restores them', async t => {
+    const { page, screen, pad } = await loadTemplate(t, true);
+    for (const local of [true, false]) {
+        if (local) await screen('local', 'play');
+        else await screen('play', '2,0,0');
+        await page.tap('.controls:visible [data-key="8"]');
+        const before = await page.locator('canvas').boundingBox();
+        await page.keyboard.down('w');
+        assert.ok(!await page.isVisible('#pad'));
+        assert.equal(await pad(local ? 1 : 2), 0);
+        await page.keyboard.up('w');
+        assert.ok((await page.locator('canvas').boundingBox()).width > before.width);
+        await page.touchscreen.tap(422, 195);
+        await checkGutters(page, local);
+    }
+});
+
+test('fine pointers and hover veto touch support, even after a tap', async t => {
+    const { page, screen } = await loadTemplate(t, true, {
+        isMobile: false,
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+        pointers: { coarse: true, fine: true, hover: false }
+    });
+    assert.ok(await page.evaluate(() => navigator.maxTouchPoints > 0));
+    await screen('local', 'play');
+    assert.ok(!await page.isVisible('#pad'));
+    await page.keyboard.press('ArrowLeft');
+    await page.touchscreen.tap(422, 195);
+    assert.ok(!await page.isVisible('#pad'));
+    await screen('play', '1,0,0');
+    await page.evaluate(() => setPointers({ coarse: true, fine: false, hover: true }));
+    assert.ok(!await page.isVisible('#pad'));
+    await page.evaluate(() => setPointers({ coarse: true, fine: false, hover: false }));
+    await checkGutters(page, false);
+    await page.evaluate(() => setPointers({ coarse: false, fine: false, hover: false }));
+    assert.ok(!await page.isVisible('#pad'));
+});
+
+test('mobile UA fallback, tablet and short landscape layouts, and portrait during play', async t => {
+    const { page, screen } = await loadTemplate(t, true, {
+        userAgent: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) Mobile/15E148',
+        pointers: { coarse: false, fine: false, hover: false }
+    });
+    for (const [width, height] of [[1024, 768], [568, 248], [932, 430], [1280, 480]]) {
+        await page.setViewportSize({ width, height });
+        await screen('local', 'play');
+        await checkGutters(page, true);
+        await screen('play', '2,0,0');
+        await checkGutters(page, false);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForSelector('#rotate');
+    await page.waitForSelector('#pad', { state: 'hidden' });
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForSelector('#pad');
+    await checkGutters(page, false);
 });
