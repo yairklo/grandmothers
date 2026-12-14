@@ -1,119 +1,72 @@
-<!DOCTYPE html>
-<html lang="en-us">
-  <head>
-    <meta charset="utf-8">
-    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <title>Unity WebGL Player | grandmothers</title>
-    <link rel="shortcut icon" href="TemplateData/favicon.ico">
-    <link rel="stylesheet" href="TemplateData/style.css">
-  </head>
-  <body>
-    <div id="unity-container" class="unity-desktop">
-      <canvas id="unity-canvas" width=960 height=600></canvas>
-      <div id="unity-loading-bar">
-        <div id="unity-logo"></div>
-        <div id="unity-progress-bar-empty">
-          <div id="unity-progress-bar-full"></div>
-        </div>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Granny Crossing</title>
+  <link rel="stylesheet" href="room.css">
+</head>
+<body>
+  <main id="game">
+    <canvas id="unity-canvas" width="1920" height="1080" tabindex="-1" aria-label="Granny Crossing"></canvas>
+    <progress id="loading" max="1" value="0" aria-label="Loading game"></progress>
+    <form id="menu" class="row" hidden>
+      <button type="button" id="local">Local 2P</button>
+      <button type="button" id="create" class="purple">Create room</button>
+      <input id="code" type="text" aria-label="Room code" autocomplete="off" autocapitalize="characters"
+             autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="6" placeholder="CODE">
+      <button id="join" class="yellow">Join</button>
+    </form>
+    <section id="waiting" class="row" hidden>
+      <span id="status" aria-live="polite"></span>
+      <button id="cancel">Cancel</button>
+    </section>
+    <div id="notice" role="alert" hidden></div>
+    <button id="advance" hidden></button>
+    <button id="leave" hidden>Leave</button>
+    <div id="pad" hidden>
+      <div id="directions">
+        <button aria-label="Up" data-key="1"></button>
+        <button aria-label="Left" data-key="8"></button>
+        <button aria-label="Right" data-key="4"></button>
+        <button aria-label="Down" data-key="2"></button>
       </div>
-      <div id="unity-warning"> </div>
-      <div id="unity-footer">
-        <div id="unity-webgl-logo"></div>
-        <div id="unity-fullscreen-button"></div>
-        <div id="unity-build-title">grandmothers</div>
-      </div>
+      <button id="fire" data-key="16" aria-label="Throw">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 1h4v1H4zM3 2h1v2H3zm5 0h1v2H8zM1 4h10v6H1zM2 10h8v1H2z"/><path fill="white" d="M2 5h8v1H2zm3 1h2v1H5z"/></svg>
+      </button>
     </div>
-    <script>
-      var container = document.querySelector("#unity-container");
-      var canvas = document.querySelector("#unity-canvas");
-      var loadingBar = document.querySelector("#unity-loading-bar");
-      var progressBarFull = document.querySelector("#unity-progress-bar-full");
-      var fullscreenButton = document.querySelector("#unity-fullscreen-button");
-      var warningBanner = document.querySelector("#unity-warning");
+  </main>
+  <div id="rotate"><div></div>Rotate your phone<br>to play</div>
+  <div id="error" role="alert" hidden></div>
+  <script src="room.js"></script>
+  <script src="Build/grandmothers-v2-webgl.loader.js"></script>
+  <script>
+    // The original title and win canvases use pixel coordinates at 1920 x 1080.
+    // Fit with CSS so their layouts stay intact at any device pixel ratio.
+    var canvas = document.getElementById('unity-canvas');
+    var loading = document.getElementById('loading');
+    createUnityInstance(canvas, {
+      dataUrl: 'Build/grandmothers-v2-webgl.data',
+      frameworkUrl: 'Build/grandmothers-v2-webgl.framework.js',
+      codeUrl: 'Build/grandmothers-v2-webgl.wasm',
+      streamingAssetsUrl: 'StreamingAssets',
+      companyName: "DefaultCompany",
+      productName: "grandmothers",
+      productVersion: "1.0",
+      matchWebGLToCanvasSize: false,
+      showBanner: function (message, type) { if (type === 'error') showError(message); }
+    }, function (progress) { loading.value = progress; })
+      .then(function () { loading.hidden = true; })
+      .catch(showError);
 
-      // Shows a temporary message banner/ribbon for a few seconds, or
-      // a permanent error message on top of the canvas if type=='error'.
-      // If type=='warning', a yellow highlight color is used.
-      // Modify or remove this function to customize the visually presented
-      // way that non-critical warnings and error messages are presented to the
-      // user.
-      function unityShowBanner(msg, type) {
-        function updateBannerVisibility() {
-          warningBanner.style.display = warningBanner.children.length ? 'block' : 'none';
-        }
-        var div = document.createElement('div');
-        div.innerHTML = msg;
-        warningBanner.appendChild(div);
-        if (type == 'error') div.style = 'background: red; padding: 10px;';
-        else {
-          if (type == 'warning') div.style = 'background: yellow; padding: 10px;';
-          setTimeout(function() {
-            warningBanner.removeChild(div);
-            updateBannerVisibility();
-          }, 5000);
-        }
-        updateBannerVisibility();
-      }
-
-      var buildUrl = "Build";
-      var loaderUrl = buildUrl + "/grandmothers-astra-webgl.loader.js";
-      var config = {
-        dataUrl: buildUrl + "/grandmothers-astra-webgl.data",
-        frameworkUrl: buildUrl + "/grandmothers-astra-webgl.framework.js",
-        codeUrl: buildUrl + "/grandmothers-astra-webgl.wasm",
-        streamingAssetsUrl: "StreamingAssets",
-        companyName: "DefaultCompany",
-        productName: "grandmothers",
-        productVersion: "1.0",
-        showBanner: unityShowBanner,
-      };
-
-      // By default Unity keeps WebGL canvas render target size matched with
-      // the DOM size of the canvas element (scaled by window.devicePixelRatio)
-      // Set this to false if you want to decouple this synchronization from
-      // happening inside the engine, and you would instead like to size up
-      // the canvas DOM size and WebGL render target sizes yourself.
-      // config.matchWebGLToCanvasSize = false;
-
-      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
-        // Mobile device style: fill the whole browser client area with the game canvas:
-
-        var meta = document.createElement('meta');
-        meta.name = 'viewport';
-        meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes';
-        document.getElementsByTagName('head')[0].appendChild(meta);
-        container.className = "unity-mobile";
-        canvas.className = "unity-mobile";
-
-        // To lower canvas resolution on mobile devices to gain some
-        // performance, uncomment the following line:
-        // config.devicePixelRatio = 1;
-
-        unityShowBanner('WebGL builds are not supported on mobile devices.');
-      } else {
-        // Desktop style: Render the game canvas in a window that can be maximized to fullscreen:
-
-        canvas.style.width = "960px";
-        canvas.style.height = "600px";
-      }
-
-      loadingBar.style.display = "block";
-
-      var script = document.createElement("script");
-      script.src = loaderUrl;
-      script.onload = () => {
-        createUnityInstance(canvas, config, (progress) => {
-          progressBarFull.style.width = 100 * progress + "%";
-        }).then((unityInstance) => {
-          loadingBar.style.display = "none";
-          fullscreenButton.onclick = () => {
-            unityInstance.SetFullscreen(1);
-          };
-        }).catch((message) => {
-          alert(message);
-        });
-      };
-      document.body.appendChild(script);
-    </script>
-  </body>
+    function showError(message) {
+      var error = document.getElementById('error');
+      error.textContent = message;
+      error.hidden = false;
+    }
+  </script>
+</body>
 </html>
