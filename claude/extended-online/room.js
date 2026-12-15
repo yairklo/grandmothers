@@ -1,0 +1,411 @@
+(function () {
+  'use strict';
+  const byId = id => document.getElementById(id);
+  const game = byId('game');
+  const teams = byId('teams');
+  const code = byId('code');
+  const canvas = byId('unity-canvas');
+  const coarse = matchMedia('(pointer: coarse)');
+  const fine = matchMedia('(any-pointer: fine)');
+  const hover = matchMedia('(hover: hover)');
+  const landscape = matchMedia('(orientation: landscape)');
+  const mobileHint = (navigator.userAgentData && navigator.userAgentData.mobile) ||
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  // iPadOS can request a desktop site and identify itself as a Mac.
+  const iPad = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  const desktop = !mobileHint && !iPad && /Windows NT|Macintosh|X11|CrOS/i.test(navigator.userAgent);
+  const pageTools = byId('page-tools');
+  const toggle = byId('touch-toggle');
+  const preferenceKey = 'granny-crossing.touch-controls';
+  let manual = null;
+  try {
+    const saved = localStorage.getItem(preferenceKey);
+    if (saved === 'on' || saved === 'off') manual = saved === 'on';
+  } catch { /* Storage may be disabled. Keep the choice for this page. */ }
+  let usingKeyboard = false;
+  let action = null;
+  let botAction = null; // the vs Bot choice, which Unity reads with Granny_BotAction
+  let roomTag = ''; // the rules to show on the waiting and title screens of a room
+  let team = null; // team room state from Unity, see renderTeams
+  const pad = byId('pad');
+  const first = pad.querySelector('.controls');
+  const controls = [first, pad.appendChild(first.cloneNode(true))];
+  const queues = { 1: [], 2: [] };
+  controls.forEach((group, index) => {
+    group.dataset.player = index + 1;
+    group.setAttribute('aria-label', 'Player ' + (index + 1));
+  });
+
+  function clearPads() {
+    queues[1].length = queues[2].length = 0;
+  }
+
+  function updateControls() {
+    const mobile = !desktop && !fine.matches && !hover.matches && (coarse.matches || mobileHint || iPad);
+    const phase = game.dataset.view;
+    const enabled = manual ?? (mobile && !usingKeyboard);
+    // A team player without a side yet has no pad.
+    const show = enabled && landscape.matches && phase === 'play' && game.dataset.player !== '0';
+    toggle.setAttribute('aria-pressed', String(enabled));
+    toggle.title = enabled ? 'Hide touch controls' : 'Show touch controls';
+    document.body.classList.toggle('touch', mobile);
+    game.classList.toggle('with-pads', show);
+    pad.hidden = !show;
+    if (!show) clearPads();
+    byId('advance').hidden = (pad.classList.contains('dual') && !(manual ?? mobile)) ||
+      (phase !== 'title' && phase !== 'win') || (team !== null && !team.host);
+  }
+
+  toggle.addEventListener('click', () => {
+    manual = toggle.getAttribute('aria-pressed') !== 'true';
+    try {
+      localStorage.setItem(preferenceKey, manual ? 'on' : 'off');
+    } catch { /* Keep the in-memory override. */ }
+    updateControls();
+    canvas.focus({ preventScroll: true });
+  });
+
+  for (const query of [coarse, fine, hover, landscape]) {
+    if (query.addEventListener) query.addEventListener('change', updateControls);
+    else query.addListener(updateControls);
+  }
+  // Capture input before Unity handles it, without swallowing game keys or touches.
+  window.addEventListener('keydown', event => {
+    if (manual !== null || usingKeyboard || event.composedPath().includes(pageTools)) return;
+    usingKeyboard = true;
+    updateControls();
+  }, true);
+  window.addEventListener('touchstart', event => {
+    if (manual !== null || !usingKeyboard || event.composedPath().includes(pageTools)) return;
+    usingKeyboard = false;
+    updateControls();
+  }, { capture: true, passive: true });
+  updateControls();
+
+  function notify(message) {
+    byId('notice').textContent = message;
+    byId('notice').hidden = !message;
+  }
+
+  function request(command) {
+    if ((action || botAction) && command !== 'leave') return;
+    if (command.startsWith('bot:')) botAction = command;
+    else action = command;
+    code.blur();
+    canvas.focus({ preventScroll: true });
+  }
+
+  // The start menu: pick a mode, then its options. Every step has the rules
+  // above and the buttons that start or open the game below.
+  const menu = byId('menu');
+  const modes = {
+    local: { title: 'Local 2P', hint: 'Two players, one device', focus: () => byId('local') },
+    bot: { title: 'vs Bot', hint: 'Pick a level to start', focus: () => menu.querySelector(`[data-bot="${botLevel}"]`) },
+    online: { title: 'Online', hint: 'Create a room or join one', focus: () => byId('create') },
+    teams: { title: 'Teams', hint: 'Open a team room or join one', focus: () => byId('team-random') }
+  };
+  const rules = [...document.getElementsByName('rules')];
+  let ruleset = recall('rules', ['classic', 'extended'], 'classic');
+  let botLevel = recall('bot-level', ['easy', 'medium', 'hard'], 'medium');
+
+  function recall(key, allowed, fallback) {
+    try {
+      const saved = localStorage.getItem('granny-crossing.' + key);
+      if (allowed.includes(saved)) return saved;
+    } catch { /* Storage may be disabled. */ }
+    return fallback;
+  }
+
+  function remember(key, value) {
+    try {
+      localStorage.setItem('granny-crossing.' + key, value);
+    } catch { /* Keep the choice for this page. */ }
+  }
+
+  const withRules = command => command + (ruleset === 'extended' ? '+x' : '');
+
+  // step is 'home' or a mode.
+  function showStep(step) {
+    menu.dataset.step = step;
+    for (const part of menu.querySelectorAll('[data-steps]'))
+      part.hidden = !part.dataset.steps.split(' ').includes(step);
+    const mode = modes[step];
+    if (!mode) return;
+    byId('menu-mode').textContent = mode.title;
+    byId('menu-hint').textContent = mode.hint;
+    for (const rule of rules) rule.checked = rule.value === ruleset;
+    for (const level of menu.querySelectorAll('[data-bot]'))
+      level.classList.toggle('yellow', level.dataset.bot === botLevel);
+  }
+
+  function back() {
+    const from = menu.dataset.step;
+    notify('');
+    showStep('home');
+    menu.querySelector(`[data-mode="${from}"]`).focus({ preventScroll: true });
+  }
+
+  for (const button of menu.querySelectorAll('[data-mode]')) button.onclick = () => {
+    notify('');
+    showStep(button.dataset.mode);
+    modes[button.dataset.mode].focus().focus({ preventScroll: true });
+  };
+  for (const rule of rules) rule.onchange = () => remember('rules', ruleset = rule.value);
+  for (const level of menu.querySelectorAll('[data-bot]')) level.onclick = () => {
+    remember('bot-level', botLevel = level.dataset.bot);
+    request(withRules('bot:' + botLevel));
+  };
+  byId('menu-back').onclick = back;
+  byId('local').onclick = () => request(withRules('local'));
+  byId('create').onclick = () => request(withRules('create'));
+  // Team rooms: the host picks Random (auto-balanced) or Choose (players pick a side).
+  byId('team-random').onclick = () => request(withRules('team:random'));
+  byId('team-choose').onclick = () => request(withRules('team:choose'));
+  window.addEventListener('keydown', event => {
+    if (menu.hidden) return;
+    if (event.key === 'Escape' && menu.dataset.step !== 'home') back();
+    // A held Enter must not run through the next step's focused button.
+    else if (event.key === 'Enter' && event.repeat) event.preventDefault();
+  });
+
+  // Links such as ?mode=teams or ?join=HG7UE2 open a step or fill in the code
+  // once, when the menu first appears. They never start a game.
+  const link = new URLSearchParams(location.search);
+  let linked = false;
+  function followLink() {
+    if (linked) return;
+    linked = true;
+    const mode = link.get('mode');
+    const room = (link.get('join') || '').toUpperCase();
+    if (modes.hasOwnProperty(mode)) showStep(mode);
+    if (!/^[A-Z0-9]{6}$/.test(room)) return;
+    if (byId('join-form').hidden) showStep('home');
+    code.value = room;
+    byId('join').focus({ preventScroll: true });
+  }
+
+  byId('leave').onclick = byId('cancel').onclick = () => request('leave');
+  code.oninput = () => {
+    code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    notify('');
+  };
+  byId('join-form').onsubmit = event => {
+    event.preventDefault();
+    if (code.value.length !== 6) {
+      notify('Enter the six-character room code');
+      code.focus();
+      return;
+    }
+    request('join:' + code.value);
+  };
+
+  // Keep the code field focused while Join is pressed: blurring it would move
+  // the page (see fit) between the press and the click.
+  byId('join').addEventListener('mousedown', event => event.preventDefault());
+
+  // Centre the input in the visible area above the mobile keyboard.
+  function fit() {
+    const viewport = window.visualViewport;
+    const keyboardOpen = viewport && viewport.height < window.innerHeight - 1;
+    pageTools.hidden = keyboardOpen && document.activeElement === code;
+    if (pageTools.hidden) {
+      const field = code.getBoundingClientRect();
+      const board = game.getBoundingClientRect();
+      const offset = field.top + field.height / 2 - board.top - board.height / 2;
+      game.style.top = viewport.offsetTop + viewport.height / 2 - offset + 'px';
+    } else {
+      game.style.top = '';
+    }
+  }
+  code.onfocus = code.onblur = fit;
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+
+  // The page root keeps Unity, the pads and both corner buttons in fullscreen.
+  const page = document.documentElement;
+  const fullscreen = byId('fullscreen-toggle');
+  const enter = page.requestFullscreen || page.webkitRequestFullscreen;
+  const exit = document.exitFullscreen || document.webkitExitFullscreen;
+  const isFullscreen = () => (document.fullscreenElement || document.webkitFullscreenElement) === page;
+  const iOS = iPad || /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const hint = byId('fullscreen-hint');
+  let hintTimeout;
+
+  function fullscreenUnavailable() {
+    hint.textContent = iOS ? 'Tap Share, then Add to Home Screen.' : 'Fullscreen is unavailable in this browser.';
+    hint.hidden = false;
+    clearTimeout(hintTimeout);
+    hintTimeout = setTimeout(() => { hint.hidden = true; }, 4500);
+  }
+
+  async function fullscreenChanged() {
+    const active = isFullscreen();
+    if (active === (fullscreen.getAttribute('aria-pressed') === 'true')) return;
+    fullscreen.setAttribute('aria-pressed', String(active));
+    fullscreen.title = active ? 'Exit fullscreen' : 'Enter fullscreen';
+    hint.hidden = true;
+    // Let the viewport units and safe-area insets settle before refreshing the layout.
+    requestAnimationFrame(() => { fit(); updateControls(); });
+    if (!desktop && window.screen.orientation) {
+      try {
+        if (active) await window.screen.orientation.lock('landscape');
+        else window.screen.orientation.unlock();
+      } catch { /* Orientation locking is optional on mobile browsers. */ }
+    }
+  }
+
+  fullscreen.hidden = iOS && navigator.standalone === true;
+  fullscreen.addEventListener('click', async () => {
+    canvas.focus({ preventScroll: true });
+    if (!enter || !exit) return fullscreenUnavailable();
+    try {
+      if (isFullscreen()) await exit.call(document);
+      else await enter.call(page);
+    } catch { fullscreenUnavailable(); }
+  });
+  document.addEventListener('fullscreenchange', fullscreenChanged);
+  document.addEventListener('webkitfullscreenchange', fullscreenChanged);
+  document.addEventListener('fullscreenerror', fullscreenUnavailable);
+  document.addEventListener('webkitfullscreenerror', fullscreenUnavailable);
+
+  function advance() {
+    if (byId('advance').hidden || byId('advance').disabled) return;
+    if (game.dataset.view === 'title') request('start');
+    if (game.dataset.view === 'win') request('restart');
+  }
+  byId('advance').onclick = advance;
+  canvas.addEventListener('pointerdown', advance);
+
+  // Buttons use the same bits as GrannyButtons. A held finger never repeats.
+  // OR simultaneous direction + throw into one key-down frame.
+  for (const button of document.querySelectorAll('[data-key]')) {
+    const presses = queues[button.closest('.controls').dataset.player];
+    button.addEventListener('pointerdown', event => {
+      event.preventDefault();
+      if (event.button !== 0) return;
+      const key = Number(button.dataset.key);
+      const previous = presses.length - 1;
+      // Keep separate taps even when the next Unity frame is late.
+      if (key === 16 && previous >= 0 && !(presses[previous] & 16)) presses[previous] |= key;
+      else if (previous >= 0 && presses[previous] === 16 && key !== 16) presses[previous] |= key;
+      else if (presses.length < 16) presses.push(key);
+    });
+  }
+  window.addEventListener('blur', clearPads);
+  game.addEventListener('contextmenu', event => {
+    if (event.target !== code) event.preventDefault();
+  });
+
+  const rulesName = name => name === 'extended' ? 'Extended rules' : 'Classic rules';
+  const sideName = side => side === 1 ? 'Purple' : 'Yellow';
+  const slotName = slot => (slot % 2 ? 'Y' : 'P') + (Math.floor(slot / 2) + 1);
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  // Lobby (title), side picker for a newcomer, a compact HUD during play and
+  // the winning team at the end of a round. Unity sends the state as JSON.
+  function renderTeams() {
+    const view = game.dataset.view;
+    const shown = team !== null && (view === 'title' || view === 'play' || view === 'win');
+    byId('room-rules').textContent = rulesName(roomTag);
+    byId('room-rules').hidden = shown || !roomTag; // the team panel names them itself
+    game.classList.toggle('teams', shown);
+    teams.hidden = !shown;
+    teams.replaceChildren();
+    if (!shown) return;
+    const sides = { 1: [], 2: [] };
+    for (let slot = 0; slot < 8; slot++)
+      if (team.mask & (1 << slot)) sides[slot % 2 ? 2 : 1].push(slot);
+    const you = team.you >= 0 ? slotName(team.you) + ' ' + sideName(team.you % 2 ? 2 : 1) : 'no side yet';
+    const hud = view === 'play' && team.you >= 0;
+    teams.className = hud ? 'hud' : 'panel';
+    if (hud) {
+      teams.append(element('span', sideName(1) + ' ' + sides[1].length, 'side-1'), element('span', 'You: ' + you),
+        element('span', sides[2].length + ' ' + sideName(2), 'side-2'));
+      return;
+    }
+    if (view === 'win' && team.winner) teams.append(element('h2', sideName(team.winner) + ' team wins', 'side-' + team.winner));
+    else teams.append(element('h2', 'Team room ' + team.code + ' / ' +
+      (team.mode === 'choose' ? 'Choose teams' : 'Random teams')), element('p', rulesName(team.rules), 'rules'));
+    const columns = element('div', '', 'sides');
+    for (const side of [1, 2]) {
+      const column = element('div', '', 'side side-' + side);
+      column.append(element('strong', sideName(side) + ' ' + sides[side].length + '/4'));
+      const list = element('ol');
+      for (const slot of sides[side])
+        list.append(element('li', slotName(slot) + (slot === team.you ? ' (you)' : ''),
+          slot === team.you ? 'you' : ''));
+      column.append(list);
+      if (team.picks.includes(side)) {
+        const pick = element('button', 'Join ' + sideName(side), side === 1 ? 'purple' : 'yellow');
+        pick.type = 'button';
+        pick.onclick = () => request('pick:' + side);
+        column.append(pick);
+      }
+      columns.append(column);
+    }
+    teams.append(columns);
+    let status = '';
+    if (team.you < 0) status = 'Pick a side to join';
+    else if (!team.host) status = view === 'win' ? 'Waiting for the host to continue' : 'Waiting for the host to start';
+    else if (view === 'title' && !team.ready) status = 'Waiting for players on both teams';
+    if (status) teams.append(element('p', status));
+    const button = byId('advance');
+    button.disabled = team.host && view === 'title' && !team.ready;
+    if (team.host && view === 'title') button.textContent = 'Start  /  You: ' + you;
+    if (team.host && view === 'win') {
+      const [, p1, p2] = (game.dataset.score || '').split(',');
+      button.textContent = sideName(1) + ' ' + p1 + ' - ' + p2 + ' ' + sideName(2) + '  /  Continue';
+    }
+  }
+
+  window.GrannyUI = {
+    bot() { const result = botAction; botAction = null; return result; },
+    action() { const result = action; action = null; return result; },
+    pad(player) { return queues[player].shift() || 0; },
+    screen(view, detail) {
+      // A room's title, play and win screens also name its rules.
+      const [player, p1, p2, roomRules] = detail.split(',');
+      const local = view === 'local';
+      const phase = local ? detail : view;
+      const online = view === 'play' || view === 'title' || view === 'win';
+      clearPads();
+      action = botAction = null;
+      game.dataset.view = phase;
+      game.dataset.player = online ? player : '';
+      menu.hidden = view !== 'menu';
+      if (!online) team = null;
+      game.dataset.score = detail;
+      byId('advance').disabled = false;
+      byId('waiting').hidden = view !== 'waiting';
+      byId('leave').hidden = !online && !local;
+      pad.classList.toggle('dual', local);
+      for (const group of controls) group.hidden = !local && group.dataset.player !== player;
+      updateControls();
+      notify(view === 'menu' ? detail : '');
+      if (view === 'menu') {
+        code.value = '';
+        showStep('home');
+        followLink();
+      }
+      // A host waits with "CODE,rules". A guest hears the rules once connected.
+      const [roomCode, hostRules] = view === 'waiting' ? detail.split(',') : [];
+      if (view === 'waiting') byId('status').textContent = roomCode ? 'Room code  ' + roomCode : 'Connecting...';
+      roomTag = hostRules || (view === 'title' ? roomRules : '') || '';
+      if (local) byId('advance').textContent = phase === 'title' ? 'Start' : 'Continue';
+      if (view === 'title') byId('advance').textContent =
+        (player === '1' ? 'P1  Purple' : 'P2  Yellow') + '  /  Start';
+      if (view === 'win') byId('advance').textContent = 'P1 ' + p1 + ' - ' + p2 + ' P2  /  Continue';
+      renderTeams();
+    },
+    team(info) {
+      team = info ? JSON.parse(info) : null;
+      updateControls();
+      renderTeams();
+    }
+  };
+})();
