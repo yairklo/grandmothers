@@ -15,21 +15,82 @@
   <link rel="stylesheet" href="room.css">
 </head>
 <body>
+  <!-- A granny's head for the menu icons; --coat is her side's colour. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="granny" viewBox="0 0 10 12" width="10" height="12" overflow="visible">
+      <path d="M3 0h4v2h1v1h1v5h1v4H0V8h1V3h1V2h1z"/>
+      <path fill="#c8c8c8" d="M4 1h2v1H4zM3 3h4v1h1v3H7V5H3v2H2V4h1z"/><path fill="#f6dcc4" d="M3 5h4v3H3z"/>
+      <path d="M3 6h1v1H3zm3 0h1v1H6z"/><path fill="var(--coat)" d="M1 9h8v2H1z"/>
+    </symbol>
+  </svg>
   <main id="game">
     <canvas id="unity-canvas" width="1920" height="1080" tabindex="-1" aria-label="Granny Crossing"></canvas>
     <progress id="loading" max="1" value="0" aria-label="Loading game"></progress>
-    <form id="menu" class="row" hidden>
-      <button type="button" id="local">Local 2P</button>
-      <button type="button" id="create" class="purple">Create room</button>
-      <button type="button" id="team-open">Teams</button>
-      <input id="code" type="text" aria-label="Room code" autocomplete="off" autocapitalize="characters"
-             autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="6" placeholder="CODE">
-      <button id="join" class="yellow">Join</button>
-    </form>
-    <section id="team-menu" class="row" aria-label="Team room" hidden>
-      <button type="button" id="team-random" class="purple">Random teams</button>
-      <button type="button" id="team-choose" class="yellow">Choose teams</button>
-      <button type="button" id="team-back">Back</button>
+    <!-- The start menu frames the title drawing: choices above the grannies,
+         actions below them, and the space between the grannies stays free. -->
+    <section id="menu" aria-label="Start menu" data-step="home" hidden>
+      <div class="band top" role="group" aria-label="Game mode" data-steps="home">
+        <button type="button" data-mode="local">
+          <svg viewBox="0 0 19 12" aria-hidden="true"><use href="#granny" class="p1"/><use href="#granny" class="p2" x="9"/></svg>
+          <span>Local 2P<small>One device</small></span>
+        </button>
+        <button type="button" data-mode="bot">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M5 0h2v2h4v9H1V2h4zM0 5h1v3H0zm11 0h1v3h-1z"/><path fill="#b1a9db" d="M2 3h8v7H2z"/><path fill="#ffeb12" d="M3 4h2v2H3zm4 0h2v2H7z"/><path d="M3 8h6v1H3z"/></svg>
+          <span>vs Bot<small>Easy to hard</small></span>
+        </button>
+        <button type="button" data-mode="online">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 0h4v1h2v1h1v2h1v4h-1v2h-1v1H8v1H4v-1H2v-1H1V8H0V4h1V2h1V1h2z"/><path fill="#b1a9db" d="M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2z"/><path fill="#ffeb12" d="M3 3h3v1h1v2H5v1H3V6H2V4h1zm5 3h2v2H9v1H7V7h1z"/></svg>
+          <span>Online<small>1v1 rooms</small></span>
+        </button>
+        <button type="button" data-mode="teams">
+          <svg viewBox="0 0 29 16" aria-hidden="true"><use href="#granny" class="p1" x="5"/><use href="#granny" class="p2" x="14"/><use href="#granny" class="p1" y="4"/><use href="#granny" class="p2" x="19" y="4"/></svg>
+          <span>Teams<small>Up to 4v4</small></span>
+        </button>
+      </div>
+
+      <div class="band top" data-steps="local bot online teams">
+        <button type="button" id="menu-back"><span aria-hidden="true">&lt; </span>Back</button>
+        <fieldset id="rules">
+          <legend>Rules</legend>
+          <label>
+            <input type="radio" name="rules" value="classic" checked>
+            <span>Classic<small>The original game</small></span>
+          </label>
+          <label>
+            <input type="radio" name="rules" value="extended">
+            <span><span>Extended <b id="soon" hidden>Soon</b></span><small>Power-ups, day &amp; night, growing traffic</small></span>
+          </label>
+        </fieldset>
+      </div>
+
+      <div id="menu-title" data-steps="local bot online teams">
+        <h2 id="menu-mode"></h2>
+        <p id="menu-hint"></p>
+      </div>
+
+      <div class="band bottom">
+        <div class="choices" role="group" aria-labelledby="menu-mode" data-steps="local">
+          <button type="button" id="local" class="yellow">Start</button>
+        </div>
+        <div class="choices" role="group" aria-label="Bot level" data-steps="bot">
+          <button type="button" data-bot="easy"><span>Easy<small>Takes her time</small></span></button>
+          <button type="button" data-bot="medium"><span>Medium<small>A fair race</small></span></button>
+          <button type="button" data-bot="hard"><span>Hard<small>Quick, aims well</small></span></button>
+        </div>
+        <div class="choices" role="group" aria-labelledby="menu-mode" data-steps="online">
+          <button type="button" id="create" class="purple"><span>Create room<small>Get a code to share</small></span></button>
+        </div>
+        <div class="choices" role="group" aria-labelledby="menu-mode" data-steps="teams">
+          <button type="button" id="team-random" class="purple"><span>Random teams<small>Even sides</small></span></button>
+          <button type="button" id="team-choose" class="purple"><span>Choose teams<small>Pick a side</small></span></button>
+        </div>
+        <form id="join-form" aria-label="Join a room" data-steps="home online teams">
+          <label for="code"><span>Got a code?</span><small id="join-note">Host picks the rules</small></label>
+          <input id="code" type="text" aria-label="Room code" aria-describedby="join-note" autocomplete="off"
+                 autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="6" placeholder="CODE">
+          <button id="join" class="yellow">Join</button>
+        </form>
+      </div>
     </section>
     <section id="waiting" class="row" hidden>
       <span id="status" aria-live="polite"></span>
