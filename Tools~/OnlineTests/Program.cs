@@ -319,8 +319,8 @@ for (int lost = 0; lost <= 4; lost++) // frames lost in a row after each one tha
     for (int tick = 1; tick <= 1400; tick++)
     {
         float time = tick / 20f;
-        // A new one every 100 ms, sometimes three at once, beyond 255 of them. The last second is quiet.
-        if (tick % 2 == 0 && tick < 1380)
+        // A new one every 100 ms, sometimes three at once. Quiet until everyone is in and for the last second.
+        if (tick % 2 == 0 && tick > 10 && tick < 1380)
             for (int n = tick % 20 == 0 ? 3 : 1; n > 0; n--)
                 log.Add(new RoundEvent { kind = RoundEventKind.ShieldBlocked, time = time, position = new Point(raised++ % 300, 0) });
         string sent = Frame(time, log, tick % 400 < 20 ? MatchPhase.PurpleWon : MatchPhase.Play).Encode(tick % 400 == 0);
