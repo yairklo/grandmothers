@@ -1,29 +1,66 @@
 name: Build & Deploy WebGL
 
+# Manual only. Builds the branch chosen under "Run workflow" and publishes it to one folder of the
+# live site. Everything outside that folder stays as it is.
 on:
   workflow_dispatch:
+    inputs:
+      folder:
+        description: Folder on the site
+        type: choice
+        options: [next]
+        default: next
 
 permissions:
   contents: write
+
+concurrency: build-webgl
 
 jobs:
   build:
     name: Build Unity WebGL
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      # unity-builder reads the serial from the .ulf file. With any other licence file it only fails
+      # after about ten minutes, with a misleading timeout.
+      - name: Check the Unity licence secrets
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          fail() { echo "::error title=Unity licence::$1"; exit 1; }
+          [ -n "$UNITY_LICENSE" ] || fail "The secret UNITY_LICENSE is missing."
+          [ -n "$UNITY_EMAIL" ] || fail "The secret UNITY_EMAIL is missing."
+          [ -n "$UNITY_PASSWORD" ] || fail "The secret UNITY_PASSWORD is missing."
+          case "$UNITY_LICENSE" in
+            *'<DeveloperData Value="'*) echo "UNITY_LICENSE is a .ulf file." ;;
+            *'<?xml'*) fail "UNITY_LICENSE is an XML file without a serial (probably UnityEntitlementLicense.xml). It must hold the whole of Unity_lic.ulf." ;;
+            *) fail "UNITY_LICENSE is not a licence file. It must hold the whole of Unity_lic.ulf." ;;
+          esac
+
+      - uses: actions/checkout@v4
         with:
           lfs: true
 
-      - name: Cache Unity Library
-        uses: actions/cache@v4
+      - uses: actions/cache@v4
         with:
           path: Library
           key: Library-WebGL-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
-          restore-keys: |
-            Library-WebGL-
-            Library-
+          restore-keys: Library-WebGL-
+
+      # As in the published builds: Brotli with the JavaScript fallback (GitHub Pages sends no
+      # Content-Encoding header) and High stripping. Not committed, so Editor builds stay quick.
+      - name: Use release settings
+        run: |
+          f=ProjectSettings/ProjectSettings.asset
+          sed -i -e 's/^  webGLCompressionFormat: .*/  webGLCompressionFormat: 0/' \
+                 -e 's/^  webGLDecompressionFallback: .*/  webGLDecompressionFallback: 1/' \
+                 -e 's/^  managedStrippingLevel: {}$/  managedStrippingLevel:\n    WebGL: 3/' $f
+          grep -q '^  webGLCompressionFormat: 0' $f
+          grep -q '^  webGLDecompressionFallback: 1' $f
+          grep -q '^    WebGL: 3' $f
 
       - name: Build WebGL
         uses: game-ci/unity-builder@v4
@@ -34,39 +71,30 @@ jobs:
         with:
           targetPlatform: WebGL
           unityVersion: 2021.3.12f1
+          buildName: granny
+          versioning: None
+          allowDirtyBuild: true
 
-      - name: Organize build files
+      - name: Check the build
+        id: out
         run: |
-          if [ -d "build/WebGL/WebGL" ]; then
-            echo "Found nested WebGL folder, flattening..."
-            cp -rn build/WebGL/WebGL/* build/WebGL/ || true
-          fi
-          # Copy vercel.json into the build output so it's packaged in the artifact
-          cp vercel.json build/WebGL/ || true
+          index=$(find build -name index.html | head -n 1)
+          [ -n "$index" ] || { echo "::error::No index.html under build/"; exit 1; }
+          dir=$(dirname "$index")
+          sudo chown -R "$USER" build
+          ls -la "$dir" "$dir/Build"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
 
-      - name: Upload WebGL Artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: granny-crossing-webgl
-          path: build/WebGL
+          path: ${{ steps.out.outputs.dir }}
 
-  deploy-github-pages:
-    name: Deploy to GitHub Pages
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Download WebGL Build Artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: granny-crossing-webgl
-          path: build/WebGL
-
-      - name: Deploy to gh-pages branch
+      - name: Publish to the folder on gh-pages
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           branch: gh-pages
-          folder: build/WebGL
-          clean: false # the live site keeps other builds in their own folders on gh-pages
+          folder: ${{ steps.out.outputs.dir }}
+          target-folder: ${{ inputs.folder }}
+          clean: false # never delete other builds on the live site
+          commit-message: "Build /${{ inputs.folder }}/ from ${{ github.ref_name }} (${{ github.sha }})"
