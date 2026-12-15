@@ -235,16 +235,17 @@ void PlayExtended(string name, int extraCars, float traffic, Action<FieldSim> ea
 }
 PlayExtended("no powers", 0, 1, null, 120);
 PlayExtended("traffic build-up", 6, 1, sim => sim.BuildUp(), 120);
-PlayExtended("turbo hops", 0, 1, sim => sim.Hop = sim.Time % 20 < 8 ? 1.7f : 1, 100);
-PlayExtended("slow-mo", 0, 1, sim => sim.WorldSpeed = sim.Time % 15 < 5 ? 0.5f : 1, 100);
+PlayExtended("turbo hops", 6, 1, sim => { sim.BuildUp(); sim.Hop = sim.Time % 20 < 8 ? 1.7f : 1; }, 100);
+PlayExtended("slow-mo", 6, 1, sim => { sim.BuildUp(); sim.WorldSpeed = sim.Time % 15 < 5 ? 0.5f : 1; }, 100);
 // A freeze and a reversal by turns, one every 30 s: more than the pickup table gives even late in a round.
-PlayExtended("a curse every 30 s", 2, 1.1f, sim =>
+PlayExtended("a curse every 30 s", 6, 1, sim =>
 {
+    sim.BuildUp();
     float phase = sim.Time % 60;
     sim.Frozen = phase >= 15 && phase < 18;
     sim.Reversed = phase >= 45 && phase < 51;
 }, 200);
-PlayExtended("car buster", 2, 1.1f, sim => { if (sim.Time % 3 < 1 / 60f) sim.Explode((int)(sim.Time / 3) % 12); }, 120);
+PlayExtended("car buster", 6, 1, sim => { sim.BuildUp(); if (sim.Time % 3 < 1 / 60f) sim.Explode((int)(sim.Time / 3) % 10); }, 120);
 Console.WriteLine("PASS simulated Extended rounds");
 // For information: the peak from the first second on, which the game only reaches after 6 minutes.
 PlayExtended("constant peak traffic", 6, 1.4f, null, null);
