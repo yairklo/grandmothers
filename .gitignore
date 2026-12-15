@@ -78,3 +78,6 @@ crashlytics-build.properties
 Tools~/**/bin/
 Tools~/**/obj/
 Tools~/.cache/
+
+# The hand-written test and compile-check projects are source, unlike Unity's generated ones
+!/Tools~/*/*.csproj

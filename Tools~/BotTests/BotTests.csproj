@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- BotGrannyInput is the only bot file that touches UnityEngine. -->
+    <Compile Include="../../Assets/Scripts/Bot/*.cs" Exclude="../../Assets/Scripts/Bot/BotGrannyInput.cs" />
+    <Compile Include="../../Assets/Online/GuestInput.cs" />
+  </ItemGroup>
+</Project>
