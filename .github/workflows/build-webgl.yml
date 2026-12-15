@@ -142,7 +142,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.admit.outputs.sha }}
+          # The write-enabled publisher must never check out the PR game tree.
+          ref: ${{ github.event.pull_request.base.sha || needs.admit.outputs.sha }}
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
