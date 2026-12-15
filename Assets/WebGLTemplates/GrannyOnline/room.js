@@ -387,7 +387,7 @@
       game.dataset.score = detail;
       byId('advance').disabled = false;
       byId('waiting').hidden = view !== 'waiting';
-      byId('leave').hidden = !online;
+      byId('leave').hidden = !online && !local;
       pad.classList.toggle('dual', local);
       for (const group of controls) group.hidden = !local && group.dataset.player !== player;
       updateControls();

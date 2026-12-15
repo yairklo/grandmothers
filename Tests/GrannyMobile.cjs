@@ -95,6 +95,7 @@ async function checkGutters(page, local) {
         buttons: [...document.querySelectorAll('#game button')].filter(b => b.getClientRects().length).map(b => ({
             ...b.getBoundingClientRect().toJSON(),
             player: b.closest('.controls')?.dataset.player,
+            leave: b.id === 'leave',
             direction: !!b.closest('.directions')
         })),
         width: innerWidth, height: innerHeight
@@ -102,11 +103,13 @@ async function checkGutters(page, local) {
     assert.ok(canvas.width > 0 && Math.abs(canvas.width * 9 / 16 - canvas.height) < .1);
     assert.ok(Math.abs(canvas.left + canvas.right - width) < .1);
     assert.ok(canvas.top >= 0 && canvas.bottom <= height);
-    assert.equal(buttons.length, local ? 10 : 6); // includes Leave online
+    assert.equal(buttons.length, local ? 11 : 6); // includes Leave
     for (const [index, button] of buttons.entries()) {
         const left = local ? button.player === '1' : button.direction;
         assert.ok(left ? button.right <= canvas.left : button.left >= canvas.right, 'button in the correct gutter');
-        assert.ok(button.width >= 56 && button.height >= 56, 'touch target size');
+        // The stacked pads of a shared phone leave a lower strip for Leave.
+        const size = local && button.leave ? 44 : 56;
+        assert.ok(button.width >= size && button.height >= size, 'touch target size');
         assert.ok(button.left >= 0 && button.right <= width && button.top >= 0 && button.bottom <= height);
         for (const other of buttons.slice(0, index))
             assert.ok(button.right <= other.left || button.left >= other.right ||
@@ -176,7 +179,6 @@ test('local phone controls move and throw independently with four fingers down',
     await page.tap('#advance');
     assert.equal(await action(), 'start');
     await screen('local', 'play');
-    assert.ok(!await page.isVisible('#leave'));
     assert.equal(await page.locator('[data-key]:visible').count(), 10);
     const key = (player, bit) => page.locator(`.controls[data-player="${player}"] [data-key="${bit}"]`);
     const session = await page.context().newCDPSession(page);
@@ -216,8 +218,8 @@ test('desktop local play keeps the keyboard-only screens', async t => {
     const { page, screen } = await loadTemplate(t, false);
     for (const phase of ['title', 'play', 'win']) {
         await screen('local', phase);
-        assert.equal(await page.locator('#game button:visible').count(), 0);
-        await checkToggle(page, false);
+        assert.deepEqual(await page.locator('#game button:visible').allInnerTexts(), ['LEAVE']);
+        if (phase === 'play') await checkToggle(page, false);
     }
 });
 
@@ -791,5 +793,45 @@ test('the code field stays above the on-screen keyboard and Join works from ther
             assert.ok(await page.isVisible('#page-tools'));
             assert.deepEqual(await page.locator('#game').boundingBox(), before);
         }
+    }
+});
+
+test('local play has Leave on every screen, clear of the pads, the drawing and the canvas corners', async t => {
+    for (const touch of [true, false]) {
+        const { page, screen, action } = await loadTemplate(t, touch);
+        for (const [width, height] of [[844, 390], [667, 375], [932, 430], [568, 320], [568, 316], [568, 248], [1280, 720], [1920, 1080]]) {
+            await page.setViewportSize({ width, height });
+            for (const phase of ['title', 'play', 'win']) {
+                await screen('local', phase);
+                const where = `${phase} at ${width}x${height}, ${touch ? 'pads' : 'keyboard'}`;
+                const { canvas, leave, others } = await page.evaluate(() => {
+                    const rect = element => element.getBoundingClientRect().toJSON();
+                    return {
+                        canvas: rect(document.querySelector('canvas')),
+                        leave: rect(document.getElementById('leave')),
+                        others: [...document.querySelectorAll('button:not(#leave)')].filter(b => b.getClientRects().length).map(rect)
+                    };
+                });
+                const apart = other => leave.right <= other.left || leave.left >= other.right ||
+                    leave.bottom <= other.top || leave.top >= other.bottom;
+                assert.ok(leave.width > 0 && leave.left >= 0 && leave.top >= 0 && leave.right <= width && leave.bottom <= height, where);
+                for (const other of others) assert.ok(apart(other), 'Leave overlaps a button: ' + where);
+                if (phase === 'play') {
+                    assert.equal(others.length, touch ? 12 : 2, where);
+                    // Extended draws each player's powers in the corners of the canvas.
+                    assert.ok(apart(canvas), 'Leave covers the playfield: ' + where);
+                } else {
+                    // The title and win drawings start 17% down the canvas.
+                    assert.ok(leave.top >= canvas.top && leave.bottom <= canvas.top + canvas.height * .17, where);
+                }
+                if (touch && height >= 316 && (phase === 'play' || height >= 375))
+                    assert.ok(leave.width >= 44 && leave.height >= 44, 'Leave is too small: ' + where);
+                await page.click('#leave');
+                assert.equal(await action(), 'leave', where);
+                assert.equal(await action(), null, 'Leave must not start or continue a round: ' + where);
+            }
+        }
+        await screen('menu');
+        assert.ok(!await page.isVisible('#leave'));
     }
 });
