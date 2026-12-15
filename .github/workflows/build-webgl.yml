@@ -1,9 +1,6 @@
 name: Build & Deploy WebGL
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
@@ -72,3 +69,4 @@ jobs:
         with:
           branch: gh-pages
           folder: build/WebGL
+          clean: false # the live site keeps other builds in their own folders on gh-pages

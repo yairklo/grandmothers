@@ -1,0 +1,67 @@
+name: Compile check and tests (no Unity)
+
+# Compiles every game script against the UnityEngine 2021.3 reference assemblies and runs all tests.
+# Needs neither Unity nor a licence. It does not check scenes, prefabs or #if UNITY_EDITOR code.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    name: Compile (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: native, defines: "" }
+          - { name: WebGL, defines: UNITY_WEBGL }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet build Tools~/CompileCheck -nologo "-p:GameDefines=${{ matrix.defines }}"
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      # Every suite runs even when an earlier one fails.
+      - name: Online tests
+        run: dotnet run --project Tools~/OnlineTests
+      - name: Bot tests
+        if: ${{ !cancelled() }}
+        run: dotnet run --project Tools~/BotTests
+      - name: Logic tests
+        if: ${{ !cancelled() && hashFiles('Tools~/LogicTests/*.csproj') != '' }}
+        run: dotnet run --project Tools~/LogicTests
+      - name: Peer bridge tests
+        if: ${{ !cancelled() }}
+        run: node --test Tests/GrannyPeer.test.cjs
+
+  mobile:
+    name: Mobile page tests (may fail)
+    runs-on: ubuntu-latest
+    # Known failure in headless Chromium: "phone fullscreen keeps both layouts usable even if orientation
+    # locking is denied". Read the log: any other failing test is a real regression.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - run: node Tests/GrannyMobile.cjs
