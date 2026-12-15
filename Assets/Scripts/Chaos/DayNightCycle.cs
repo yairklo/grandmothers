@@ -76,7 +76,7 @@ namespace GrannyChaos
         private readonly SpriteRenderer[] lamps = new SpriteRenderer[10], pools = new SpriteRenderer[10],
             glows = new SpriteRenderer[10], glints = new SpriteRenderer[16];
         private readonly Sprite[] water = new Sprite[4], rims = new Sprite[2];
-        private SpriteRenderer west,east,sky,moon,bridge;
+        private SpriteRenderer west,east,sky,moon,bridge,deck,rail;
         private Sprite pool,beam,shadow;
         private Transform root;
         private Texture2D atlas;
@@ -130,7 +130,20 @@ namespace GrannyChaos
             for(int i=0;i<glints.Length;i++)
                 glints[i]=Layer("Ripple",fill,5,.2f+.2f*(i%3),.1f);
             foreach(var sr in FindObjectsOfType<SpriteRenderer>())
-                if(sr.sprite!=null && sr.sprite.name.Contains("flag HD")) flags.Add(sr);
+            {
+                if(sr.sprite==null) continue;
+                if(sr.sprite.name.Contains("flag HD")) flags.Add(sr);
+                // Reuse the original planks and rail. A soft pool alone blurs the
+                // crossing into the river at phone size. No material edits.
+                if(sr.sprite.name=="bridge HD" || sr.sprite.name=="bridge rail HD")
+                {
+                    var detail=Layer("Timber",sr.sprite,5,12,9);
+                    detail.transform.SetPositionAndRotation(sr.transform.position,sr.transform.rotation);
+                    detail.transform.localScale=sr.transform.lossyScale;
+                    if(sr.sprite.name=="bridge HD") deck=detail;
+                    else rail=detail;
+                }
+            }
         }
 
         private static void Tint(SpriteRenderer sr,Color c,float a)
@@ -159,16 +172,18 @@ namespace GrannyChaos
             Tint(west,t<.5f?sun:violet,(evening+morning)*.47f);
             Tint(east,t<.5f?violet:sun,(evening+morning)*.47f);
             Tint(sky,new Color(.012f,.018f,.14f),n*Mathf.Min(.85f,s.maxDarkness*1.29f));
-            Tint(bridge,Warm,k*.19f);
+            Tint(bridge,Warm,k*.105f);
+            if(deck!=null) Tint(deck,new Color(1,.91f,.93f),n*.46f);
+            if(rail!=null) Tint(rail,new Color(1,.95f,.84f),n*.75f);
             foreach(var f in flags) Raise(f,6);
             for(int i=0;i<Sites.Length;i++)
             {
                 float near=1f;
                 foreach(var g in game.Everyone)
-                    if(game.InPlay(g)) near=Mathf.Min(near,Ease(1,4,Vector2.Distance(g.transform.position,Sites[i]+Vector2.up*2)));
+                    if(g!=null && game.InPlay(g)) near=Mathf.Min(near,Ease(1,4,Vector2.Distance(g.transform.position,Sites[i]+Vector2.up*2)));
                 float fade=Ease((i*7%10)*.032f,.97f,n);
                 Tint(lamps[i],Color.white,fade*(.25f+.75f*near));
-                Tint(pools[i],Warm,k*.49f);
+                Tint(pools[i],Warm,k*.56f);
                 Tint(glows[i],Warm,fade*near*.27f);
             }
             Water(t,n,evening,morning);
@@ -176,7 +191,7 @@ namespace GrannyChaos
             int count=0;
             foreach(var g in game.Everyone)
             {
-                if(!game.InPlay(g)) continue;
+                if(g==null || !game.InPlay(g)) continue;
                 Raise(g.Body,8);
                 if(g.Pointer!=null) Raise(g.Pointer.GetComponent<SpriteRenderer>(),9);
                 if(count==feet.Count) feet.Add(Layer("Lantern",pool,5,10,9));
@@ -189,18 +204,21 @@ namespace GrannyChaos
 
         private void Water(float t,float n,float evening,float morning)
         {
-            float y=Mathf.Lerp(30,-30,Mathf.InverseLerp(.15f,.94f,t));
+            // Dwell on either side of the bridge, cross the occluded span quickly.
+            float y = t<.53f ? Mathf.Lerp(30,11,Mathf.InverseLerp(.14f,.53f,t)) :
+                      t<.61f ? Mathf.Lerp(11,-14,Ease(.53f,.61f,t)) :
+                      Mathf.Lerp(-14,-30,Mathf.InverseLerp(.61f,.94f,t));
             float away=Ease(9,12,Mathf.Abs(y+1.3f));
             moon.sprite=water[Mathf.FloorToInt(Time.time*4)%4];
             moon.transform.position=new Vector3(-.7f,y,0);
-            Tint(moon,Color.Lerp(Warm,Cool,n),away*(.72f*n+.45f*(evening+morning)));
+            Tint(moon,Color.Lerp(Warm,Cool,n),away*(.79f*n+.45f*(evening+morning)));
             for(int i=0;i<glints.Length;i++)
             {
                 Vector2 site=Sites[6+i/4];
                 float v=site.y-.8f-(i%4)*.65f;
                 float wave=Mathf.Sin(Time.time*2+i*2.4f);
                 glints[i].transform.position=new Vector3(-.7f+Mathf.Sign(site.x)*(2.7f+.25f*wave),v,0);
-                Tint(glints[i],Warm,(v>2.8f || v< -5.3f)?n*(.24f+.18f*wave):0);
+                Tint(glints[i],Warm,(v>2.8f || v< -5.3f)?n*(.34f+.17f*wave):0);
             }
         }
 
