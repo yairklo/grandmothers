@@ -46,6 +46,12 @@ internal sealed class BotSettings
     public float ThrowGap;
     public float LeadFactor;
 
+    // Extended rules, cursed with reversed controls: how long it walks the wrong
+    // way before it presses the opposite keys (and again when the curse ends),
+    // and the chance to forget it on any press.
+    public float ReversalTime;
+    public float ReversalSlip;
+
     // Chance to sidestep a throw that is heading straight at it.
     public float DodgeChance;
 
@@ -62,7 +68,8 @@ internal sealed class BotSettings
                     SafetyMargin = 0.1f, PredictRespawn = true,
                     StuckTime = 8f,
                     AimTimingError = 0.06f, ThrowRange = 32f, ThrowChance = 0.6f, ThrowGap = 2.2f,
-                    LeadFactor = 0f, DodgeChance = 0f
+                    LeadFactor = 0f, DodgeChance = 0f,
+                    ReversalTime = 1.6f, ReversalSlip = 0.25f
                 };
             case BotLevel.Hard:
                 return new BotSettings
@@ -73,7 +80,8 @@ internal sealed class BotSettings
                     SafetyMargin = 0.2f, PredictRespawn = true,
                     StuckTime = 4f,
                     AimTimingError = 0.015f, ThrowRange = 60f, ThrowChance = 1f, ThrowGap = 1.0f,
-                    LeadFactor = 1f, DodgeChance = 0.6f
+                    LeadFactor = 1f, DodgeChance = 0.6f,
+                    ReversalTime = 0.6f, ReversalSlip = 0.06f
                 };
             default:
                 return new BotSettings
@@ -84,7 +92,8 @@ internal sealed class BotSettings
                     SafetyMargin = 0.14f, PredictRespawn = true,
                     StuckTime = 6f,
                     AimTimingError = 0.035f, ThrowRange = 45f, ThrowChance = 0.8f, ThrowGap = 1.5f,
-                    LeadFactor = 0.5f, DodgeChance = 0.3f
+                    LeadFactor = 0.5f, DodgeChance = 0.3f,
+                    ReversalTime = 1.0f, ReversalSlip = 0.14f
                 };
         }
     }

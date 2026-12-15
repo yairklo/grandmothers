@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 // An AI player that drives a granny through the same IGrannyInput a keyboard,
@@ -20,7 +21,9 @@ internal sealed class BotGrannyInput : IGrannyInput
     private readonly Collider2D[] hits = new Collider2D[16];
     private Collider2D body;
     private Collider2D[] carBodies = new Collider2D[0];
+    private LaneCar[] lastSeen = new LaneCar[0];
     private BotBrain brain;
+    private float aheadOfGame;
 
     public BotLevel Level { get; }
 
@@ -44,7 +47,15 @@ internal sealed class BotGrannyInput : IGrannyInput
             brain = new BotBrain(settings, BuildNavField(), UnityEngine.Random.Range(int.MinValue, int.MaxValue));
             if (Debug.isDebugBuild) brain.Log = message => Debug.Log($"[Bot {Level}] {Time.time:0.0}s {message}");
         }
-        return brain.Think(view, Time.time, Time.deltaTime);
+        // Extended rules: Slow-Mo slows the world, not the player, so the bot
+        // goes by real seconds too. In Classic the two are the same.
+        float dt = Time.deltaTime;
+        if (game.Rules == GameRules.Extended)
+        {
+            dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            aheadOfGame += dt - Time.deltaTime;
+        }
+        return brain.Think(view, Time.time + aheadOfGame, dt);
     }
 
     private void Read()
@@ -64,25 +75,40 @@ internal sealed class BotGrannyInput : IGrannyInput
         view.AimDegrees = Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg;
         view.StepDistance = Mathf.Max(0.01f, self.StepDistance);
         view.StepTime = self.StepTime;
+        view.WorldSpeed = game.WorldSpeed;
+        view.Frozen = self.Powers != null && self.Powers.IsFrozen;
+        view.Reversed = self.Powers != null && self.Powers.IsReversed;
         ReadCars();
         ReadOpponents();
     }
 
     private void ReadCars()
     {
-        Car[] cars = game.Cars;
-        if (carBodies.Length != cars.Length) carBodies = new Collider2D[cars.Length];
-        if (view.Cars.Length < cars.Length) view.Cars = new LaneCar[cars.Length];
+        // Every car on the road, with the extra ones of an Extended round.
+        List<Car> cars = game.Traffic;
+        if (carBodies.Length != cars.Count)
+        {
+            Array.Resize(ref carBodies, cars.Count);
+            Array.Resize(ref lastSeen, cars.Count);
+        }
+        if (view.Cars.Length < cars.Count) view.Cars = new LaneCar[cars.Count * 2];
         float limit = game.GetFieldLimit();
         int count = 0;
-        for (int i = 0; i < cars.Length; i++)
+        for (int i = 0; i < cars.Count; i++)
         {
             Car car = cars[i];
             if (car == null || !car.isActiveAndEnabled) continue;
+            if (car.IsExploded)
+            {
+                // Harmless until it drives in again, but its lane is still a lane.
+                lastSeen[i].Visible = false;
+                view.Cars[count++] = lastSeen[i];
+                continue;
+            }
             if (carBodies[i] == null) carBodies[i] = SolidCollider(car.gameObject);
             Bounds b = carBodies[i] != null ? carBodies[i].bounds : car.GetComponent<SpriteRenderer>().bounds;
-            float v = car.Velocity.y;
-            view.Cars[count++] = new LaneCar
+            float v = car.Velocity.y * view.WorldSpeed;
+            view.Cars[count++] = lastSeen[i] = new LaneCar
             {
                 Visible = true,
                 X = b.center.x, HalfWidth = b.extents.x,
@@ -90,7 +116,7 @@ internal sealed class BotGrannyInput : IGrannyInput
                 VelocityY = v,
                 WrapLimit = limit,
                 RespawnY = car.StartPosition.y + (b.center.y - car.transform.position.y),
-                RespawnSpeed = Mathf.Abs(v) * 1.25f
+                RespawnSpeed = car.FreeSpeed * view.WorldSpeed * 1.25f
             };
         }
         view.CarCount = count;
@@ -112,7 +138,7 @@ internal sealed class BotGrannyInput : IGrannyInput
             for (int i = 0; i < other.ShotCapacity && shots < view.Shots.Length; i++)
             {
                 if (!other.TryGetShot(i, out Vector3 p, out Vector3 v)) continue;
-                view.Shots[shots++] = new BotShot { Key = key + i, X = p.x, Y = p.y, VX = v.x, VY = v.y };
+                view.Shots[shots++] = new BotShot { Key = key + i, X = p.x, Y = p.y, VX = v.x * view.WorldSpeed, VY = v.y * view.WorldSpeed };
             }
         }
         view.TargetCount = targets;
