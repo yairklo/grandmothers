@@ -6,8 +6,8 @@ import json, math, os
 import numpy as np
 from PIL import Image
 
-REPO = '/home/claude/gc/agents/night-design/'
-OUT = '/home/claude/gc/night/'
+OUT = os.path.dirname(os.path.abspath(__file__)) + '/'            # scene.json lives next to this file
+REPO = os.environ.get('GRANNY_REPO', '/home/claude/gc/agents/night-design/')
 W, H, P = 1920, 1080, 20
 LW, LH = 480, 270
 CARS = 'blue green pink yellow'.split()
@@ -115,7 +115,7 @@ def reflection(img, disc, y, k, colour, time, length=9., seed=3):
         wy = y + (n / 2 - j) * .1
         if BRIDGE_Y[0] < wy < BRIDGE_Y[1]: continue
         edge = abs(n / 2 - j) / (n / 2)
-        if edge > .45 and j % 5 == int(time * 2) % 5: continue           # water closes over the rim first
+        if edge > .72 and j % 4 == int(time * 2) % 4: continue           # water closes over the rim first
         sway = round((.3 + 2.2 * edge ** 2) * math.sin(wy * 2.6 + time * 2.3)) * .1
         row = disc[j:j + 1].repeat(2, 0).repeat(2, 1)
         blend(img, row, RIVER_X + sway, wy, k)
@@ -139,6 +139,8 @@ LY = 27 - (np.arange(LH) + .5) * .2
 BAYER = np.array([[.2, .7], [.95, .45]])          # two checkerboards, like the river bank
 DITHER = np.tile(BAYER, (LH // 2 + 1, LW // 2 + 1))[:LH, :LW]
 
+HOT = np.array([1.1, .78, .22])                    # extra warm light in the first 3.5 units: which way it drives
+
 class Light:
     def __init__(self): self.rgb = np.zeros((LH, LW, 3)); self.shadow = np.ones((LH, LW))
     def box(self, x0, x1, y0, y1):
@@ -158,7 +160,7 @@ class Light:
         for lamp in (-1, 1):                              # one cone per lamp: apart at the bumper, one beam further out
             c = lamp * w0 * (1 - .75 * u); hw = .5 + (w1 - .9) * u ** .8
             total = total + np.clip(1 - ((LX[s[1]][None] - x - c) / hw) ** 2, 0, 1)
-        self.rgb[s] += (np.minimum(total, 1.25) * along)[..., None] * np.asarray(colour) * k
+        self.rgb[s] += (np.minimum(total, 1.25) * along)[..., None] * (np.asarray(colour) * k + np.clip(1 - u * length / 3.5, 0, 1)[..., None] ** 1.5 * HOT)
     def capsule(self, ax, ay, bx, by, r, k, soft=.35):
         s = self.box(min(ax, bx) - r - soft, max(ax, bx) + r + soft, min(ay, by) - r - soft, max(ay, by) + r + soft)
         X = LX[s[1]][None]; Y = LY[s[0]][:, None]
@@ -205,14 +207,16 @@ STRESS = State(
 LAMPS = [(-29.9, 14.2), (-29.9, -1.2), (-29.9, -18.6), (29.9, 19.0), (29.9, -6.2), (29.9, -21.0),
          (-6.5, 3.4), (5.6, 3.4), (-6.5, -15.5), (5.6, 17.5)]
 GSPR = {0: ['grandma purple idle01', 'grandma purple throw'], 1: ['grandma yellow idle01', 'grandma yellow throw']}
-TEAM = {0: C(196, 170, 255), 1: C(255, 214, 110)}
+TEAM = {0: C(196, 170, 255), 1: C(255, 186, 92)}
 LANTERN_GLOW = disc_art(.3, (C(255, 246, 214), C(255, 214, 120)))
 
 def lit(spr, mult, extra=None, look=None, car=False, flipped=False):
     """What the actor shader does to a sprite: rgb * light, then the painted lamps and windows glow on their own."""
     out = spr.copy(); rgb = spr[..., :3]
     m = np.asarray(mult) if extra is None else np.asarray(mult) + extra
-    out[..., :3] = np.minimum(rgb * m, 1)
+    if car: rgb_ = rgb + rgb.max(-1, keepdims=True) * look['lift']
+    else: rgb_ = rgb
+    out[..., :3] = np.minimum(rgb_ * m, 1)
     if car:
         a = spr[..., 3] > .9
         win = a & (np.abs(rgb - WINDOW).max(-1) < .03); hi = a & (rgb.min(-1) > .97)
@@ -247,8 +251,7 @@ def render(look, st, time=0., river=1, want=False):
     sx, sy, sk = look['shadow']              # direction and length per unit of height, strength
     if sk > 0:
         for c, lane, y in st.cars:
-            x = LANES[lane]; h = 1.5
-            L.rect(x - 2.3 + min(0, sx * h), x + 1.8 + max(0, sx * h), y - 4 + min(0, sy * h), y + 4 + max(0, sy * h), sk)
+            x = LANES[lane] - .46; L.capsule(x + sx * 1.1, y - 2.1 + sy, x + sx * 1.1, y + 2.1 + sy, 2.1, sk)
         for s, x, y in bushes: r = s.shape[0] / 2 / P * .85; L.capsule(x, y - .5, x + sx * 2.4, y - .5 + sy * 2.4, r * .8, sk)
         for t, x, y, f in st.grannies: L.capsule(x, y - 1.9, x + sx * 3.6, y - 1.9 + sy * 3.6, .85, sk)
         for s, x, y in flags: L.capsule(x - 1, y - 1.5, x - 1 + sx * 3.4, y - 1.5 + sy * 3.4, .22, sk)
@@ -380,7 +383,7 @@ def wet(img, look, st, time):
 
 BASE = dict(night=0, shadow=(0, 0, 0), shadow_tint=C(120, 110, 170), contact=0, water=C(40, 90, 190), water_k=0, beam_len=10.5, beam_w=2.75, beam=C(255, 222, 160), beam_k=.5,
             tail=C(255, 40, 40), tail_k=.35, lamp=C(255, 176, 84), lamp_pool_k=.75, lamp_rx=5.2, lamp_ry=7.6, flag_k=.5, granny_r=5., granny_k=.45, team_tint=.5, pickup_k=.3,
-            cap=.8, levels=7, haze=np.zeros(3), wet_k=0, moon_k=0, sun_k=0, moon_y=14., sun_glint=C(255, 214, 120), bridge_k=.3, air=.0, bush=np.ones(3), lamp_water=C(255, 190, 96), lamps_up=0, car_gets=.45, granny_light=np.array([.98, .95, 1.]),
+            cap=.8, levels=7, haze=np.zeros(3), wet_k=0, moon_k=0, sun_k=0, moon_y=14., sun_glint=C(255, 214, 120), bridge_k=.3, lift=np.zeros(3), air=.0, bush=np.ones(3), lamp_water=C(255, 190, 96), lamps_up=0, car_gets=.45, granny_light=np.array([.98, .95, 1.]),
             halo_k=.3, moths=0, fireflies=0, window=C(255, 206, 120), window_k=0, lamp_k=0, rim=C(150, 190, 255), rim_k=0, rim_dir=(-1, 1),
             ground_w=np.ones(3), ground_e=np.ones(3), actor_w=np.ones(3), actor_e=np.ones(3))
 def look(**k): d = dict(BASE); d.update(k); return d
@@ -401,8 +404,8 @@ def save(img, name, size=None):
 # ---------------------------------------------------------------- the chosen look, deep night
 FINAL = look(night=1, ground_w=V(.22, .23, .44), ground_e=V(.22, .23, .44), actor_w=V(.86, .78, 1.02), actor_e=V(.86, .78, 1.02), contact=.45,
              water_k=.16, lamps_up=1, window_k=.95, window=C(255, 196, 92), shine=C(255, 240, 190), lamp_k=1, rim_k=.85, rim=C(140, 176, 255), moon_k=1, moths=1, fireflies=8,
-             lamp=C(255, 206, 128), lamp_pool_k=1.05, lamp_rx=5.0, lamp_ry=7.4, beam=C(255, 200, 112), beam_k=1.0, beam_len=12, beam_w=3.2, air=.1, car_gets=.6,
-             granny_k=.6, granny_r=5.2, flag_k=.6, bridge_k=.55, cap=.85, levels=7, bush=V(.95, 1.08, .9), halo_k=.35, tail_k=.5)
+             lamp=C(255, 178, 104), lamp_pool_k=1.2, lamp_rx=5.0, lamp_ry=7.4, beam=C(255, 212, 116), beam_k=1.05, lift=V(.05, .10, .10), beam_len=12, beam_w=3.2, air=.2, car_gets=.6,
+             granny_k=.6, granny_r=5.2, flag_k=.6, bridge_k=.55, cap=1.0, levels=8, bush=V(.95, 1.08, .9), halo_k=.35, tail_k=.5)
 
 # ---------------------------------------------------------------- measuring (WCAG relative luminance, sRGB decoded)
 def today(st, river=1):
@@ -447,3 +450,33 @@ def car_contrast(img, st, index, ground=None):
     ring &= ~other & (np.abs(GROUND[1][0] - ROAD).max(-1) < .02)
     gl = lum((LAST['ground'] if ground is None else ground)[ring])
     return contrast(car, gl.mean()), contrast(car, np.sort(gl)[-max(1, len(gl) // 10):].mean())
+
+# ---------------------------------------------------------------- the whole day: key looks over t, smoothstep in between
+def key(**k): d = dict(FINAL); d.update(night=0, lamps_up=0, moon_k=0, sun_k=0, window_k=0, lamp_k=0, rim_k=0, contact=0, water_k=0, lift=np.zeros(3), haze=np.zeros(3),
+                                        shadow=(0, 0, 0), shadow_tint=V(.60, .52, .80), bush=np.ones(3)); d.update(k); return d
+K_DAY = key(ground_w=V(1, 1, 1), ground_e=V(1, 1, 1), actor_w=V(1, 1, 1), actor_e=V(1, 1, 1), shadow=(1.0, -.2, 0))
+K_GOLD = key(ground_w=V(1.13, .95, .90), ground_e=V(.98, .82, .92), actor_w=V(1.14, 1., .88), actor_e=V(1.02, .92, .95), haze=V(.035, .005, .01), shadow=(1.7, -.3, .8), shadow_tint=V(.62, .55, .86),
+             sun_k=1, moon_y=-13., sun_glint=C(255, 216, 120))
+K_ROSE = key(ground_w=V(.98, .73, .84), ground_e=V(.62, .50, .80), actor_w=V(1.1, .86, .88), actor_e=V(.96, .80, .98), haze=V(.05, .005, .04), shadow=(2.6, -.4, .55), shadow_tint=V(.56, .50, .86), night=.3, lamps_up=.75,
+             sun_k=1, moon_y=-21., sun_glint=C(255, 150, 130), window_k=.6, lamp_k=.6, rim_k=.2, rim=C(255, 170, 160), contact=.2, lift=V(.02, .04, .04))
+K_DUSK = key(ground_w=V(.56, .44, .68), ground_e=V(.32, .29, .56), actor_w=V(1.0, .80, .96), actor_e=V(.90, .78, 1.02), haze=V(.035, .0, .04), shadow=(2.8, -.4, 0), night=.75, lamps_up=1, sun_k=0, moon_y=-24, sun_glint=C(255, 130, 140),
+             window_k=.95, lamp_k=1, rim_k=.6, rim=C(240, 150, 200), contact=.35, lift=V(.04, .08, .08), water_k=.1, water=C(150, 60, 140))
+K_NIGHT0 = dict(FINAL, moon_y=21., rim=FINAL['rim']); K_NIGHT1 = dict(FINAL, moon_y=-19.)
+K_PRE = key(ground_w=V(.36, .38, .62), ground_e=V(.62, .48, .68), actor_w=V(.88, .82, 1.04), actor_e=V(1., .86, .98), haze=V(.02, .015, .045), night=.6, lamps_up=1, window_k=.8, lamp_k=1, rim_k=.6, rim=C(255, 170, 190),
+            contact=.3, lift=V(.03, .06, .06), moon_k=0, moon_y=-25., water_k=.1, water=C(90, 80, 170), shadow=(-2.6, -.4, 0), sun_glint=C(255, 180, 170))
+K_DAWN = key(ground_w=V(.76, .74, .96), ground_e=V(1.10, .86, .84), actor_w=V(.94, .90, 1.04), actor_e=V(1.10, .96, .92), haze=V(.04, .025, .045), night=.12, lamps_up=.6, shadow=(-1.9, -.3, .6), shadow_tint=V(.62, .62, .92),
+             sun_k=1, moon_y=15., sun_glint=C(255, 206, 170), window_k=.3, lamp_k=.3)
+KEYS = [(0., K_DAY), (.13, K_DAY), (.22, K_GOLD), (.29, K_ROSE), (.35, K_DUSK), (.42, K_NIGHT0), (.74, K_NIGHT1), (.80, K_PRE), (.87, K_DAWN), (.95, K_DAY), (1., K_DAY)]
+def at(t):
+    t %= 1.
+    for (t0, a), (t1, b) in zip(KEYS, KEYS[1:]):
+        if t0 <= t <= t1:
+            f = (t - t0) / (t1 - t0); s = f if a.get('moon_k', 0) == 1 == b.get('moon_k', 0) else f * f * (3 - 2 * f)
+            out = {}
+            for k in a:
+                va, vb = a[k], b[k]
+                if isinstance(va, tuple): out[k] = tuple(lerp(np.array(va, float), np.array(vb, float), s)) if k == 'shadow' else va
+                elif isinstance(va, (np.ndarray, float, int)): out[k] = lerp(va, vb, s)
+                else: out[k] = va
+            out['levels'] = a['levels']; out['fireflies'] = int(FINAL['fireflies']); out['moths'] = 1
+            return out
