@@ -1,0 +1,252 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body {
+  width: 100%; height: 100%; margin: 0; overflow: hidden; background: #000;
+  touch-action: none; overscroll-behavior: none; user-select: none;
+  -webkit-user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: none;
+  font: bold 20px/1 "Courier New", monospace; text-transform: uppercase;
+}
+/* The visible height changes as mobile browsers show or hide their toolbars. */
+:root { --height: 100vh; --toolbar: calc(40px + env(safe-area-inset-top)); }
+@supports (height: 100dvh) { :root { --height: 100dvh; } }
+#game {
+  --purple: #b1a9db; --yellow: #ffeb12; --line: max(2px, min(.42vw, .75vh));
+  /* Without side gutters, leave a small strip above the playfield. */
+  --board: min(100vw, calc((var(--height) - var(--toolbar)) * 16 / 9));
+  position: fixed; left: 50%; transform: translate(-50%, -50%);
+  top: max(50%, calc(var(--toolbar) + var(--board) * 9 / 32));
+  width: var(--board); height: calc(var(--board) * 9 / 16);
+  font-size: calc(var(--board) * .021375);
+}
+canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; outline: none; }
+#loading { position: absolute; top: 48%; left: 22%; width: 56%; height: 5%; accent-color: var(--yellow); }
+.row {
+  position: absolute; top: 29%; width: 80%; left: 10%; height: 13%;
+  display: flex; align-items: center; justify-content: center; gap: 1.7%; background: white;
+}
+input, button {
+  min-width: 0; height: 86%; padding: 0 .85em; border: var(--line) solid #000;
+  background: white; color: black; border-radius: 0; font: inherit; text-transform: uppercase;
+  white-space: nowrap; appearance: none; touch-action: manipulation;
+}
+button {
+  cursor: pointer; box-shadow: inset 0 calc(-1 * var(--line)) #0003;
+  --cut: var(--line); --end: calc(100% - var(--cut));
+  clip-path: polygon(var(--cut) 0,var(--end) 0,var(--end) var(--cut),100% var(--cut),
+    100% var(--end),var(--end) var(--end),var(--end) 100%,var(--cut) 100%,
+    var(--cut) var(--end),0 var(--end),0 var(--cut),var(--cut) var(--cut));
+}
+button:active { transform: translateY(var(--line)); box-shadow: none; }
+button:focus-visible, input:focus { outline: 3px solid #5146b3; outline-offset: -6px; }
+.purple, [data-player="1"] #advance, .controls[data-player="1"] .fire { background: var(--purple); }
+.yellow, [data-player="2"] #advance, .controls[data-player="2"] .fire { background: var(--yellow); }
+input {
+  width: 24%; text-align: center; padding: 0; font-size: max(16px, 1.12em);
+  letter-spacing: .1em; background: #f4f4f4; user-select: text; -webkit-user-select: text;
+}
+#status { padding-right: 1em; font-size: 1.18em; }
+#notice, #error {
+  position: absolute; z-index: 2; top: 43%; left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: 92%; text-align: center; background: black; color: white;
+  font-size: .9em; padding: .5em .8em;
+}
+#advance { position: absolute; top: 30%; height: 11%; left: 24%; width: 52%; }
+#game[data-view="win"] #advance { top: 35%; }
+/* Touch size on phones, and still above the title drawing. */
+#leave { position: absolute; top: 2%; right: 1.5%; height: max(9%, min(44px, 14%)); font-size: .85em; }
+#page-tools {
+  position: fixed; top: calc(4px + env(safe-area-inset-top)); left: max(6px, env(safe-area-inset-left));
+  display: flex; gap: 4px; z-index: 11;
+}
+#page-tools button {
+  --line: 2px; --fill: #18181e;
+  width: 42px; height: 32px; padding: 0; display: grid; place-items: center;
+  background: var(--fill); border-color: #484850; color: #bcbcc7; box-shadow: none;
+}
+#page-tools svg { width: 24px; }
+#touch-toggle .cutouts { fill: var(--fill); }
+#page-tools button[aria-pressed="true"] { --fill: #b1a9db; color: #17151d; border-color: var(--fill); }
+#page-tools button:focus-visible { outline: 2px solid white; outline-offset: -3px; }
+#fullscreen-toggle[aria-pressed="false"] .collapse,
+#fullscreen-toggle[aria-pressed="true"] .expand { display: none; }
+#fullscreen-hint {
+  position: fixed; top: var(--toolbar); left: max(6px, env(safe-area-inset-left));
+  z-index: 11; pointer-events: none; padding: 8px 10px;
+  background: #18181e; color: white; font-size: 14px; line-height: 1.4; text-transform: none;
+}
+#game[data-view="play"]:not(.with-pads) #leave {
+  top: -34px; right: 0; height: 32px; font-size: 14px;
+}
+
+/* Reserve the same two gutters for the canvas and the controls. The canvas
+   keeps its original internal resolution and uses any spare width up to 16:9. */
+#game.with-pads {
+  --key: clamp(56px, min(6.65vw, calc(var(--height) * .14)), 72px);
+  --safe: max(env(safe-area-inset-left), env(safe-area-inset-right));
+  --gutter: calc(2 * var(--key) + 16px + var(--safe));
+  --board: min(calc(100vw - 2 * var(--gutter)), calc(var(--height) * 16 / 9));
+  --columns: 1fr var(--board) 1fr;
+  top: 50%; width: 100vw; height: var(--height); padding-inline: var(--safe);
+  display: grid; grid-template-columns: var(--columns); grid-template-rows: 100%;
+}
+.with-pads canvas {
+  grid-area: 1 / 2; align-self: center;
+  width: var(--board); height: calc(var(--board) * 9 / 16);
+}
+.with-pads #leave {
+  position: static; grid-area: 1 / 3; place-self: start center;
+  margin-top: max(8px, env(safe-area-inset-top)); height: 56px; font-size: 16px;
+}
+#pad {
+  grid-area: 1 / 1 / 2 / -1; display: grid; grid-template-columns: var(--columns);
+  padding-block: var(--toolbar) env(safe-area-inset-bottom);
+  pointer-events: none;
+}
+.controls {
+  grid-area: 1 / 1 / 2 / -1; display: grid; grid-template-columns: var(--columns);
+  place-items: center;
+}
+.directions {
+  grid-area: 1 / 1; display: grid; gap: 4px; justify-items: center;
+  grid-template: repeat(3, var(--key)) / repeat(2, var(--key));
+}
+#pad button {
+  width: var(--key); height: var(--key); padding: 0; opacity: .86;
+  pointer-events: auto; touch-action: none; display: grid; place-items: center;
+}
+#pad button:active { opacity: 1; }
+.directions button::after {
+  content: ""; width: 50%; height: 50%; background: black;
+  clip-path: polygon(40% 0,60% 0,60% 15%,75% 15%,75% 30%,90% 30%,90% 45%,100% 45%,100% 60%,65% 60%,65% 100%,35% 100%,35% 60%,0 60%,0 45%,10% 45%,10% 30%,25% 30%,25% 15%,40% 15%);
+}
+[data-key="1"] { grid-area: 1 / 1 / 2 / 3; }
+[data-key="8"] { grid-area: 2 / 1; }
+[data-key="4"] { grid-area: 2 / 2; }
+[data-key="2"] { grid-area: 3 / 1 / 4 / 3; }
+[data-key="8"]::after { transform: rotate(-90deg); }
+[data-key="4"]::after { transform: rotate(90deg); }
+[data-key="2"]::after { transform: rotate(180deg); }
+#pad .fire {
+  grid-area: 1 / 3; width: calc(var(--key) * 1.25); height: calc(var(--key) * 1.25);
+  border-radius: 50%; clip-path: none;
+}
+.fire svg { width: 65%; }
+#pad:not(.dual) .fire { margin-top: 56px; }
+
+/* A shared phone stacks each player's throw below their own D-pad, which
+   leaves a lower strip for Leave above player 2's pad. */
+.with-pads[data-player=""] #leave { margin-top: max(2px, env(safe-area-inset-top)); height: 44px; }
+#pad.dual .controls {
+  grid-column: 1; display: flex; flex-direction: column;
+  gap: min(5vh, 24px); justify-content: center;
+}
+#pad.dual .controls[data-player="2"] { grid-column: 3; }
+@media (max-height: 315px) {
+  /* Fit the throw beside Down when browser toolbars reduce the usable height. */
+  #pad.dual .controls {
+    display: grid; grid-template: repeat(3, var(--key)) / repeat(2, var(--key));
+    gap: 4px; place-content: center;
+  }
+  #pad.dual .directions { display: contents; }
+  #pad.dual [data-key="2"] { grid-column: 1; }
+  #pad.dual .fire { grid-area: 3 / 2; width: var(--key); height: var(--key); }
+}
+#rotate {
+  display: none; position: fixed; inset: 0; z-index: 10; background: black; color: white;
+  flex-direction: column; align-items: center; justify-content: center; gap: 32px;
+  text-align: center; letter-spacing: 2px; line-height: 1.4;
+}
+#rotate div { width: 54px; height: 88px; border: 6px solid white; animation: turn 2s steps(4) infinite; }
+#rotate div::after { content: ""; display: block; width: 8px; height: 8px; background: #ffeb12; margin: 62px auto; }
+@keyframes turn { 0%,30% { transform: rotate(0deg); } 60%,100% { transform: rotate(-90deg); } }
+@media (orientation: portrait) { body.touch #rotate { display: flex; } }
+
+/* Team rooms: lobby and side picker, play HUD and the winning team. */
+#teams {
+  position: absolute; z-index: 1; left: 50%; transform: translateX(-50%);
+  background: white; color: black; border: var(--line) solid #000;
+  text-align: center; font-size: .78em; line-height: 1.25;
+}
+#teams.panel { top: 43%; width: 62%; padding: .5em .8em; }
+#game[data-view="win"] #teams.panel { top: 48%; }
+#teams.hud {
+  top: 1%; display: flex; gap: 1.2em; padding: .25em .7em;
+  white-space: nowrap; pointer-events: none; font-size: .7em;
+}
+#game.with-pads #teams.hud { top: max(6px, env(safe-area-inset-top)); }
+#teams h2 { margin: 0 0 .4em; font-size: 1.25em; }
+#teams p { margin: .45em 0 0; }
+#teams .sides { display: flex; gap: 3%; }
+#teams .side { flex: 1; padding: .35em .4em; border: var(--line) solid #000; }
+#teams .side-1 { background: var(--purple); }
+#teams .side-2 { background: var(--yellow); }
+#teams h2.side-1, #teams h2.side-2 { padding: .2em; }
+#teams.hud .side-1, #teams.hud .side-2 { padding: 0 .4em; }
+#teams ol { list-style: none; margin: .3em 0 0; padding: 0; min-height: 2.5em; }
+#teams li.you { text-decoration: underline; }
+#teams button { height: 2.2em; margin-top: .35em; background: white; }
+#advance:disabled { opacity: .6; cursor: default; }
+
+/* Start menu. One band between the title and the grannies, one over the key
+   hints below them (the next screen shows those again). The grannies and the
+   space between them stay visible, ready for choosing a character there. */
+#menu { position: absolute; inset: 0; font-size: max(13px, 1em); }
+.band {
+  position: absolute; left: 3%; width: 94%; height: max(44px, 14.6%);
+  display: flex; align-items: stretch; justify-content: center; gap: 1.5%; background: white;
+}
+.band.top { top: 28.7%; }
+.band.bottom { bottom: 4%; }
+.choices, #join-form { display: flex; align-items: stretch; gap: 8px; min-width: 0; }
+#menu button { height: auto; min-width: 44px; line-height: 1.2; }
+#menu small { display: block; font-size: max(10.5px, .68em); line-height: 1.3; }
+#menu [data-mode] {
+  flex: 1 1 0; padding: 0 .4em; display: flex; align-items: center; justify-content: center; gap: .5em;
+  text-align: left;
+}
+#menu [data-mode] svg { height: 60%; flex: none; shape-rendering: crispEdges; }
+.p1 { --coat: #b1a9db; }
+.p2 { --coat: #ffeb12; }
+.choices button { min-width: 7.5em; }
+#local { width: 14em; font-size: 1.15em; }
+
+/* Classic | Extended: two halves of one box, the chosen one is inverted. */
+#rules { display: flex; min-width: 0; margin: 0; padding: 0; border: 0; }
+#rules legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#rules label { position: relative; display: flex; cursor: pointer; }
+#rules input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+#rules label > span {
+  display: flex; flex-direction: column; justify-content: center; padding: 0 .85em;
+  border: var(--line) solid #000; text-align: center; line-height: 1.2; white-space: nowrap;
+}
+#rules label + label > span { border-left: 0; }
+#rules input:checked + span { background: black; color: white; }
+#rules input:focus-visible + span { outline: 3px solid #5146b3; outline-offset: -6px; }
+#rules input:checked:focus-visible + span { outline-color: var(--yellow); }
+#rules label:has(:disabled) { cursor: default; }
+#rules input:disabled + span { color: #666; background: #eee; }
+#soon { padding: 0 .35em; background: var(--yellow); color: black; font-size: .8em; }
+
+#menu-title {
+  position: absolute; left: 40.5%; width: 19%; top: 47%; height: 30%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+}
+#menu-title h2 { margin: 0; font-size: 1.35em; }
+#menu-title p { margin: .6em 0 0; font-size: max(11px, .78em); line-height: 1.35; text-wrap: balance; }
+
+#join-form label { display: flex; flex-direction: column; justify-content: center; text-align: right; line-height: 1.2; white-space: nowrap; }
+#join-form input { width: 6.6em; height: auto; }
+[data-step="online"] #join-form, [data-step="teams"] #join-form {
+  padding-left: 1.5%; border-left: var(--line) solid #000;
+}
+#game[data-view="menu"] #notice { top: auto; bottom: 21%; }
+/* A very short or narrow window keeps the touch sizes and drops the captions. */
+@media (max-height: 330px), (max-width: 560px) {
+  #menu { font-size: 12px; }
+  #menu small, #menu-hint, #menu [data-mode] svg { display: none; }
+  .choices button, #join { min-width: 0; padding: 0 .4em; }
+  .choices, #join-form { gap: 4px; }
+  #menu:not([data-step="home"]) #join-form label { display: none; }
+  #join-form input { width: 5.4em; }
+}
