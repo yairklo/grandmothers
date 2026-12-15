@@ -1,14 +1,15 @@
 name: Build & Deploy WebGL
 
-# Manual only. Builds the branch chosen under "Run workflow" and publishes it to one folder of the
-# live site. Everything outside that folder stays as it is.
+# Manual only. Builds the branch chosen under "Run workflow". "next" publishes it to /next/ on the live
+# site and leaves everything else there as it is. "preview" keeps it off the site: it goes to a folder
+# named after the branch on webgl-previews, to fetch with git and play locally.
 on:
   workflow_dispatch:
     inputs:
       folder:
-        description: Folder on the site
+        description: Where to publish
         type: choice
-        options: [next]
+        options: [next, preview]
         default: next
 
 permissions:
@@ -90,11 +91,22 @@ jobs:
           name: granny-crossing-webgl
           path: ${{ steps.out.outputs.dir }}
 
-      - name: Publish to the folder on gh-pages
+      - name: Publish to /next/ on the live site
+        if: inputs.folder == 'next'
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           branch: gh-pages
           folder: ${{ steps.out.outputs.dir }}
-          target-folder: ${{ inputs.folder }}
+          target-folder: next
           clean: false # never delete other builds on the live site
-          commit-message: "Build /${{ inputs.folder }}/ from ${{ github.ref_name }} (${{ github.sha }})"
+          commit-message: "Build /next/ from ${{ github.ref_name }} (${{ github.sha }})"
+
+      - name: Keep as a preview, off the site
+        if: inputs.folder == 'preview'
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: webgl-previews
+          folder: ${{ steps.out.outputs.dir }}
+          target-folder: ${{ github.ref_name }}
+          clean: false
+          commit-message: "Preview of ${{ github.ref_name }} (${{ github.sha }})"
