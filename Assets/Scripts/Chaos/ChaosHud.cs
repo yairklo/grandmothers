@@ -77,8 +77,8 @@ namespace GrannyChaos
                 PowerKind k = active[r];
                 float ry = y + (PadY + r * RowH) * u;
                 Rect iconRect = new Rect(x + PadLeft * u, ry, Icon * u, Icon * u);
-                bool lowTime = g.Powers.Remaining(k) < 2f && Mathf.Repeat(Time.unscaledTime * 6f, 1f) < 0.5f;
-                Color iconTint = lowTime ? new Color(1f, 1f, 1f, 0.4f) : Color.white;
+                // Keep the power identity stable; the shrinking bar alone conveys remaining time.
+                Color iconTint = Color.white;
                 Sprite icon = ArtKit.PickupIcon(k);
                 if (icon != null) GuiKit.DrawSprite(iconRect, icon, iconTint);
                 else
@@ -102,7 +102,7 @@ namespace GrannyChaos
                 float fillW = Mathf.Round(inner * frac / u) * u; // whole art pixels
                 Color pc = ProcArt.PowerColor(k);
                 pc.a = 1f;
-                if (fillW > 0f) GuiKit.Box(new Rect(bar.x + 4 * u, bar.y + 4 * u, fillW, bar.height - 8 * u), lowTime ? Color.white : pc);
+                if (fillW > 0f) GuiKit.Box(new Rect(bar.x + 4 * u, bar.y + 4 * u, fillW, bar.height - 8 * u), pc);
 
                 // shield: one small square per hit left, under the bar
                 if (k == PowerKind.Shield)
