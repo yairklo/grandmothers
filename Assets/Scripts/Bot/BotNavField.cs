@@ -99,6 +99,22 @@ internal sealed class BotNavField
         return best;
     }
 
+    // The same for a granny whose steps are longer than this map's cells (Turbo
+    // Hops): only where she lands counts. None if no hop brings her closer.
+    public BotStep BestMove(float x, float y, float hop)
+    {
+        if (Math.Abs(hop - cell) < cell * 0.05f) return BestMove(x, y);
+        int c = Nearest(x, y);
+        if (c < 0 || dist[c] == 0 || dist[c] == int.MaxValue) return BotStep.None;
+        BotStep best = BotStep.None;
+        int bestDist = dist[c];
+        Try(I(x + Forward * hop), J(y), Forward > 0 ? BotStep.Right : BotStep.Left, ref best, ref bestDist);
+        Try(I(x), J(y + hop), BotStep.Up, ref best, ref bestDist);
+        Try(I(x), J(y - hop), BotStep.Down, ref best, ref bestDist);
+        Try(I(x - Forward * hop), J(y), Forward > 0 ? BotStep.Left : BotStep.Right, ref best, ref bestDist);
+        return best;
+    }
+
     private void Try(int i, int j, BotStep step, ref BotStep best, ref int bestDist)
     {
         if (!Inside(i, j)) return;

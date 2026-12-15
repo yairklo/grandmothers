@@ -34,7 +34,9 @@ internal sealed class FieldSim
     private static Box Bush(float x, float y, float s = 1) => new Box(x - 2.05f * s, x + 2.05f * s, y - 1.95f * s, y + 2.15f * s);
 
     private readonly Random random;
-    private readonly float[] carY = new float[10], carSpeed = new float[10];
+    private readonly float[] carY, carSpeed, carNow; // position, own speed, speed behind a slower car
+    private readonly int[] lane;
+    private readonly int cars;
     public readonly int Id;
     public float X, Y;               // granny transform
     private readonly float startX, startY;
@@ -43,8 +45,20 @@ internal sealed class FieldSim
     public static bool Trace = Environment.GetEnvironmentVariable("BOT_TRACE") == "1";
     public float Time;
 
-    public FieldSim(int id, int seed)
+    // Extended rules, all off by default. Extra cars follow Car.FollowSpeed and
+    // come back up to 10 units late, as in the game.
+    public float TrafficSpeed = 1, Hop = 1, WorldSpeed = 1;
+    public bool Frozen, Reversed;
+    private readonly float[] goneUntil;
+
+    public FieldSim(int id, int seed, int extraCars = 0)
     {
+        cars = 10 + extraCars;
+        carY = new float[cars];
+        carSpeed = new float[cars];
+        carNow = new float[cars];
+        goneUntil = new float[cars];
+        lane = new int[cars];
         Id = id;
         random = new Random(seed);
         startX = id == 1 ? -45.4f : 45.5f;
@@ -53,9 +67,35 @@ internal sealed class FieldSim
         Y = startY;
         for (int i = 0; i < 10; i++)
         {
-            carSpeed[i] = Speed(i);
+            lane[i] = i;
+            carSpeed[i] = carNow[i] = Speed(i);
             carY[i] = (float)(random.NextDouble() * 60 - 30);
         }
+        for (int i = 10; i < cars; i++)
+        {
+            lane[i] = random.Next(10);
+            carSpeed[i] = carNow[i] = Speed(lane[i]);
+            carY[i] = Entry(i, 4 + (float)random.NextDouble() * 16);
+        }
+    }
+
+    private float Entry(int i, float beyond) => LaneUp[lane[i]] ? -FieldLimit - beyond : FieldLimit + beyond;
+
+    // A Car Buster hit: off the road for a while.
+    public void Explode(int car) { goneUntil[car] = Time + 2.5f; }
+
+    private float Follow(int i)
+    {
+        float result = carSpeed[i];
+        if (cars == 10) return result;
+        for (int j = 0; j < cars; j++)
+        {
+            if (j == i || lane[j] != lane[i] || Time < goneUntil[j]) continue;
+            float gap = (carY[j] - carY[i]) * (LaneUp[lane[i]] ? 1 : -1);
+            if (gap <= 0 || gap > 12) continue;
+            result = Math.Min(result, gap < 8.4f ? carNow[j] * 0.8f : carNow[j]);
+        }
+        return result;
     }
 
     private float Speed(int i) => i == 0 || i == 9 ? random.Next(7, 12) : random.Next(12, 18);
@@ -67,7 +107,7 @@ internal sealed class FieldSim
         return false;
     }
 
-    private Box CarBox(int i) => Box.Around(LaneX[i] + CarOffX, carY[i] + (LaneUp[i] ? -CarOffY : CarOffY), CarHalfW, CarHalfH);
+    private Box CarBox(int i) => Box.Around(LaneX[lane[i]] + CarOffX, carY[i] + (LaneUp[lane[i]] ? -CarOffY : CarOffY), CarHalfW, CarHalfH);
     private Box BodyBox => Box.Around(X, Y + BodyOffY, BodyHalfW, BodyHalfH);
     public bool Won => Id == 2 ? BodyBox.Overlaps(new Box(-45.6f, -41.3f, -31.9f, 31f))
                                : BodyBox.Overlaps(new Box(40.6f, 45.8f, -32.9f, 30.9f));
@@ -80,17 +120,21 @@ internal sealed class FieldSim
         v.CanFire = false;
         v.X = X; v.Y = Y + BodyOffY; v.HalfWidth = BodyHalfW; v.HalfHeight = BodyHalfH;
         v.OriginX = X; v.OriginY = Y;
-        v.StepDistance = 1; v.StepTime = 0;
+        v.StepDistance = Hop; v.StepTime = 0;
+        v.WorldSpeed = WorldSpeed; v.Frozen = Frozen; v.Reversed = Reversed;
         v.TargetCount = 0; v.ShotCount = 0;
-        v.CarCount = 10;
-        for (int i = 0; i < 10; i++)
+        v.CarCount = cars;
+        if (v.Cars.Length < cars) v.Cars = new LaneCar[cars];
+        for (int i = 0; i < cars; i++)
         {
             Box c = CarBox(i);
+            bool up = LaneUp[lane[i]];
+            float scale = TrafficSpeed * WorldSpeed;
             v.Cars[i] = new LaneCar {
-                Visible = true, X = (c.MinX + c.MaxX) / 2, HalfWidth = CarHalfW, Y = (c.MinY + c.MaxY) / 2, HalfHeight = CarHalfH,
-                VelocityY = LaneUp[i] ? carSpeed[i] : -carSpeed[i], WrapLimit = FieldLimit,
-                RespawnY = (LaneUp[i] ? -FieldLimit : FieldLimit) + ((c.MinY + c.MaxY) / 2 - carY[i]),
-                RespawnSpeed = carSpeed[i] * 1.25f
+                Visible = Time >= goneUntil[i], X = (c.MinX + c.MaxX) / 2, HalfWidth = CarHalfW, Y = (c.MinY + c.MaxY) / 2, HalfHeight = CarHalfH,
+                VelocityY = (up ? carNow[i] : -carNow[i]) * scale, WrapLimit = FieldLimit,
+                RespawnY = (up ? -FieldLimit : FieldLimit) + ((c.MinY + c.MaxY) / 2 - carY[i]),
+                RespawnSpeed = carSpeed[i] * scale * 1.25f
             };
         }
     }
@@ -105,22 +149,34 @@ internal sealed class FieldSim
             if ((keys & GrannyButtons.Down) != 0) { dx = 0; dy = -1; }
             if ((keys & GrannyButtons.Right) != 0) { dx = 1; dy = 0; }
             if ((keys & GrannyButtons.Left) != 0) { dx = -1; dy = 0; }
+            dx *= Reversed ? -Hop : Hop;
+            dy *= Reversed ? -Hop : Hop;
+            if (Frozen) dx = dy = 0;
             if ((dx != 0 || dy != 0) && !Blocked(X + dx, Y + dy + BodyOffY)) { X += dx; Y += dy; }
         }
         else if (Time < 3.75f) { X = startX; Y = startY; }
 
-        for (int i = 0; i < 10; i++)
+        for (int i = 0; i < cars; i++)
         {
-            carY[i] += (LaneUp[i] ? 1 : -1) * carSpeed[i] * dt;
-            if (Math.Abs(carY[i]) > FieldLimit)
+            if (goneUntil[i] > 0)
             {
-                carY[i] = LaneUp[i] ? -FieldLimit : FieldLimit;
-                carSpeed[i] = Speed(i);
+                if (Time < goneUntil[i]) continue;
+                goneUntil[i] = 0;
+                carY[i] = Entry(i, (float)random.NextDouble() * 6);
+            }
+            bool up = LaneUp[lane[i]];
+            carNow[i] = Follow(i);
+            carY[i] += (up ? 1 : -1) * carNow[i] * TrafficSpeed * WorldSpeed * dt;
+            if (up ? carY[i] > FieldLimit : carY[i] < -FieldLimit)
+            {
+                carY[i] = Entry(i, i < 10 ? 0 : (float)random.NextDouble() * 10);
+                carSpeed[i] = Speed(lane[i]);
+                carNow[i] = Follow(i);
             }
             if (Time < recoverUntil || !CarBox(i).Overlaps(BodyBox)) continue;
             Hits++;
             if (Trace) Console.WriteLine($"  hit t={Time:0.0} car {i} at x={X:0.0} y={Y:0.0} carY={carY[i]:0.0} v={carSpeed[i]}");
-            ReturnLastIsland(i);
+            ReturnLastIsland(lane[i]);
             recoverUntil = Time + 2;
         }
     }

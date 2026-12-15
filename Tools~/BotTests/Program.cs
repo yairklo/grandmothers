@@ -132,6 +132,119 @@ Console.WriteLine("PASS difficulty presets");
     Console.WriteLine($"PASS blind map: finds the bridge by bumping, {times.Average():0}s on average");
 }
 
+// ---- Extended rules: extra cars, powers and curses ------------------------
+
+// A car that was blown up is no obstacle, though its lane is still a lane.
+{
+    var gone = Car(-12, 15);
+    gone.Visible = false;
+    Check(Plan(9f, new[] { gone }, out _) == BotMove.Forward, "exploded cars are ignored");
+    Check(BotPlanner.InLane(new[] { gone }, 1, 9f, 1), "its lane is still a lane");
+}
+
+// Turbo Hops: a map of single steps routes 1.7-unit hops over the bridge too.
+{
+    var hopMap = Map(2);
+    float hx = 45.5f, hy = -9.7f;
+    int hops = 0;
+    while (hopMap.Distance(hx, hy) > 0 && hops < 200)
+    {
+        BotStep s = hopMap.BestMove(hx, hy, 1.7f);
+        Check(s != BotStep.None, $"hops continue from ({hx:0.0}, {hy:0.0})");
+        if (s == BotStep.Left) hx -= 1.7f; else if (s == BotStep.Right) hx += 1.7f; else if (s == BotStep.Up) hy += 1.7f; else hy -= 1.7f;
+        Check(hopMap.Passable(hx, hy), "lands on open ground");
+        hops++;
+    }
+    Check(hops < route.Count, "hops are quicker than steps");
+    Console.WriteLine($"PASS exploded cars and Turbo Hops: {hops} hops to the flag");
+}
+
+// Frozen: no presses, and no wall "found" on the spot she couldn't leave.
+// Reversed: the wrong way at first, then mostly the right one, and the same again when it ends.
+{
+    var brain = new BotBrain(hard, Map(2), 5);
+    var view = new BotView { Playing = true, X = 45.5f, Y = -9.7f, HalfWidth = 1, HalfHeight = 1.75f, StepDistance = 1 };
+    float now = 0;
+    (int right, int wrong) Press(float seconds)
+    {
+        int right = 0, wrong = 0;
+        for (float end = now + seconds; now < end; now += 1 / 60f)
+        {
+            // Her best step from here is up towards the bridge row, or left.
+            GrannyButtons keys = brain.Think(view, now, 1 / 60f) & ~GrannyButtons.Fire;
+            if (keys == GrannyButtons.None) continue;
+            BotStep best = brain.Nav.BestMove(view.X, view.Y);
+            GrannyButtons want = best == BotStep.Up ? GrannyButtons.Up : best == BotStep.Down ? GrannyButtons.Down
+                : best == BotStep.Left ? GrannyButtons.Left : GrannyButtons.Right;
+            if ((view.Reversed ? ReversedKeys.Flip(keys) : keys) == want) right++; else wrong++;
+            view.X = view.X > 45.5f ? 45 : 46; // moved, so no bump
+        }
+        return (right, wrong);
+    }
+    view.Frozen = true;
+    Check(Press(3) == (0, 0), "frozen: no presses");
+    view.Frozen = false;
+    var (free, strayed) = Press(5);
+    Check(free > 10 && strayed == 0, $"thawed: walks on ({free} right, {strayed} wrong)");
+    view.Reversed = true;
+    var early = Press(hard.ReversalTime - 0.1f);
+    Check(early.right == 0 && early.wrong > 0, $"cursed: the wrong way at first ({early})");
+    Press(0.2f);
+    var late = Press(6);
+    Check(late.right > late.wrong * 4 && late.wrong >= 0, $"cursed: learns the opposite keys ({late})");
+    view.Reversed = false;
+    var after = Press(hard.ReversalTime - 0.1f);
+    Check(after.right == 0 && after.wrong > 0, $"curse over: still pressing the opposite keys ({after})");
+    Press(0.2f);
+    var (well, badly) = Press(5);
+    Check(well > 10 && badly == 0, $"back to normal ({well} right, {badly} wrong)");
+    Console.WriteLine($"PASS freeze and reversed controls: {early.wrong} wrong steps before adapting, {late.right}/{late.right + late.wrong} right after");
+}
+Check(easy.ReversalTime > medium.ReversalTime && medium.ReversalTime > hard.ReversalTime &&
+      easy.ReversalSlip > medium.ReversalSlip && medium.ReversalSlip > hard.ReversalSlip, "reversal presets");
+
+// Rounds under Extended conditions. Full traffic (6 extra cars at 1.4x, some
+// 6 minutes in) is the worst case; a round that short of it must always end.
+void PlayExtended(string name, int extraCars, float traffic, Action<FieldSim> each, float slowest)
+{
+    foreach (BotLevel level in new[] { BotLevel.Easy, BotLevel.Medium, BotLevel.Hard })
+    {
+        var times = new List<float>();
+        int hits = 0;
+        for (int round = 0; round < 20; round++)
+        {
+            var sim = new FieldSim(round % 2 + 1, 5000 * round + (int)level, extraCars) { TrafficSpeed = traffic };
+            var brain = new BotBrain(BotSettings.For(level), Map(sim.Id), round * 11 + 3);
+            var view = new BotView();
+            while (!sim.Won && sim.Time < 600)
+            {
+                each?.Invoke(sim);
+                sim.Fill(view);
+                sim.Step(brain.Think(view, sim.Time, 1 / 60f), 1 / 60f);
+            }
+            if (!sim.Won) Console.WriteLine($"  unfinished: {name} {level} round {round} at x={sim.X:0.0} y={sim.Y:0.0}");
+            times.Add(sim.Time);
+            hits += sim.Hits;
+        }
+        times.Sort();
+        Console.WriteLine($"extended, {name}, {level,-6}: median {times[10]:0}s, slowest {times[19]:0}s, {hits / 20f:0.0} hits per round");
+        Check(times[19] < 600, $"{name}: {level} always finishes");
+        Check(times[10] < slowest, $"{name}: {level} median below {slowest}s");
+    }
+}
+PlayExtended("one extra car at 1.05x", 1, 1.05f, null, 120);
+PlayExtended("full traffic", 6, 1.4f, null, 300);
+PlayExtended("turbo hops", 0, 1, sim => sim.Hop = sim.Time % 20 < 8 ? 1.7f : 1, 100);
+PlayExtended("slow-mo", 0, 1, sim => sim.WorldSpeed = sim.Time % 15 < 5 ? 0.5f : 1, 100);
+PlayExtended("curses", 2, 1.1f, sim =>
+{
+    float phase = sim.Time % 24;
+    sim.Frozen = phase >= 8 && phase < 11;
+    sim.Reversed = phase >= 14 && phase < 20;
+}, 200);
+PlayExtended("car buster", 2, 1.1f, sim => { if (sim.Time % 3 < 1 / 60f) sim.Explode((int)(sim.Time / 3) % 12); }, 120);
+Console.WriteLine("PASS simulated Extended rounds");
+
 // Play rounds on the model field with the human idle, as reported.
 int rounds = args.Length > 0 ? int.Parse(args[0]) : 60;
 var targets = new Dictionary<BotLevel, (float, float)> {

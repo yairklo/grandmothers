@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using GrannyChaos;
 using UnityEngine;
 using Random = UnityEngine.Random;
 using RandomS = System.Random;
@@ -59,6 +60,7 @@ public class Grandmother : MonoBehaviour
     private Transform t;
     private int curBombs;
     private const float RecoveryTime = 2;
+    internal const float HeldSeconds = 3.75f; // at the start of a round
 
     private BombManager[] bombs;
     private const int MaxBombs = WorldSnapshot.PoolSize;
@@ -159,6 +161,11 @@ public class Grandmother : MonoBehaviour
     {
         if (Controls == null) return;
         GrannyButtons keys = Controls.Poll();
+        if (powers != null)
+        {
+            keys = powers.Filter(keys);
+            if (powers.IsFrozen) moveDirection = Vector3.zero;
+        }
         if (!isBeaten)
         {
             SetMoveDirection(keys);
@@ -229,10 +236,11 @@ public class Grandmother : MonoBehaviour
 
     private void PointerMove()
     {
+        float factor = powers == null ? 1 : powers.PointerSpeedFactor;
         if (pointerIsUnderControl)
-            pointer.RotateAround(t.position, Vector3.forward, PointerSpeed * Time.deltaTime);
+            pointer.RotateAround(t.position, Vector3.forward, PointerSpeed * factor * Time.deltaTime);
         else
-            pointer.RotateAround(t.position, Vector3.forward, PointerSpeedLoseControl * Time.deltaTime);
+            pointer.RotateAround(t.position, Vector3.forward, PointerSpeedLoseControl * factor * Time.deltaTime);
     }
     
 
@@ -256,6 +264,11 @@ public class Grandmother : MonoBehaviour
     private void Fire()
     {
         throwSound.Play();
+        if (powers != null)
+        {
+            FirePowered();
+            return;
+        }
         int i = Random.Range(0, MaxBombs);
         while (bombs[i].gameObject.activeInHierarchy)
             i = Random.Range(0, MaxBombs);
@@ -266,6 +279,26 @@ public class Grandmother : MonoBehaviour
         curBombs++;
         fireCoolDown = fireCollDownTime;
         // throwSound.Stop();
+    }
+
+    // Extended rules: one throw, or a fan of them with the shotgun power.
+    private void FirePowered()
+    {
+        Vector3 aim = (GetPointerPosition() - t.position).normalized;
+        int wanted = powers.SpreadCount, fired = 0;
+        for (int start = Random.Range(0, MaxBombs), n = 0; n < MaxBombs && fired < wanted; n++)
+        {
+            int i = (start + n) % MaxBombs;
+            if (bombs[i].gameObject.activeInHierarchy) continue;
+            bombs[i].transform.position = GetPointerPosition();
+            bombs[i].SetDirection(Quaternion.AngleAxis(powers.SpreadAngleFor(fired, wanted), Vector3.forward) * aim);
+            bombs[i].SetExtras(true, powers.CarBusterActive, powers.ThrowsAboveNight);
+            StartCoroutine(DelayForShootingAnimator(i));
+            curBombs++;
+            fired++;
+        }
+        fireCoolDown = fireCollDownTime;
+        powers.OnFired(fired);
     }
 
     public GameObject GetBombParent()
@@ -333,7 +366,7 @@ public class Grandmother : MonoBehaviour
     private IEnumerator Move()
     {
         yield return new WaitForSeconds(movementTime);
-        t.position += moveDirection * movementDistance;
+        t.position += moveDirection * StepDistance;
         // Debug.Log("move");
         moveDirection = Vector3.zero;
         StartCoroutine(Move());
@@ -350,6 +383,7 @@ public class Grandmother : MonoBehaviour
 
     private void HitByBomb(int bombId)
     {
+        if (powers != null && powers.TryAbsorbBombHit()) return; // shield
         switch (bombId)
         {
             /*case FreezeInPlace:
@@ -446,6 +480,7 @@ public class Grandmother : MonoBehaviour
     {
         if (collision.collider.name.StartsWith("Car"))
         {
+            if (powers != null && powers.TryAbsorbCarHit(collision.collider)) return; // shield
             bombHit = false;
             hitByCarSound.Play();
             // return to last island
@@ -488,6 +523,7 @@ public class Grandmother : MonoBehaviour
 
     private void ResetRound(bool onlineRound)
     {
+        if (powers != null) powers.ClearAll();
         if (isTurnRight && id == 2 || !isTurnRight && id == 1)
         {
             //t.Rotate(Vector3.up, 180);
@@ -499,7 +535,7 @@ public class Grandmother : MonoBehaviour
         {
             bombs[i].gameObject.SetActive(false);
         }
-        // In-flight throws disabled by an online rematch won't exit the field.
+        // In-flight throws disabled by an online rematch (or an Extended one) won't exit the field.
         if (onlineRound) curBombs = 0;
         fireCoolDown = 0.8f;
         isBeaten = false;
@@ -513,7 +549,7 @@ public class Grandmother : MonoBehaviour
     private IEnumerator Stay()
     {
         heldUntil = Time.time + 3.85f; // a little past the loop, which counts frame times
-        for (float i = 3.75f; i >= 0; i -= Time.deltaTime)
+        for (float i = HeldSeconds; i >= 0; i -= Time.deltaTime)
         {
             t.position = startPosition;
             moveDirection = Vector3.zero;
@@ -605,7 +641,7 @@ public class Grandmother : MonoBehaviour
     internal bool IsHeld => Time.time < heldUntil; // pinned to the start as a round begins
     private float heldUntil;
     internal Vector3 StartPosition => startPosition;
-    internal float StepDistance => movementDistance;
+    internal float StepDistance => powers == null ? movementDistance : movementDistance * powers.HopMultiplier;
     internal float StepTime => movementTime;
     internal bool CanFire => !isBeaten && bombs != null && curBombs < MaxBombs && loadingBombsPercentage >= 1.0f;
     internal int ShotCapacity => bombs == null ? 0 : bombs.Length;
@@ -632,6 +668,32 @@ public class Grandmother : MonoBehaviour
         velocity = shot.Velocity;
         return true;
     }
+
+    // ---- Extended rules -----------------------------------------------------
+    // Null in Classic, where none of the checks above does anything.
+    private GrannyPowers powers;
+    internal GrannyPowers Powers => powers;
+    internal SpriteRenderer Body => spriteRenderer;
+    internal Transform Pointer => pointer;
+
+    internal void EnablePowers(ChaosDirector director)
+    {
+        powers = GetComponent<GrannyPowers>(); // a team copy may bring one along, not set up yet
+        if (powers == null) powers = gameObject.AddComponent<GrannyPowers>();
+        powers.Init(this, director);
+    }
+
+    internal void DisablePowers()
+    {
+        if (powers == null) return;
+        powers.ClearAll();
+        Destroy(powers);
+        powers = null;
+        foreach (var bomb in bombs) bomb.SetExtras(false, false, false);
+    }
+
+    internal void PlayFrozen() => dizzySound.Play();
+    internal void PlayConfused() => confusedSound.Play();
 
     // return the id winner, 0 if game not over yet
     public int WhoWon()
