@@ -2,6 +2,7 @@
   'use strict';
   const byId = id => document.getElementById(id);
   const game = byId('game');
+  const teams = byId('teams');
   const code = byId('code');
   const canvas = byId('unity-canvas');
   const coarse = matchMedia('(pointer: coarse)');
@@ -23,6 +24,7 @@
   } catch { /* Storage may be disabled. Keep the choice for this page. */ }
   let usingKeyboard = false;
   let action = null;
+  let team = null; // team room state from Unity, see renderTeams
   const pad = byId('pad');
   const first = pad.querySelector('.controls');
   const controls = [first, pad.appendChild(first.cloneNode(true))];
@@ -40,7 +42,8 @@
     const mobile = !desktop && !fine.matches && !hover.matches && (coarse.matches || mobileHint || iPad);
     const phase = game.dataset.view;
     const enabled = manual ?? (mobile && !usingKeyboard);
-    const show = enabled && landscape.matches && phase === 'play';
+    // A team player without a side yet has no pad.
+    const show = enabled && landscape.matches && phase === 'play' && game.dataset.player !== '0';
     toggle.setAttribute('aria-pressed', String(enabled));
     toggle.title = enabled ? 'Hide touch controls' : 'Show touch controls';
     document.body.classList.toggle('touch', mobile);
@@ -48,7 +51,7 @@
     pad.hidden = !show;
     if (!show) clearPads();
     byId('advance').hidden = (pad.classList.contains('dual') && !(manual ?? mobile)) ||
-      (phase !== 'title' && phase !== 'win');
+      (phase !== 'title' && phase !== 'win') || (team !== null && !team.host);
   }
 
   toggle.addEventListener('click', () => {
@@ -91,6 +94,17 @@
 
   byId('local').onclick = () => request('local');
   byId('create').onclick = () => request('create');
+  // Team rooms: the host picks Random (auto-balanced) or Choose (players pick a side).
+  function teamMenu(open) {
+    byId('menu').hidden = open;
+    byId('team-menu').hidden = !open;
+    notify('');
+    byId(open ? 'team-random' : 'team-open').focus({ preventScroll: true });
+  }
+  byId('team-open').onclick = () => teamMenu(true);
+  byId('team-back').onclick = () => teamMenu(false);
+  byId('team-random').onclick = () => request('team:random');
+  byId('team-choose').onclick = () => request('team:choose');
   byId('leave').onclick = byId('cancel').onclick = () => request('leave');
   code.oninput = () => {
     code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
@@ -168,7 +182,7 @@
   document.addEventListener('webkitfullscreenerror', fullscreenUnavailable);
 
   function advance() {
-    if (byId('advance').hidden) return;
+    if (byId('advance').hidden || byId('advance').disabled) return;
     if (game.dataset.view === 'title') request('start');
     if (game.dataset.view === 'win') request('restart');
   }
@@ -195,6 +209,71 @@
     if (event.target !== code) event.preventDefault();
   });
 
+  const sideName = side => side === 1 ? 'Purple' : 'Yellow';
+  const slotName = slot => (slot % 2 ? 'Y' : 'P') + (Math.floor(slot / 2) + 1);
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  // Lobby (title), side picker for a newcomer, a compact HUD during play and
+  // the winning team at the end of a round. Unity sends the state as JSON.
+  function renderTeams() {
+    const view = game.dataset.view;
+    const shown = team !== null && (view === 'title' || view === 'play' || view === 'win');
+    game.classList.toggle('teams', shown);
+    teams.hidden = !shown;
+    teams.replaceChildren();
+    if (!shown) return;
+    const sides = { 1: [], 2: [] };
+    for (let slot = 0; slot < 8; slot++)
+      if (team.mask & (1 << slot)) sides[slot % 2 ? 2 : 1].push(slot);
+    const you = team.you >= 0 ? slotName(team.you) + ' ' + sideName(team.you % 2 ? 2 : 1) : 'no side yet';
+    const hud = view === 'play' && team.you >= 0;
+    teams.className = hud ? 'hud' : 'panel';
+    if (hud) {
+      teams.append(element('span', sideName(1) + ' ' + sides[1].length, 'side-1'), element('span', 'You: ' + you),
+        element('span', sides[2].length + ' ' + sideName(2), 'side-2'));
+      return;
+    }
+    if (view === 'win' && team.winner) teams.append(element('h2', sideName(team.winner) + ' team wins', 'side-' + team.winner));
+    else teams.append(element('h2', 'Team room ' + team.code + ' / ' +
+      (team.mode === 'choose' ? 'Choose teams' : 'Random teams')));
+    const columns = element('div', '', 'sides');
+    for (const side of [1, 2]) {
+      const column = element('div', '', 'side side-' + side);
+      column.append(element('strong', sideName(side) + ' ' + sides[side].length + '/4'));
+      const list = element('ol');
+      for (const slot of sides[side])
+        list.append(element('li', slotName(slot) + (slot === team.you ? ' (you)' : ''),
+          slot === team.you ? 'you' : ''));
+      column.append(list);
+      if (team.picks.includes(side)) {
+        const pick = element('button', 'Join ' + sideName(side), side === 1 ? 'purple' : 'yellow');
+        pick.type = 'button';
+        pick.onclick = () => request('pick:' + side);
+        column.append(pick);
+      }
+      columns.append(column);
+    }
+    teams.append(columns);
+    let status = '';
+    if (team.you < 0) status = 'Pick a side to join';
+    else if (!team.host) status = view === 'win' ? 'Waiting for the host to continue' : 'Waiting for the host to start';
+    else if (view === 'title' && !team.ready) status = 'Waiting for players on both teams';
+    if (status) teams.append(element('p', status));
+    const button = byId('advance');
+    button.disabled = team.host && view === 'title' && !team.ready;
+    if (team.host && view === 'title') button.textContent = 'Start  /  You: ' + you;
+    if (team.host && view === 'win') {
+      const [, p1, p2] = (game.dataset.score || '').split(',');
+      button.textContent = sideName(1) + ' ' + p1 + ' - ' + p2 + ' ' + sideName(2) + '  /  Continue';
+    }
+  }
+
   window.GrannyUI = {
     action() { const result = action; action = null; return result; },
     pad(player) { return queues[player].shift() || 0; },
@@ -208,6 +287,10 @@
       game.dataset.view = phase;
       game.dataset.player = online ? player : '';
       byId('menu').hidden = view !== 'menu';
+      byId('team-menu').hidden = true;
+      if (!online) team = null;
+      game.dataset.score = detail;
+      byId('advance').disabled = false;
       byId('waiting').hidden = view !== 'waiting';
       byId('leave').hidden = !online;
       pad.classList.toggle('dual', local);
@@ -220,6 +303,12 @@
       if (view === 'title') byId('advance').textContent =
         (player === '1' ? 'P1  Purple' : 'P2  Yellow') + '  /  Start';
       if (view === 'win') byId('advance').textContent = 'P1 ' + p1 + ' - ' + p2 + ' P2  /  Continue';
+      renderTeams();
+    },
+    team(info) {
+      team = info ? JSON.parse(info) : null;
+      updateControls();
+      renderTeams();
     }
   };
 })();

@@ -483,6 +483,11 @@ public class Grandmother : MonoBehaviour
     {
         t.position = startPosition;
         StartCoroutine(Stay());
+        ResetRound(onlineRound);
+    }
+
+    private void ResetRound(bool onlineRound)
+    {
         if (isTurnRight && id == 2 || !isTurnRight && id == 1)
         {
             //t.Rotate(Vector3.up, 180);
@@ -538,8 +543,45 @@ public class Grandmother : MonoBehaviour
         }
     }
 
+    // Team rooms: Start has run, so the granny can move, throw and be captured.
+    internal bool Ready => t != null;
+
+    // Team rooms: put a granny into play, at once and also mid-round. Her
+    // first spawn runs Start, later ones replace the coroutines that stopped
+    // with her GameObject.
+    internal void Respawn()
+    {
+        gameObject.SetActive(true);
+        if (!Ready) return;
+        StopAllCoroutines();
+        t.position = startPosition;
+        ResetRound(true);
+        moveDirection = Vector3.zero;
+        pointer.gameObject.SetActive(true);
+        RecoverFading();
+        animator.SetBool("isShooting", false);
+        StartCoroutine(Move());
+    }
+
+    internal void Despawn()
+    {
+        if (Ready)
+        {
+            foreach (var bomb in bombs) bomb.gameObject.SetActive(false);
+            curBombs = 0;
+        }
+        gameObject.SetActive(false);
+    }
+
     internal void Render(WorldSnapshot.Player a, WorldSnapshot.Player b, float blend)
     {
+        if (t == null)
+        {
+            // A guest's team copies never run Start: bind what playback needs.
+            t = transform;
+            spriteRenderer = GetComponent<SpriteRenderer>();
+            pointer = t.GetChild(0);
+        }
         var pos = a.position.Towards(b.position, blend);
         t.position = new Vector3(pos.x, pos.y, t.position.z);
         var aim = a.aim.Towards(b.aim, blend);

@@ -40,8 +40,8 @@ function browser() {
     return {
         get peer() { return peer; },
         get script() { return script; },
-        open(code = '') {
-            library.Granny_Connect(code);
+        open(code = '', capacity) {
+            library.Granny_Connect(code, capacity);
             if (!window.Peer) { window.Peer = Peer; script.onload(); }
             peer.emit('open');
             return peer;
@@ -119,7 +119,7 @@ test('the bridge bounds incoming messages and reports a stalled consumer', () =>
     channel.start();
     assert.equal(app.receive(), 'connecting');
     assert.equal(app.receive(), 'open');
-    const atLimit = '='.repeat(512);
+    const atLimit = '='.repeat(2048); // WorldSnapshot.PacketLimit: a full team frame
     channel.emit('data', atLimit + 'x');
     channel.emit('data', new Uint8Array(3));
     channel.emit('data', atLimit);
@@ -128,4 +128,55 @@ test('the bridge bounds incoming messages and reports a stalled consumer', () =>
     for (let i = 0; i < 129; i++) channel.emit('data', '.');
     assert.match(app.receive(), /^error:.*fell behind/);
     assert.equal(app.Granny_Receive(), 0);
+});
+
+test('a team host seats several guests, broadcasts to seated ones and keeps playing when one leaves', () => {
+    const app = browser();
+    const peer = app.open('', 3);
+    assert.match(app.receive(), /^room:/);
+    const guests = [new Channel(), new Channel(), new Channel()];
+    for (const guest of guests) peer.emit('connection', guest);
+    const extra = new Channel();
+    peer.emit('connection', extra);
+    extra.start();
+    assert.equal(extra.last, 'full');
+    for (const guest of guests) guest.start();
+    assert.deepEqual([app.receive(), app.receive(), app.receive()], ['join:1', 'join:2', 'join:3']);
+    // Snapshots go only to guests the host has seated, so a Seat always comes first.
+    app.Granny_Send('=frame');
+    assert.ok(guests.every(guest => guest.last === undefined));
+    app.Granny_SendTo(1, 'Seat:R1');
+    app.Granny_SendTo(3, 'Seat:C-1');
+    app.Granny_Send('=frame');
+    assert.deepEqual(guests.map(guest => guest.last), ['=frame', undefined, '=frame']);
+    guests[1].emit('data', 'UFire');
+    guests[2].emit('data', 'Pick2');
+    assert.equal(app.receive(), 'data:2:UFire');
+    assert.equal(app.receive(), 'data:3:Pick2');
+    guests[0].close();
+    assert.equal(app.receive(), 'left:1');
+    app.Granny_Drop(3);
+    assert.equal(guests[2].open, false);
+    assert.equal(app.receive(), 'left:3');
+    // A freed seat lets a newcomer in, with a fresh id. Losing signaling keeps the room.
+    const late = new Channel();
+    peer.emit('connection', late);
+    late.start();
+    assert.equal(late.last, undefined);
+    assert.equal(app.receive(), 'join:4');
+    peer.reconnect = () => { peer.reconnected = true; };
+    peer.emit('disconnected');
+    peer.emit('error', { type: 'network' });
+    assert.ok(peer.reconnected);
+    app.Granny_SendTo(4, 'Seat:R2');
+    assert.equal(late.last, 'Seat:R2');
+    assert.equal(app.Granny_Receive(), 0);
+});
+
+test('an empty team room still reports signaling failures', () => {
+    const app = browser();
+    const peer = app.open('', 7);
+    assert.match(app.receive(), /^room:/);
+    peer.emit('error', { type: 'network' });
+    assert.match(app.receive(), /^error:/);
 });

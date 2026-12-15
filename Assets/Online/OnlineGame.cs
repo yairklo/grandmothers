@@ -11,12 +11,14 @@ public sealed class OnlineGame : MonoBehaviour
     [DllImport("__Internal")] private static extern string Granny_Action();
     [DllImport("__Internal")] private static extern int Granny_Pad(int player);
     [DllImport("__Internal")] private static extern void Granny_Screen(string mode, string text);
+    [DllImport("__Internal")] private static extern void Granny_Team(string info);
     [DllImport("__Internal")] private static extern void Granny_BotMenu();
     [DllImport("__Internal")] private static extern string Granny_BotAction();
 #else
     private static string Granny_Action() => null;
     private static int Granny_Pad(int player) => 0;
     private static void Granny_Screen(string mode, string text) { }
+    private static void Granny_Team(string info) { }
     private static void Granny_BotMenu() { }
     private static string Granny_BotAction() => null;
 #endif
@@ -32,9 +34,19 @@ public sealed class OnlineGame : MonoBehaviour
     private string waitingCode;
     private int purpleWins, yellowWins;
 
+    // Team rooms (see TeamRoster). The host owns the roster; everyone knows
+    // the mode, their own slot and, from the snapshots, the occupied slots.
+    private TeamRoster roster;
+    private TeamPick? teams;
+    private int seat = TeamRoster.Free;
+    private int teamMask;
+    private string roomCode, teamInfo;
+    private TeamLabels labels;
+
     internal bool Simulate { get; private set; }
     internal bool Advance { get; private set; }
     internal bool Hosting => room != null && room.IsHost;
+    internal bool TeamHost => roster != null;
 
     internal void Init(GameController controller)
     {
@@ -72,21 +84,117 @@ public sealed class OnlineGame : MonoBehaviour
             game.Players[0].Controls = KeyboardAndPad(1);
             game.Players[1].Controls = new BotGrannyInput(game.Players[1], game, bot.Value);
         }
+        else if (roster != null)
+        {
+            ApplyRoster();
+        }
         else if (room.IsHost)
         {
             game.Players[0].Controls = KeyboardAndPad(1);
-            game.Players[1].Controls = new RemoteGrannyInput(room);
+            game.Players[1].Controls = new RemoteGrannyInput(room.Guest);
         }
         else
         {
             guest = new GuestBoard(game);
-            guestInput = KeyboardAndPad(2);
+            guestInput = teams.HasValue ? SeatInput(seat) : KeyboardAndPad(2);
         }
+    }
+
+    // A team player uses their side's keys and touch pad: purple WASD + G, yellow arrows + L.
+    private static IGrannyInput SeatInput(int slot) =>
+        slot == TeamRoster.Free ? null : KeyboardAndPad(TeamRoster.TeamOf(slot));
+
+    private void EnableTeams(TeamPick mode)
+    {
+        teams = mode;
+        game.EnableTeams();
+        labels = new TeamLabels(game.TeamSlots);
+        labels.SetLocal(seat);
+    }
+
+    private void SetSeat(int slot)
+    {
+        if (seat == slot) return;
+        seat = slot;
+        displayed = null; // show this side's touch pad
+        labels?.SetLocal(slot);
+        if (guest != null) guestInput = SeatInput(slot);
+    }
+
+    // Host: seat newcomers, free the slots of those who left and take side
+    // picks: anyone in the lobby, or a newcomer who has no side yet.
+    private void UpdateRoster(string action)
+    {
+        bool changed = false;
+        foreach (int id in room.Joined)
+        {
+            roster.Join(id);
+            room.SendTo(id, TeamRoster.SeatMessage(roster.Mode, roster.SlotOf(id)));
+            changed = true;
+        }
+        foreach (int id in room.Left) changed |= roster.Leave(id) != TeamRoster.Free;
+        foreach (int id in room.Members)
+        {
+            if (!TryPick(id, room.InputOf(id).Pick)) continue;
+            room.SendTo(id, TeamRoster.SeatMessage(roster.Mode, roster.SlotOf(id)));
+            changed = true;
+        }
+        if (action != null && action.StartsWith("pick:") && action.Length == 6)
+            changed |= TryPick(TeamRoster.Host, action[5] - '0');
+        if (changed) ApplyRoster();
+    }
+
+    private bool TryPick(int member, int team) =>
+        team != 0 && roster.Mode == TeamPick.Choose &&
+        (game.Phase == MatchPhase.Title || roster.SlotOf(member) == TeamRoster.Free) &&
+        roster.Pick(member, team) != TeamRoster.Free;
+
+    private void ApplyRoster()
+    {
+        for (int slot = 0; slot < TeamRoster.Slots; slot++)
+        {
+            int owner = roster.OwnerOf(slot);
+            if (owner == TeamRoster.Free)
+            {
+                game.Despawn(slot);
+                continue;
+            }
+            game.Spawn(slot);
+            game.TeamSlots[slot].Controls = owner == TeamRoster.Host
+                ? KeyboardAndPad(TeamRoster.TeamOf(slot)) : new RemoteGrannyInput(room.InputOf(owner));
+        }
+        SetSeat(roster.SlotOf(TeamRoster.Host));
+    }
+
+    // The lobby, HUD and end screen in room.js, as JSON.
+    private string TeamInfo(MatchPhase phase)
+    {
+        var picks = new System.Text.StringBuilder();
+        for (int team = TeamRoster.Purple; team <= TeamRoster.Yellow; team++)
+        {
+            if (teams != TeamPick.Choose || (phase != MatchPhase.Title && seat != TeamRoster.Free) ||
+                !TeamRoster.CanPick(teamMask, seat, team)) continue;
+            if (picks.Length > 0) picks.Append(',');
+            picks.Append(team);
+        }
+        bool ready = TeamRoster.Count(teamMask, TeamRoster.Purple) > 0 && TeamRoster.Count(teamMask, TeamRoster.Yellow) > 0;
+        int winner = phase == MatchPhase.PurpleWon ? 1 : phase == MatchPhase.YellowWon ? 2 : 0;
+        return "{\"mode\":\"" + (teams == TeamPick.Choose ? "choose" : "random") + "\",\"code\":\"" + roomCode +
+               "\",\"you\":" + seat + ",\"mask\":" + teamMask + ",\"picks\":[" + picks + "],\"host\":" +
+               (TeamHost ? "true" : "false") + ",\"ready\":" + (ready ? "true" : "false") +
+               ",\"winner\":" + winner + "}";
     }
 
     private void UpdateSimulationControls(string action)
     {
         Simulate = true;
+        if (roster != null)
+        {
+            // Only the team host starts and continues rounds, once both sides have players.
+            if (game.Phase == MatchPhase.Title) Advance = action == "start" && roster.CanStart;
+            else if (game.Phase != MatchPhase.Play) Advance = action == "restart";
+            return;
+        }
         if (game.Phase == MatchPhase.Title)
             Advance = action == "start" || room?.StartRequested == true;
         else if (game.Phase != MatchPhase.Play)
@@ -130,12 +238,21 @@ public sealed class OnlineGame : MonoBehaviour
                 Begin();
                 return; // don't use the menu click as "any key"
             }
-            if (action == "create" || (action != null && action.StartsWith("join:")))
+            bool team = action == "team:random" || action == "team:choose";
+            if (action == "create" || team || (action != null && action.StartsWith("join:")))
             {
                 Application.runInBackground = true;
                 waitingCode = null;
                 Granny_Screen("waiting", "");
-                room = new PeerRoom(action == "create" ? "" : action.Substring(5));
+                roomCode = action.StartsWith("join:") ? action.Substring(5) : "";
+                if (team)
+                {
+                    var mode = action == "team:choose" ? TeamPick.Choose : TeamPick.Random;
+                    roster = new TeamRoster(mode, n => Random.Range(0, n));
+                    seat = roster.SlotOf(TeamRoster.Host);
+                    EnableTeams(mode);
+                }
+                room = new PeerRoom(roomCode, team ? TeamRoster.Slots - 1 : 1);
             }
             return;
         }
@@ -156,9 +273,20 @@ public sealed class OnlineGame : MonoBehaviour
             return;
         }
 
+        if (!room.IsHost && room.Teams.HasValue)
+        {
+            if (!teams.HasValue) EnableTeams(room.Teams.Value);
+            SetSeat(room.Seat);
+        }
         if (!started) Begin();
         if (room.IsHost)
         {
+            if (roster != null)
+            {
+                roomCode = room.Code;
+                UpdateRoster(action);
+                teamMask = roster.Mask;
+            }
             UpdateSimulationControls(action);
         }
         else
@@ -167,10 +295,17 @@ public sealed class OnlineGame : MonoBehaviour
             guest.Render(a, b, blend);
             purpleWins = a.purpleWins;
             yellowWins = a.yellowWins;
+            teamMask = a.mask;
 
             string request = null;
             GrannyButtons keys = GrannyButtons.None;
-            if (a.phase == MatchPhase.Play) keys = guestInput.Poll();
+            if (teams.HasValue)
+            {
+                // The host starts team rounds. Guests only move and pick sides.
+                if (a.phase == MatchPhase.Play && guestInput != null) keys = guestInput.Poll();
+                if (action == "pick:1" || action == "pick:2") request = "Pick" + action[5];
+            }
+            else if (a.phase == MatchPhase.Play) keys = guestInput.Poll();
             else if (a.phase == MatchPhase.Title)
             {
                 if (Input.anyKeyDown || action == "start") request = "Start";
@@ -195,7 +330,16 @@ public sealed class OnlineGame : MonoBehaviour
             string view = phase == MatchPhase.Title ? "title" : phase == MatchPhase.Play ? "play" : "win";
             if (local) Granny_Screen("local", view);
             // vs Bot reuses the online views: P1's pad only, Leave, and the score.
-            else Granny_Screen(view, (bot.HasValue || room.IsHost ? "1" : "2") + "," + purpleWins + "," + yellowWins);
+            // A team player's pad is their side's; "0" shows none until they pick one.
+            else Granny_Screen(view, (teams.HasValue ? seat == TeamRoster.Free ? "0" : TeamRoster.TeamOf(seat).ToString() :
+                bot.HasValue || room.IsHost ? "1" : "2") + "," + purpleWins + "," + yellowWins);
+            teamInfo = null;
+        }
+        if (teams.HasValue)
+        {
+            labels.Follow();
+            string info = TeamInfo(phase);
+            if (info != teamInfo) Granny_Team(teamInfo = info);
         }
         if (Hosting) room.Publish(game, purpleWins, yellowWins);
     }

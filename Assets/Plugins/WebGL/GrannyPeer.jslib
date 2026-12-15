@@ -17,11 +17,23 @@ mergeInto(LibraryManager.library, {
     window.GrannyUI.screen(UTF8ToString(mode), UTF8ToString(text));
   },
 
+  // Team rooms: roster, sides and winner for the lobby, HUD and end screen.
+  Granny_Team: function (info) {
+    window.GrannyUI.team(UTF8ToString(info));
+  },
+
   // Empty code creates a room. Only the browser needs to know PeerJS IDs.
-  Granny_Connect: function (codePtr) {
+  // A host with capacity > 1 runs a team room: up to that many guests, each
+  // reported to Unity as join:<id>, data:<id>:<message> and left:<id>.
+  Granny_Connect: function (codePtr, capacity) {
     var code = UTF8ToString(codePtr);
     var host = !code;
-    var room = { peer: null, channel: null, events: [], failed: false };
+    var limit = 2048; // WorldSnapshot.PacketLimit
+    capacity = host ? capacity | 0 : 1;
+    var room = {
+      peer: null, channel: null, events: [], failed: false,
+      members: capacity > 1 ? [] : null, nextId: 0
+    };
     Module['grannyRoom'] = room;
 
     function active() {
@@ -43,18 +55,45 @@ mergeInto(LibraryManager.library, {
       return result;
     }
 
+    function refuse(channel) {
+      channel.on('open', function () { channel.send('full'); });
+      window.setTimeout(function () { channel.close(); }, 3000);
+    }
+
+    function admit(channel) {
+      if (room.members.length >= capacity) return refuse(channel);
+      var member = { id: ++room.nextId, channel: channel, seated: false };
+      room.members.push(member);
+      function gone() {
+        var index = room.members.indexOf(member);
+        if (index < 0) return;
+        room.members.splice(index, 1);
+        if (active()) room.events.push('left:' + member.id);
+      }
+      channel.on('open', function () {
+        if (active() && room.members.indexOf(member) >= 0) room.events.push('join:' + member.id);
+      });
+      channel.on('data', function (data) {
+        if (!active() || room.members.indexOf(member) < 0 || typeof data !== 'string' || data.length > limit) return;
+        if (room.events.length >= 512) {
+          fail('The connection fell behind. Please reconnect.');
+          return;
+        }
+        room.events.push('data:' + member.id + ':' + data);
+      });
+      channel.on('close', gone);
+      channel.on('error', function () { gone(); channel.close(); });
+    }
+
     function attach(channel) {
       if (!active() || channel.label !== 'granny-v1' || channel.serialization !== 'raw') {
         channel.close();
         return;
       }
+      if (room.members) return admit(channel);
 
       // Reserve the slot during negotiation, before a second offer can arrive.
-      if (room.channel) {
-        channel.on('open', function () { channel.send('full'); });
-        window.setTimeout(function () { channel.close(); }, 3000);
-        return;
-      }
+      if (room.channel) return refuse(channel);
 
       room.channel = channel;
       room.events.push('connecting');
@@ -62,7 +101,7 @@ mergeInto(LibraryManager.library, {
         if (active()) room.events.push('open');
       });
       channel.on('data', function (data) {
-        if (!active() || typeof data !== 'string' || data.length > 512) return;
+        if (!active() || typeof data !== 'string' || data.length > limit) return;
         if (!host && data === 'full') {
           fail('That room is full. Try another code.');
           return;
@@ -109,11 +148,17 @@ mergeInto(LibraryManager.library, {
         peer.on('error', function (error) {
           // Signaling is no longer needed once the data channel is open.
           if (room.channel && room.channel.open) return;
+          if (room.members && room.members.length && error.type !== 'unavailable-id') return;
           if (error.type === 'peer-unavailable') fail('Room not found. Check the code.');
           else if (error.type === 'unavailable-id') fail('Room code taken. Please try again.');
           else fail('Could not connect. Check your network and try again.');
         });
         peer.on('disconnected', function () {
+          if (room.members && active()) {
+            // A team room keeps playing and tries to take newcomers again.
+            try { peer.reconnect(); } catch (error) { if (!room.members.length) fail('Lost the connection to PeerJS.'); }
+            return;
+          }
           if (!room.channel || !room.channel.open) fail('Lost the connection to PeerJS.');
         });
         peer.on('close', function () { fail('The room closed.'); });
@@ -151,12 +196,39 @@ mergeInto(LibraryManager.library, {
 
   Granny_Send: function (dataPtr) {
     var room = Module['grannyRoom'];
+    if (room && !room.failed && room.members) {
+      // Team host: every guest the host has seated (sent a Seat: message to).
+      var data = UTF8ToString(dataPtr);
+      room.members.slice().forEach(function (member) {
+        if (!member.seated || !member.channel.open) return;
+        try { member.channel.send(data); } catch (error) { member.channel.close(); }
+      });
+      return;
+    }
     if (!room || room.failed || !room.channel || !room.channel.open) return;
     try {
       room.channel.send(UTF8ToString(dataPtr));
     } catch (error) {
       room.fail('The connection was interrupted.');
     }
+  },
+
+  Granny_SendTo: function (id, dataPtr) {
+    var room = Module['grannyRoom'];
+    if (!room || room.failed || !room.members) return;
+    room.members.slice().forEach(function (member) {
+      if (member.id !== id || !member.channel.open) return;
+      member.seated = true;
+      try { member.channel.send(UTF8ToString(dataPtr)); } catch (error) { member.channel.close(); }
+    });
+  },
+
+  Granny_Drop: function (id) {
+    var room = Module['grannyRoom'];
+    if (!room || !room.members) return;
+    room.members.slice().forEach(function (member) {
+      if (member.id === id) member.channel.close();
+    });
   },
 
   Granny_Close: function () {

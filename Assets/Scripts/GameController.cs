@@ -42,6 +42,10 @@ public class GameController : MonoBehaviour
     private OnlineGame online;
     private int winner;
     internal Grandmother[] Players => grandmothers;
+    // Team rooms only: eight slots, even purple and odd yellow (see TeamRoster).
+    internal Grandmother[] TeamSlots { get; private set; }
+    private Grandmother[] Everyone => TeamSlots ?? grandmothers;
+    private static readonly float[] TeamOffsets = { 0, 6, -6, 12 }; // teammates start on the same island
     internal Car[] Cars => cars;
     internal MatchPhase Phase => !isGameRunning ? MatchPhase.Title : !isGameOver ? MatchPhase.Play :
         winner == 1 ? MatchPhase.PurpleWon : MatchPhase.YellowWon;
@@ -141,8 +145,8 @@ public class GameController : MonoBehaviour
 
             /*foreach (var car in cars)
                 car.EndGame();*/
-            foreach (var granny in grandmothers)
-                granny.StartGame(online != null && online.Hosting);
+            foreach (var granny in Everyone)
+                if (InPlay(granny)) granny.StartGame(online != null && online.Hosting);
 
             StartCoroutine(FadeIn(imageStartGame));
 
@@ -160,13 +164,15 @@ public class GameController : MonoBehaviour
         }
         
         
-        if ((Input.anyKeyDown || advance) && !isGameRunning)
+        // A team room's lobby starts only from the host's Start button.
+        bool anyKey = Input.anyKeyDown && (online == null || !online.TeamHost);
+        if ((anyKey || advance) && !isGameRunning)
         {
             if (online == null) ChooseDesktopOpponent();
             StartCoroutine(FadeOut(imageStartGame));
             StartCoroutine(FadeInOut(crossTheRoad));
-            foreach (var granny in grandmothers)
-                granny.StartGame(online != null && online.Hosting);
+            foreach (var granny in Everyone)
+                if (InPlay(granny)) granny.StartGame(online != null && online.Hosting);
             /*foreach (var car in cars)
             {
                 car.gameObject.SetActive(true);
@@ -176,24 +182,69 @@ public class GameController : MonoBehaviour
             isGameRunning = true;
         }
 
-        if (grandmothers[0].WhoWon() == 1 && !isGameOver)
+        // Any granny reaching her flag wins the round for her side (purple first).
+        int won = 0;
+        foreach (var granny in Everyone)
+            if (won == 0 && InPlay(granny)) won = granny.WhoWon();
+        if (won != 0 && !isGameOver)
         {
             winningSound.Play();
             isGameOver = true;
             /*foreach (var car in cars)
                 car.EndGame();*/
-            winner = 1;
-            StartCoroutine(FadeIn(imagePlayer1Won));
+            winner = won;
+            StartCoroutine(FadeIn(won == 1 ? imagePlayer1Won : imagePlayer2Won));
         }
-        else if (grandmothers[1].WhoWon() == 2 && !isGameOver)
+    }
+
+    // Free-for-all always uses both scene grannies. In a team room a slot plays
+    // once it is spawned and its Start has run.
+    internal bool InPlay(Grandmother granny) =>
+        TeamSlots == null || (granny.gameObject.activeInHierarchy && granny.Ready);
+
+    // Copy each scene granny three times for her team, before any of them
+    // plays. Copies keep the original's name: BombManager compares names.
+    internal void EnableTeams()
+    {
+        if (TeamSlots != null) return;
+        var slots = new Grandmother[TeamRoster.Slots];
+        for (int slot = 0; slot < slots.Length; slot++)
         {
-            winningSound.Play();
-            isGameOver = true;
-            /*foreach (var car in cars)
-                car.EndGame();*/
-            winner = 2;
-            StartCoroutine(FadeIn(imagePlayer2Won));
+            Grandmother source = grandmothers[slot % 2];
+            if (slot < 2)
+            {
+                slots[slot] = source;
+                continue;
+            }
+            Transform original = source.transform;
+            Vector3 position = original.position + Vector3.up * TeamOffsets[slot / 2];
+            GameObject copy = Instantiate(source.gameObject, position, original.rotation, original.parent);
+            copy.SetActive(false); // before Start: it runs when the slot is first spawned
+            copy.name = source.name;
+            foreach (var shot in copy.GetComponentsInChildren<BombManager>(true)) Destroy(shot.gameObject);
+            slots[slot] = copy.GetComponent<Grandmother>();
         }
+        TeamSlots = slots;
+    }
+
+    internal void Spawn(int slot)
+    {
+        Grandmother granny = TeamSlots[slot];
+        if (granny.gameObject.activeSelf) return;
+        granny.Respawn();
+        // Teammates walk through each other.
+        foreach (var own in granny.GetComponents<Collider2D>())
+            for (int mate = slot % 2; mate < TeamSlots.Length; mate += 2)
+            {
+                if (mate == slot || !TeamSlots[mate].gameObject.activeInHierarchy) continue;
+                foreach (var other in TeamSlots[mate].GetComponents<Collider2D>())
+                    Physics2D.IgnoreCollision(own, other);
+            }
+    }
+
+    internal void Despawn(int slot)
+    {
+        if (TeamSlots[slot].gameObject.activeSelf) TeamSlots[slot].Despawn();
     }
 
     // Editor and native builds have no HTML menu: on the title screen 1, 2 or 3

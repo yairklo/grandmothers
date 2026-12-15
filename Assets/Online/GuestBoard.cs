@@ -6,12 +6,15 @@ internal sealed class GuestBoard
 {
     private readonly GameController game;
     private readonly SpriteRenderer[] cars = new SpriteRenderer[WorldSnapshot.Lanes];
-    private readonly SpriteRenderer[] shots = new SpriteRenderer[WorldSnapshot.PoolSize * 2];
+    private readonly SpriteRenderer[] shots;
+    private readonly Grandmother[] players; // both scene grannies, or a team room's eight slots
 
     public GuestBoard(GameController game)
     {
         this.game = game;
-        foreach (var granny in game.Players)
+        players = game.TeamSlots ?? game.Players;
+        shots = new SpriteRenderer[WorldSnapshot.PoolSize * players.Length];
+        foreach (var granny in players)
         {
             granny.StopAllCoroutines();
             granny.enabled = false;
@@ -29,8 +32,13 @@ internal sealed class GuestBoard
     public void Render(WorldSnapshot a, WorldSnapshot b, float blend)
     {
         game.ShowScreens(a);
-        for (int i = 0; i < game.Players.Length; i++)
-            game.Players[i].Render(a.players[i], b.players[i], blend);
+        for (int i = 0; i < players.Length; i++)
+        {
+            // Team slots appear and leave with the host's roster.
+            bool on = (a.mask & (1 << i)) != 0;
+            if (players[i].gameObject.activeSelf != on) players[i].gameObject.SetActive(on);
+            if (on) players[i].Render(a.players[i], (b.mask & (1 << i)) != 0 ? b.players[i] : a.players[i], blend);
+        }
 
         for (int i = 0; i < cars.Length; i++)
         {
