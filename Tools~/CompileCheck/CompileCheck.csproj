@@ -19,7 +19,8 @@
   <ItemGroup>
     <GameScript Include="../../Assets/Scripts/**/*.cs;../../Assets/Online/**/*.cs" />
     <Compile Include="@(GameScript);Stubs/*.cs" />
-    <PackageReference Include="UnityEngine.Modules" Version="2021.3.12" />
+    <!-- The project is on 2021.3.12f1, which NuGet doesn't have; this is the same LTS release line. -->
+    <PackageReference Include="UnityEngine.Modules" Version="2021.3.33" />
   </ItemGroup>
   <Target Name="ReportScripts" BeforeTargets="CoreCompile">
     <Message Importance="high" Text="Compiling @(GameScript->Count()) game scripts, defines: [$(GameDefines)]" />

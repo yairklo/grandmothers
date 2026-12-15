@@ -21,8 +21,8 @@ jobs:
           - { name: native, defines: "" }
           - { name: WebGL, defines: UNITY_WEBGL }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 8.0.x
       - run: dotnet build Tools~/CompileCheck -nologo "-p:GameDefines=${{ matrix.defines }}"
@@ -31,11 +31,11 @@ jobs:
     name: Tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 8.0.x
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       # Every suite runs even when an earlier one fails.
@@ -58,8 +58,8 @@ jobs:
     # locking is denied". Read the log: any other failing test is a real regression.
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - run: npm install --no-save --no-package-lock playwright@1.63.0
