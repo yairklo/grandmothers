@@ -212,12 +212,12 @@ input {
 #rules { display: flex; min-width: 0; margin: 0; padding: 0; border: 0; }
 #rules legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #rules label { position: relative; display: flex; cursor: pointer; }
-#rules label + label { margin-left: calc(-1 * var(--line)); }
 #rules input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
 #rules label > span {
   display: flex; flex-direction: column; justify-content: center; padding: 0 .85em;
   border: var(--line) solid #000; text-align: center; line-height: 1.2; white-space: nowrap;
 }
+#rules label + label > span { border-left: 0; }
 #rules input:checked + span { background: black; color: white; }
 #rules input:focus-visible + span { outline: 3px solid #5146b3; outline-offset: -6px; }
 #rules input:checked:focus-visible + span { outline-color: var(--yellow); }
@@ -242,6 +242,8 @@ input {
 @media (max-height: 330px), (max-width: 560px) {
   #menu { font-size: 12px; }
   #menu small, #menu-hint, #menu [data-mode] svg { display: none; }
-  .choices button { min-width: 0; }
+  .choices button, #join { min-width: 0; padding: 0 .4em; }
   .choices, #join-form { gap: 4px; }
+  #menu:not([data-step="home"]) #join-form label { display: none; }
+  #join-form input { width: 5.4em; }
 }
