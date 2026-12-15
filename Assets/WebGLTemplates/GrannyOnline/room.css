@@ -53,7 +53,8 @@ input {
 }
 #advance { position: absolute; top: 30%; height: 11%; left: 24%; width: 52%; }
 #game[data-view="win"] #advance { top: 35%; }
-#leave { position: absolute; top: 2%; right: 1.5%; height: 9%; font-size: .85em; }
+/* Touch size on phones, and still above the title drawing. */
+#leave { position: absolute; top: 2%; right: 1.5%; height: max(9%, min(44px, 14%)); font-size: .85em; }
 #page-tools {
   position: fixed; top: calc(4px + env(safe-area-inset-top)); left: max(6px, env(safe-area-inset-left));
   display: flex; gap: 4px; z-index: 11;
@@ -133,7 +134,9 @@ input {
 .fire svg { width: 65%; }
 #pad:not(.dual) .fire { margin-top: 56px; }
 
-/* A shared phone stacks each player's throw below their own D-pad. */
+/* A shared phone stacks each player's throw below their own D-pad, which
+   leaves a lower strip for Leave above player 2's pad. */
+.with-pads[data-player=""] #leave { margin-top: max(2px, env(safe-area-inset-top)); height: 44px; }
 #pad.dual .controls {
   grid-column: 1; display: flex; flex-direction: column;
   gap: min(5vh, 24px); justify-content: center;
@@ -160,7 +163,6 @@ input {
 @media (orientation: portrait) { body.touch #rotate { display: flex; } }
 
 /* Team rooms: lobby and side picker, play HUD and the winning team. */
-#team-menu button { flex: 0 1 auto; }
 #teams {
   position: absolute; z-index: 1; left: 50%; transform: translateX(-50%);
   background: white; color: black; border: var(--line) solid #000;
@@ -185,7 +187,66 @@ input {
 #teams li.you { text-decoration: underline; }
 #teams button { height: 2.2em; margin-top: .35em; background: white; }
 #advance:disabled { opacity: .6; cursor: default; }
-/* Keep the start menu on one row with the extra Teams entry. */
-#menu { gap: 1.2%; }
-#menu button { padding: 0 .6em; }
-#menu input { width: 19%; }
+
+/* Start menu. One band between the title and the grannies, one over the key
+   hints below them (the next screen shows those again). The grannies and the
+   space between them stay visible, ready for choosing a character there. */
+#menu { position: absolute; inset: 0; font-size: max(13px, 1em); }
+.band {
+  position: absolute; left: 3%; width: 94%; height: max(44px, 14.6%);
+  display: flex; align-items: stretch; justify-content: center; gap: 1.5%; background: white;
+}
+.band.top { top: 28.7%; }
+.band.bottom { bottom: 4%; }
+.choices, #join-form { display: flex; align-items: stretch; gap: 8px; min-width: 0; }
+#menu button { height: auto; min-width: 44px; line-height: 1.2; }
+#menu small { display: block; font-size: max(10.5px, .68em); line-height: 1.3; }
+#menu [data-mode] {
+  flex: 1 1 0; padding: 0 .4em; display: flex; align-items: center; justify-content: center; gap: .5em;
+  text-align: left;
+}
+#menu [data-mode] svg { height: 60%; flex: none; shape-rendering: crispEdges; }
+.p1 { --coat: #b1a9db; }
+.p2 { --coat: #ffeb12; }
+.choices button { min-width: 7.5em; }
+#local { width: 14em; font-size: 1.15em; }
+
+/* Classic | Extended: two halves of one box, the chosen one is inverted. */
+#rules { display: flex; min-width: 0; margin: 0; padding: 0; border: 0; }
+#rules legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#rules label { position: relative; display: flex; cursor: pointer; }
+#rules input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+#rules label > span {
+  display: flex; flex-direction: column; justify-content: center; padding: 0 .85em;
+  border: var(--line) solid #000; text-align: center; line-height: 1.2; white-space: nowrap;
+}
+#rules label + label > span { border-left: 0; }
+#rules input:checked + span { background: black; color: white; }
+#rules input:focus-visible + span { outline: 3px solid #5146b3; outline-offset: -6px; }
+#rules input:checked:focus-visible + span { outline-color: var(--yellow); }
+#rules label:has(:disabled) { cursor: default; }
+#rules input:disabled + span { color: #666; background: #eee; }
+#soon { padding: 0 .35em; background: var(--yellow); color: black; font-size: .8em; }
+
+#menu-title {
+  position: absolute; left: 40.5%; width: 19%; top: 47%; height: 30%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+}
+#menu-title h2 { margin: 0; font-size: 1.35em; }
+#menu-title p { margin: .6em 0 0; font-size: max(11px, .78em); line-height: 1.35; text-wrap: balance; }
+
+#join-form label { display: flex; flex-direction: column; justify-content: center; text-align: right; line-height: 1.2; white-space: nowrap; }
+#join-form input { width: 6.6em; height: auto; }
+[data-step="online"] #join-form, [data-step="teams"] #join-form {
+  padding-left: 1.5%; border-left: var(--line) solid #000;
+}
+#game[data-view="menu"] #notice { top: auto; bottom: 21%; }
+/* A very short or narrow window keeps the touch sizes and drops the captions. */
+@media (max-height: 330px), (max-width: 560px) {
+  #menu { font-size: 12px; }
+  #menu small, #menu-hint, #menu [data-mode] svg { display: none; }
+  .choices button, #join { min-width: 0; padding: 0 .4em; }
+  .choices, #join-form { gap: 4px; }
+  #menu:not([data-step="home"]) #join-form label { display: none; }
+  #join-form input { width: 5.4em; }
+}

@@ -7,13 +7,14 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 
 const root = join(__dirname, '../Assets/WebGLTemplates/GrannyOnline');
-const bridge = readFileSync(join(__dirname, '../Assets/Plugins/WebGL/GrannyPeer.jslib'), 'utf8');
+const bridge = ['GrannyPeer', 'GrannyBot'].map(name =>
+    readFileSync(join(__dirname, '../Assets/Plugins/WebGL/' + name + '.jslib'), 'utf8')).join('\n');
 const html = readFileSync(join(root, 'index.html'), 'utf8')
     .replace('{{{ LOADER_FILENAME }}}', 'loader.js')
     .replace(/\{\{\{ JSON.stringify\(.+?\) \}\}\}/g, '"test"')
     .replace(/\{\{\{ .*? \}\}\}/g, 'test');
 
-async function loadTemplate(t, touch, { isMobile = touch, userAgent, pointers } = {}) {
+async function loadTemplate(t, touch, { isMobile = touch, userAgent, pointers, script } = {}) {
     const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
     t.after(() => browser.close());
     const page = await browser.newPage({
@@ -42,11 +43,16 @@ async function loadTemplate(t, touch, { isMobile = touch, userAgent, pointers } 
     }, pointers);
     await page.route('**/*', route => {
         const path = new URL(route.request().url()).pathname;
+        if (script && path === '/online/room.js') return route.fulfill({
+            contentType: 'application/javascript', body: script(readFileSync(join(root, 'room.js'), 'utf8'))
+        });
         if (path === '/online/') return route.fulfill({ body: html, contentType: 'text/html' });
         if (path === '/online/Build/loader.js') return route.fulfill({
             contentType: 'application/javascript',
-            body: 'var LibraryManager = {library:{}}, mergeInto = Object.assign, UTF8ToString = s => s;\n' +
-                bridge + '\nwindow.createUnityInstance = async () => GrannyUI.screen("menu", "");'
+            body: 'var LibraryManager = {library:{}}, mergeInto = Object.assign, UTF8ToString = s => s,\n' +
+                'lengthBytesUTF8 = s => s.length, _malloc = () => [], stringToUTF8 = (s, p) => p.push(s);\n' + bridge +
+                '\nwindow.showMenu = text => { LibraryManager.library.Granny_Screen("menu", text); LibraryManager.library.Granny_BotMenu(); };' +
+                '\nwindow.createUnityInstance = async () => showMenu("");'
         });
         if (/^\/online\/(room\.(js|css)|manifest\.webmanifest|(apple-touch-icon|icon-192|icon-512)\.png)$/.test(path))
             return route.fulfill({ path: join(root, path.slice('/online/'.length)) });
@@ -54,9 +60,11 @@ async function loadTemplate(t, touch, { isMobile = touch, userAgent, pointers } 
     });
     await page.goto('https://granny.test/online/');
     const screen = (view, detail = '') => page.evaluate(([v, d]) => LibraryManager.library.Granny_Screen(v, d), [view, detail]);
+    // As in OnlineGame.Update: the page's command, then the vs Bot choice.
     const action = () => page.evaluate(() => GrannyUI.action());
+    const bot = () => page.evaluate(() => (LibraryManager.library.Granny_BotAction() || [null])[0]);
     const pad = player => page.evaluate(id => LibraryManager.library.Granny_Pad(id), Number(player));
-    return { page, screen, action, pad };
+    return { page, screen, action, bot, pad };
 }
 
 async function checkToggle(page, enabled) {
@@ -87,6 +95,7 @@ async function checkGutters(page, local) {
         buttons: [...document.querySelectorAll('#game button')].filter(b => b.getClientRects().length).map(b => ({
             ...b.getBoundingClientRect().toJSON(),
             player: b.closest('.controls')?.dataset.player,
+            leave: b.id === 'leave',
             direction: !!b.closest('.directions')
         })),
         width: innerWidth, height: innerHeight
@@ -94,11 +103,13 @@ async function checkGutters(page, local) {
     assert.ok(canvas.width > 0 && Math.abs(canvas.width * 9 / 16 - canvas.height) < .1);
     assert.ok(Math.abs(canvas.left + canvas.right - width) < .1);
     assert.ok(canvas.top >= 0 && canvas.bottom <= height);
-    assert.equal(buttons.length, local ? 10 : 6); // includes Leave online
+    assert.equal(buttons.length, local ? 11 : 6); // includes Leave
     for (const [index, button] of buttons.entries()) {
         const left = local ? button.player === '1' : button.direction;
         assert.ok(left ? button.right <= canvas.left : button.left >= canvas.right, 'button in the correct gutter');
-        assert.ok(button.width >= 56 && button.height >= 56, 'touch target size');
+        // The stacked pads of a shared phone leave a lower strip for Leave.
+        const size = local && button.leave ? 44 : 56;
+        assert.ok(button.width >= size && button.height >= size, 'touch target size');
         assert.ok(button.left >= 0 && button.right <= width && button.top >= 0 && button.bottom <= height);
         for (const other of buttons.slice(0, index))
             assert.ok(button.right <= other.left || button.left >= other.right ||
@@ -120,6 +131,7 @@ test('phone room entry, controls for each side and rotation', async t => {
     await screen('menu', 'Room not found');
     assert.ok(await page.isVisible('#notice'));
     await screen('menu');
+    await page.tap('[data-mode="online"]');
     await page.tap('#create');
     assert.equal(await action(), 'create');
     for (const role of ['1', '2']) {
@@ -159,6 +171,7 @@ test('phone room entry, controls for each side and rotation', async t => {
 
 test('local phone controls move and throw independently with four fingers down', async t => {
     const { page, screen, action, pad } = await loadTemplate(t, true);
+    await page.tap('[data-mode="local"]');
     await page.tap('#local');
     assert.equal(await action(), 'local');
     await screen('local', 'title');
@@ -166,7 +179,6 @@ test('local phone controls move and throw independently with four fingers down',
     await page.tap('#advance');
     assert.equal(await action(), 'start');
     await screen('local', 'play');
-    assert.ok(!await page.isVisible('#leave'));
     assert.equal(await page.locator('[data-key]:visible').count(), 10);
     const key = (player, bit) => page.locator(`.controls[data-player="${player}"] [data-key="${bit}"]`);
     const session = await page.context().newCDPSession(page);
@@ -206,8 +218,8 @@ test('desktop local play keeps the keyboard-only screens', async t => {
     const { page, screen } = await loadTemplate(t, false);
     for (const phase of ['title', 'play', 'win']) {
         await screen('local', phase);
-        assert.equal(await page.locator('#game button:visible').count(), 0);
-        await checkToggle(page, false);
+        assert.deepEqual(await page.locator('#game button:visible').allInnerTexts(), ['LEAVE']);
+        if (phase === 'play') await checkToggle(page, false);
     }
 });
 
@@ -348,7 +360,14 @@ test('phone fullscreen keeps both layouts usable even if orientation locking is 
     await screen('local', 'play');
     await page.tap('#fullscreen-toggle');
     await checkFullscreen(page, true);
-    await page.setViewportSize({ width: 932, height: 430 });
+    // Chromium refuses setViewportSize while fullscreen: it resizes the window too.
+    const session = await page.context().newCDPSession(page);
+    await session.send('Emulation.setDeviceMetricsOverride', {
+        width: 932, height: 430, deviceScaleFactor: 1, mobile: true,
+        screenOrientation: { type: 'landscapePrimary', angle: 90 }
+    });
+    await page.waitForFunction(() => innerWidth === 932 && innerHeight === 430);
+    await checkFullscreen(page, true);
     await checkGutters(page, true);
     await page.tap('.controls[data-player="1"] [data-key="4"]');
     assert.equal(await pad(1), 4);
@@ -358,6 +377,7 @@ test('phone fullscreen keeps both layouts usable even if orientation locking is 
     assert.equal(await pad(2), 16);
     await page.tap('#fullscreen-toggle');
     await checkFullscreen(page, false);
+    await session.send('Emulation.clearDeviceMetricsOverride');
     await page.setViewportSize({ width: 844, height: 390 });
     await checkGutters(page, false);
     assert.deepEqual(await page.evaluate(() => window.orientationCalls), ['landscape', 'unlock']);
@@ -424,11 +444,7 @@ test('team rooms: mode menu, lobby side picks, mid-game picker, HUD and the winn
     const team = info => page.evaluate(i => LibraryManager.library.Granny_Team(JSON.stringify(i)),
         { mode: 'choose', code: 'HG7UE2', picks: [], host: false, ready: true, winner: 0, ...info });
     const visible = selector => page.locator(selector).filter({ visible: true }).count();
-    await page.tap('#team-open');
-    assert.ok(await page.isVisible('#team-menu') && !await page.isVisible('#menu'));
-    await page.tap('#team-back');
-    assert.ok(await page.isVisible('#menu') && !await page.isVisible('#team-menu'));
-    await page.tap('#team-open');
+    await page.tap('[data-mode="teams"]');
     await page.tap('#team-choose');
     assert.equal(await action(), 'team:choose');
     await page.tap('#team-random');
@@ -436,7 +452,7 @@ test('team rooms: mode menu, lobby side picks, mid-game picker, HUD and the winn
 
     // Host lobby: Start waits for both sides.
     await screen('title', '1,0,0');
-    assert.ok(!await page.isVisible('#team-menu'));
+    assert.ok(!await page.isVisible('#menu'));
     await team({ you: 0, mask: 1, picks: [2], host: true, ready: false });
     const lobby = await page.innerText('#teams');
     assert.match(lobby, /HG7UE2/);
@@ -486,4 +502,336 @@ test('team rooms: mode menu, lobby side picks, mid-game picker, HUD and the winn
     await screen('title', '2,0,0');
     assert.ok(!await page.isVisible('#teams'));
     assert.match(await page.textContent('#advance'), /P2  Yellow/);
+});
+
+const steps = ['local', 'bot', 'online', 'teams'];
+const step = page => page.getAttribute('#menu', 'data-step');
+const open = (page, mode) => page.click(`[data-mode="${mode}"]`);
+const pickRules = (page, value) => page.locator('#rules label', { has: page.locator(`[value="${value}"]`) }).click();
+
+async function checkRules(page, value, available) {
+    assert.ok(await page.isVisible('#rules'));
+    assert.equal(await page.isChecked(`#rules [value="${value}"]`), true);
+    assert.equal(await page.isEnabled('#rules [value="extended"]'), available);
+    assert.equal(await page.isVisible('#soon'), !available);
+}
+
+test('start menu: every mode and ruleset sends its command, and Extended waits for online rooms', async t => {
+    const { page, screen, action, bot } = await loadTemplate(t, true);
+    const starts = [
+        ['local', '#local', 'local', action],
+        ...['easy', 'medium', 'hard'].map(level => ['bot', `[data-bot="${level}"]`, 'bot:' + level, bot])
+    ];
+    for (const [ruleset, suffix] of [['classic', ''], ['extended', '+x']]) {
+        for (const [mode, button, command, read] of starts) {
+            await open(page, mode);
+            await pickRules(page, ruleset);
+            await checkRules(page, ruleset, true);
+            assert.equal(await action(), null, 'picking the rules must not start anything');
+            await page.tap(button);
+            if (read === bot) assert.equal(await action(), null, 'the bot choice has its own channel');
+            assert.equal(await read(), command + suffix);
+            assert.equal(await read(), null, 'a command is sent once');
+            await screen('menu');
+            assert.equal(await step(page), 'home');
+        }
+        // Online and teams are Classic even with Extended remembered, and leave that choice alone.
+        for (const [mode, button, command] of [['online', '#create', 'create'],
+            ['teams', '#team-random', 'team:random'], ['teams', '#team-choose', 'team:choose']]) {
+            await open(page, mode);
+            await checkRules(page, 'classic', false);
+            await page.locator('#rules [value="extended"]').dispatchEvent('click');
+            await page.tap(button);
+            assert.equal(await action(), command);
+            assert.equal(await bot(), null);
+            await screen('menu');
+        }
+        // Guests follow the host: a code never carries a ruleset.
+        for (const mode of [null, 'online', 'teams']) {
+            if (mode) await open(page, mode);
+            assert.match(await page.innerText('#join-note'), /host picks the rules/i);
+            await page.fill('#code', 'hg7ue2');
+            await page.tap('#join');
+            assert.equal(await action(), 'join:HG7UE2');
+            await screen('menu');
+        }
+    }
+    // A choice Unity never collected does not survive into the next menu.
+    await open(page, 'bot');
+    await page.tap('[data-bot="easy"]');
+    await page.evaluate(() => showMenu(''));
+    assert.equal(await bot(), null);
+});
+
+test('start menu: EXTENDED_ONLINE alone enables Extended for rooms', async t => {
+    const { page, screen, action } = await loadTemplate(t, true, {
+        script: source => {
+            assert.match(source, /const EXTENDED_ONLINE = false;/);
+            return source.replace('const EXTENDED_ONLINE = false;', 'const EXTENDED_ONLINE = true;');
+        }
+    });
+    for (const [mode, button, command] of [['online', '#create', 'create+x'],
+        ['teams', '#team-random', 'team:random+x'], ['teams', '#team-choose', 'team:choose+x']]) {
+        await open(page, mode);
+        await pickRules(page, 'extended');
+        await checkRules(page, 'extended', true);
+        await page.tap(button);
+        assert.equal(await action(), command);
+        await screen('menu');
+    }
+});
+
+test('start menu: touch sizes, no overlaps and room for the title and grannies', async t => {
+    const { page, screen } = await loadTemplate(t, true);
+    for (const [width, height] of [[844, 390], [667, 375], [932, 430], [568, 320], [1280, 720], [1920, 1080]]) {
+        await page.setViewportSize({ width, height });
+        for (const mode of ['home', ...steps]) {
+            await screen('menu');
+            if (mode !== 'home') await open(page, mode);
+            const where = `${mode} at ${width}x${height}`;
+            const { board, targets, texts, title, tools, spills } = await page.evaluate(() => {
+                const rect = element => element.getBoundingClientRect().toJSON();
+                const shown = selector => [...document.querySelectorAll(selector)].filter(e => e.getClientRects().length);
+                return {
+                    board: rect(document.querySelector('canvas')),
+                    targets: shown('#menu button, #menu input').map(e => ({ name: e.id || e.value || e.textContent, ...rect(e) })),
+                    texts: shown('#join-form label').map(rect),
+                    title: shown('#menu-title > *').map(rect),
+                    tools: shown('#page-tools button').map(rect),
+                    spills: shown('#menu button, #menu input, #rules label > span, .band')
+                        .filter(e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)
+                        .map(e => e.id || e.className || e.textContent.trim())
+                };
+            });
+            assert.deepEqual(spills, [], 'text must fit: ' + where);
+            assert.equal(targets.length, { home: 6, local: 4, bot: 6, online: 6, teams: 7 }[mode], where);
+            const y = part => board.top + board.height * part;
+            const x = part => board.left + board.width * part;
+            for (const [index, target] of targets.entries()) {
+                assert.ok(target.width >= 44 && target.height >= 44, `${target.name} is too small: ${where}`);
+                assert.ok(target.left >= board.left && target.right <= board.right && target.bottom <= board.bottom, where);
+                // Unity draws the title down to 27% of the canvas and the grannies from 44% to 78%.
+                assert.ok(target.top >= y(.275), `${target.name} covers the title: ${where}`);
+                assert.ok(height < 375 || target.bottom <= y(.445) || target.top >= y(.78), `${target.name} covers a granny: ${where}`);
+                for (const other of [...targets.slice(0, index), ...texts, ...title, ...tools])
+                    assert.ok(target.right <= other.left + .1 || target.left >= other.right - .1 ||
+                              target.bottom <= other.top + .1 || target.top >= other.bottom - .1,
+                        `${target.name} overlaps: ${where}`);
+            }
+            for (const line of title)
+                assert.ok(line.left >= x(.4) && line.right <= x(.6), 'the mode name stays between the grannies: ' + where);
+            assert.ok(!await page.isVisible('#leave'));
+        }
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForSelector('#rotate');
+});
+
+test('start menu: keyboard only, with Escape and Back returning to the chosen mode', async t => {
+    const { page, action, bot, screen } = await loadTemplate(t, false);
+    const focused = () => page.evaluate(() => {
+        const e = document.activeElement;
+        return e.id || e.dataset.mode || e.dataset.bot || e.value;
+    });
+    const press = async (...keys) => { for (const key of keys) await page.keyboard.press(key); };
+    for (const mode of steps) {
+        await press('Tab');
+        assert.equal(await focused(), mode);
+    }
+    await press('Tab');
+    assert.equal(await focused(), 'code');
+    await press('Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Enter');
+    assert.equal(await step(page), 'bot');
+    assert.equal(await focused(), 'medium');
+    const ring = selector => page.evaluate(s => getComputedStyle(document.querySelector(s)).outlineStyle, selector);
+    assert.equal(await ring('[data-bot="medium"]'), 'solid', 'the focus is visible');
+    await press('Shift+Tab', 'Shift+Tab');
+    assert.equal(await focused(), 'classic');
+    assert.equal(await ring('#rules input:checked + span'), 'solid');
+    await press('ArrowRight');
+    await checkRules(page, 'extended', true);
+    await press('Enter');
+    assert.equal(await action(), null, 'Enter on the rules starts nothing');
+    await press('Escape');
+    assert.equal(await step(page), 'home');
+    assert.equal(await focused(), 'bot');
+    await press('Escape');
+    assert.equal(await step(page), 'home');
+
+    // Holding Enter opens the step but does not start the game.
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    assert.equal(await step(page), 'bot');
+    assert.equal(await bot(), null);
+    await press('Tab', 'Enter');
+    assert.equal(await bot(), 'bot:hard+x');
+
+    await screen('menu');
+    for (const mode of steps) {
+        await open(page, mode);
+        await page.click('#menu-back');
+        assert.equal(await step(page), 'home');
+        assert.equal(await focused(), mode);
+        assert.equal(await page.locator('#menu [data-mode]:visible').count(), 4);
+    }
+    // Escape belongs to the menu only while it is open.
+    await open(page, 'teams');
+    await screen('title', '1,0,0');
+    await press('Escape');
+    assert.ok(!await page.isVisible('#menu'));
+    assert.equal(await step(page), 'teams');
+
+    // Roles and names for screen readers.
+    await screen('menu');
+    await page.getByRole('group', { name: 'Game mode' }).getByRole('button', { name: /Teams/ }).click();
+    await page.getByRole('group', { name: 'Teams' }).getByRole('button', { name: /Random teams/ }).waitFor();
+    await page.getByRole('group', { name: 'Rules' }).getByRole('radio', { name: /Extended.*Soon.*Power-ups/ }).waitFor();
+    await page.getByRole('textbox', { name: 'Room code' }).waitFor();
+});
+
+test('start menu: remembers the ruleset and bot level, and ignores unknown values', async t => {
+    const { page, bot } = await loadTemplate(t, true);
+    const level = () => page.getAttribute('[data-bot].yellow', 'data-bot');
+    await open(page, 'bot');
+    await checkRules(page, 'classic', true);
+    assert.equal(await level(), 'medium');
+    await pickRules(page, 'extended');
+    await page.tap('[data-bot="hard"]');
+    assert.equal(await bot(), 'bot:hard+x');
+    await page.reload();
+    await open(page, 'local');
+    await checkRules(page, 'extended', true);
+    await page.tap('#menu-back');
+    await open(page, 'bot');
+    assert.equal(await level(), 'hard');
+    await page.evaluate(() => {
+        localStorage.setItem('granny-crossing.rules', 'chaos');
+        localStorage.setItem('granny-crossing.bot-level', '"]');
+    });
+    await page.reload();
+    await open(page, 'bot');
+    await checkRules(page, 'classic', true);
+    assert.equal(await level(), 'medium');
+});
+
+test('start menu: choices last for the page when storage is blocked', async t => {
+    const { page, screen, bot } = await loadTemplate(t, true);
+    await page.addInitScript(() => Object.defineProperty(window, 'localStorage', {
+        get() { throw new DOMException('Storage disabled', 'SecurityError'); }
+    }));
+    await page.reload();
+    await open(page, 'bot');
+    await checkRules(page, 'classic', true);
+    await pickRules(page, 'extended');
+    await page.tap('[data-bot="easy"]');
+    assert.equal(await bot(), 'bot:easy+x');
+    await screen('menu');
+    await open(page, 'bot');
+    await checkRules(page, 'extended', true);
+    assert.equal(await page.getAttribute('[data-bot].yellow', 'data-bot'), 'easy');
+});
+
+test('start menu: links open a step or fill in the code once and never start a game', async t => {
+    const { page, screen, action, bot } = await loadTemplate(t, true);
+    for (const [query, expected, room] of [
+        ['?mode=online', 'online', ''], ['?mode=teams', 'teams', ''], ['?mode=bot', 'bot', ''],
+        ['?join=HG7UE2', 'home', 'HG7UE2'], ['?join=hg7ue2', 'home', 'HG7UE2'],
+        ['?mode=teams&join=HG7UE2', 'teams', 'HG7UE2'], ['?mode=bot&join=HG7UE2', 'home', 'HG7UE2'],
+        ['?mode=home', 'home', ''], ['?mode=constructor', 'home', ''], ['?mode=', 'home', ''],
+        ['?join=HG7UE', 'home', ''], ['?join=HG7UE2X', 'home', ''], ['?join=HG7-E2', 'home', ''],
+        ['?join=%3Cb%3EAB%0A', 'home', '']
+    ]) {
+        await page.goto('https://granny.test/online/' + query);
+        assert.equal(await step(page), expected, query);
+        assert.equal(await page.inputValue('#code'), room, query);
+        assert.equal(await action(), null, query);
+        assert.equal(await bot(), null, query);
+        assert.ok(!await page.isVisible('#notice'), query);
+    }
+    await page.goto('https://granny.test/online/?mode=online&join=HG7UE2');
+    await page.tap('#join');
+    assert.equal(await action(), 'join:HG7UE2');
+    await screen('menu', 'Room not found');
+    assert.equal(await step(page), 'home', 'a link is followed only once');
+    assert.equal(await page.inputValue('#code'), '');
+});
+
+test('the code field stays above the on-screen keyboard and Join works from there', async t => {
+    const { page, action } = await loadTemplate(t, true);
+    await page.addInitScript(() => {
+        // Chromium cannot show a keyboard here: shrink the visual viewport as one would.
+        const viewport = new EventTarget();
+        Object.assign(viewport, { height: innerHeight, offsetTop: 0 });
+        Object.defineProperty(window, 'visualViewport', { value: viewport });
+        window.keyboard = height => {
+            viewport.height = innerHeight - height;
+            viewport.dispatchEvent(new Event('resize'));
+        };
+    });
+    for (const [width, height] of [[844, 390], [667, 375]]) {
+        for (const mode of [null, 'online', 'teams']) {
+            await page.setViewportSize({ width, height });
+            await page.reload();
+            if (mode) await open(page, mode);
+            const before = await page.locator('#game').boundingBox();
+            await page.tap('#code');
+            await page.evaluate(() => keyboard(230));
+            for (const selector of ['#code', '#join']) {
+                const box = await page.locator(selector).boundingBox();
+                assert.ok(box.y >= 0 && box.y + box.height <= height - 230, selector + ' is hidden by the keyboard');
+            }
+            assert.ok(!await page.isVisible('#page-tools'));
+            await page.keyboard.type('hg7');
+            await page.tap('#join');
+            assert.ok(await page.isVisible('#notice'));
+            assert.equal(await page.evaluate(() => document.activeElement.id), 'code');
+            await page.keyboard.type('ue2');
+            await page.tap('#join');
+            assert.equal(await action(), 'join:HG7UE2');
+            await page.evaluate(() => keyboard(0));
+            assert.ok(await page.isVisible('#page-tools'));
+            assert.deepEqual(await page.locator('#game').boundingBox(), before);
+        }
+    }
+});
+
+test('local play has Leave on every screen, clear of the pads, the drawing and the canvas corners', async t => {
+    for (const touch of [true, false]) {
+        const { page, screen, action } = await loadTemplate(t, touch);
+        for (const [width, height] of [[844, 390], [667, 375], [932, 430], [568, 320], [568, 316], [568, 248], [1280, 720], [1920, 1080]]) {
+            await page.setViewportSize({ width, height });
+            for (const phase of ['title', 'play', 'win']) {
+                await screen('local', phase);
+                const where = `${phase} at ${width}x${height}, ${touch ? 'pads' : 'keyboard'}`;
+                const { canvas, leave, others } = await page.evaluate(() => {
+                    const rect = element => element.getBoundingClientRect().toJSON();
+                    return {
+                        canvas: rect(document.querySelector('canvas')),
+                        leave: rect(document.getElementById('leave')),
+                        others: [...document.querySelectorAll('button:not(#leave)')].filter(b => b.getClientRects().length).map(rect)
+                    };
+                });
+                const apart = other => leave.right <= other.left || leave.left >= other.right ||
+                    leave.bottom <= other.top || leave.top >= other.bottom;
+                assert.ok(leave.width > 0 && leave.left >= 0 && leave.top >= 0 && leave.right <= width && leave.bottom <= height, where);
+                for (const other of others) assert.ok(apart(other), 'Leave overlaps a button: ' + where);
+                if (phase === 'play') {
+                    assert.equal(others.length, touch ? 12 : 2, where);
+                    // Extended draws each player's powers in the corners of the canvas.
+                    assert.ok(apart(canvas), 'Leave covers the playfield: ' + where);
+                } else {
+                    // The title and win drawings start 17% down the canvas.
+                    assert.ok(leave.top >= canvas.top && leave.bottom <= canvas.top + canvas.height * .17, where);
+                }
+                if (touch && height >= 316 && (phase === 'play' || height >= 375))
+                    assert.ok(leave.width >= 44 && leave.height >= 44, 'Leave is too small: ' + where);
+                await page.click('#leave');
+                assert.equal(await action(), 'leave', where);
+                assert.equal(await action(), null, 'Leave must not start or continue a round: ' + where);
+            }
+        }
+        await screen('menu');
+        assert.ok(!await page.isVisible('#leave'));
+    }
 });
