@@ -1,9 +1,9 @@
 name: Build & Deploy WebGL
 
-# Manual only. Builds the branch chosen under "Run workflow". "next" publishes it to /next/ on the live
-# site and leaves everything else there as it is. "preview" keeps it off the site: it goes to a folder
-# named after the branch on webgl-previews, to fetch with git and play locally.
+# Manual builds and maintainer-approved, same-repository PR previews.
 on:
+  pull_request:
+    types: [labeled]
   workflow_dispatch:
     inputs:
       folder:
@@ -12,13 +12,54 @@ on:
         options: [next, preview]
         default: next
 
-permissions:
-  contents: write
+permissions: {}
 
-concurrency: build-webgl
+# Unrelated labels and fork events must not evict an existing pending WebGL build.
+concurrency: ${{ (github.event_name == 'workflow_dispatch' || (github.event.label.name == 'build-preview' && github.event.pull_request.head.repo.full_name == github.repository)) && 'build-webgl' || format('ignored-webgl-{0}', github.run_id) }}
 
 jobs:
+  admit:
+    if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'build-preview' && github.event.pull_request.head.repo.full_name == github.repository)
+    permissions:
+      contents: read
+      pull-requests: write
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.request.outputs.ref }}
+      sha: ${{ steps.request.outputs.sha }}
+      folder: ${{ steps.request.outputs.folder }}
+    steps:
+      - id: request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          TARGET: ${{ inputs.folder }}
+          SENDER: ${{ github.event.sender.login }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == workflow_dispatch ]]; then
+            [[ "$TARGET" == next || "$TARGET" == preview ]]
+            printf 'ref=%s\nsha=%s\nfolder=%s\n' "$GITHUB_REF_NAME" "$GITHUB_SHA" "$TARGET" >> "$GITHUB_OUTPUT"
+            exit
+          fi
+          [[ "$HEAD_REPO" == "$GITHUB_REPOSITORY" && "$PR" =~ ^[0-9]+$ && "$HEAD_SHA" =~ ^[a-f0-9]{40}$ ]]
+          git check-ref-format "refs/heads/$HEAD_REF"
+          permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$SENDER/permission" --jq .permission)
+          case "$permission" in admin|maintain|write) ;; *) echo 'Repository write access is required to request a build.'; exit 1;; esac
+          # Fail closed if the request was withdrawn or the PR changed while queued.
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -e --arg sha "$HEAD_SHA" --arg repo "$HEAD_REPO" \
+            '.state == "open" and .head.sha == $sha and .head.repo.full_name == $repo and any(.labels[]; .name == "build-preview")' >/dev/null
+          gh api --method DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/build-preview" --silent
+          printf 'ref=%s\nsha=%s\nfolder=preview\n' "$HEAD_REF" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: admit
+    permissions:
+      contents: read
     name: Build Unity WebGL
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -44,6 +85,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: true
+          ref: ${{ needs.admit.outputs.sha }}
+          persist-credentials: false
 
       - uses: actions/cache@v4
         with:
@@ -91,22 +134,37 @@ jobs:
           name: granny-crossing-webgl
           path: ${{ steps.out.outputs.dir }}
 
+  publish:
+    needs: [admit, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.admit.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: granny-crossing-webgl
+          path: webgl-output
+
       - name: Publish to /next/ on the live site
-        if: inputs.folder == 'next'
+        if: github.event_name == 'workflow_dispatch' && needs.admit.outputs.folder == 'next'
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           branch: gh-pages
-          folder: ${{ steps.out.outputs.dir }}
+          folder: webgl-output
           target-folder: next
           clean: false # never delete other builds on the live site
-          commit-message: "Build /next/ from ${{ github.ref_name }} (${{ github.sha }})"
+          commit-message: "Build /next/ from ${{ needs.admit.outputs.ref }} (${{ needs.admit.outputs.sha }})"
 
       - name: Keep as a preview, off the site
-        if: inputs.folder == 'preview'
+        if: needs.admit.outputs.folder == 'preview'
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           branch: webgl-previews
-          folder: ${{ steps.out.outputs.dir }}
-          target-folder: ${{ github.ref_name }}
+          folder: webgl-output
+          target-folder: ${{ needs.admit.outputs.ref }}
           clean: false
-          commit-message: "Preview of ${{ github.ref_name }} (${{ github.sha }})"
+          commit-message: "Preview of ${{ needs.admit.outputs.ref }} (${{ needs.admit.outputs.sha }})"
