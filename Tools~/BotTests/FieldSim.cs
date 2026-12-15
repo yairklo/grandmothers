@@ -36,7 +36,7 @@ internal sealed class FieldSim
     private readonly Random random;
     private readonly float[] carY, carSpeed, carNow; // position, own speed, speed behind a slower car
     private readonly int[] lane;
-    private readonly int cars;
+    private int cars; // on the road now: the ten and the first few extra ones
     public readonly int Id;
     public float X, Y;               // granny transform
     private readonly float startX, startY;
@@ -77,6 +77,16 @@ internal sealed class FieldSim
             carSpeed[i] = carNow[i] = Speed(lane[i]);
             carY[i] = Entry(i, 4 + (float)random.NextDouble() * 16);
         }
+    }
+
+    // The build-up as in ChaosDirector.TickTraffic with ChaosSettings.asset:
+    // 20 s as in Classic, then over 360 s up to 1.4x and all the extra cars.
+    public void BuildUp()
+    {
+        float x = Math.Clamp((Time - 3.75f - 20) / 360, 0, 1), level = x * x * (3 - 2 * x);
+        int extra = carY.Length - 10;
+        TrafficSpeed = 1 + 0.4f * level;
+        cars = 10 + Math.Min(extra, (int)(level * extra + 0.5f));
     }
 
     private float Entry(int i, float beyond) => LaneUp[lane[i]] ? -FieldLimit - beyond : FieldLimit + beyond;

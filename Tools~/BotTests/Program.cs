@@ -203,14 +203,14 @@ Console.WriteLine("PASS difficulty presets");
 Check(easy.ReversalTime > medium.ReversalTime && medium.ReversalTime > hard.ReversalTime &&
       easy.ReversalSlip > medium.ReversalSlip && medium.ReversalSlip > hard.ReversalSlip, "reversal presets");
 
-// Rounds under Extended conditions. Full traffic (6 extra cars at 1.4x, some
-// 6 minutes in) is the worst case; a round that short of it must always end.
-void PlayExtended(string name, int extraCars, float traffic, Action<FieldSim> each, float slowest)
+// Rounds under Extended conditions. Without a limit for the median, a round
+// may also be a draw after ten minutes.
+void PlayExtended(string name, int extraCars, float traffic, Action<FieldSim> each, float? slowest)
 {
     foreach (BotLevel level in new[] { BotLevel.Easy, BotLevel.Medium, BotLevel.Hard })
     {
         var times = new List<float>();
-        int hits = 0;
+        int hits = 0, unfinished = 0;
         for (int round = 0; round < 20; round++)
         {
             var sim = new FieldSim(round % 2 + 1, 5000 * round + (int)level, extraCars) { TrafficSpeed = traffic };
@@ -222,18 +222,19 @@ void PlayExtended(string name, int extraCars, float traffic, Action<FieldSim> ea
                 sim.Fill(view);
                 sim.Step(brain.Think(view, sim.Time, 1 / 60f), 1 / 60f);
             }
-            if (!sim.Won) Console.WriteLine($"  unfinished: {name} {level} round {round} at x={sim.X:0.0} y={sim.Y:0.0}");
+            if (!sim.Won) unfinished++;
             times.Add(sim.Time);
             hits += sim.Hits;
         }
         times.Sort();
-        Console.WriteLine($"extended, {name}, {level,-6}: median {times[10]:0}s, slowest {times[19]:0}s, {hits / 20f:0.0} hits per round");
-        Check(times[19] < 600, $"{name}: {level} always finishes");
+        Console.WriteLine($"extended, {name}, {level,-6}: median {times[10]:0}s, slowest {times[19]:0}s, {hits / 20f:0.0} hits per round, {unfinished} unfinished");
+        if (slowest == null) continue;
+        Check(unfinished == 0, $"{name}: {level} always finishes");
         Check(times[10] < slowest, $"{name}: {level} median below {slowest}s");
     }
 }
-PlayExtended("one extra car at 1.05x", 1, 1.05f, null, 120);
-PlayExtended("full traffic", 6, 1.4f, null, 300);
+PlayExtended("no powers", 0, 1, null, 120);
+PlayExtended("traffic build-up", 6, 1, sim => sim.BuildUp(), 120);
 PlayExtended("turbo hops", 0, 1, sim => sim.Hop = sim.Time % 20 < 8 ? 1.7f : 1, 100);
 PlayExtended("slow-mo", 0, 1, sim => sim.WorldSpeed = sim.Time % 15 < 5 ? 0.5f : 1, 100);
 PlayExtended("curses", 2, 1.1f, sim =>
@@ -244,6 +245,8 @@ PlayExtended("curses", 2, 1.1f, sim =>
 }, 200);
 PlayExtended("car buster", 2, 1.1f, sim => { if (sim.Time % 3 < 1 / 60f) sim.Explode((int)(sim.Time / 3) % 12); }, 120);
 Console.WriteLine("PASS simulated Extended rounds");
+// For information: the peak from the first second on, which the game only reaches after 6 minutes.
+PlayExtended("constant peak traffic", 6, 1.4f, null, null);
 
 // Play rounds on the model field with the human idle, as reported.
 int rounds = args.Length > 0 ? int.Parse(args[0]) : 60;
