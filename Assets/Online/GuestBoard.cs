@@ -5,7 +5,6 @@ using UnityEngine;
 internal sealed class GuestBoard
 {
     private readonly GameController game;
-    private readonly SpriteRenderer[] cars = new SpriteRenderer[WorldSnapshot.Lanes];
     private readonly SpriteRenderer[] shots;
     private readonly Grandmother[] players; // both scene grannies, or a team room's eight slots
 
@@ -20,17 +19,12 @@ internal sealed class GuestBoard
             granny.enabled = false;
             granny.GetComponent<Rigidbody2D>().simulated = false;
         }
-        for (int i = 0; i < cars.Length; i++)
-        {
-            Car car = game.Cars[i];
-            car.enabled = false;
-            car.GetComponent<Rigidbody2D>().simulated = false;
-            cars[i] = car.GetComponent<SpriteRenderer>();
-        }
     }
 
     public void Render(WorldSnapshot a, WorldSnapshot b, float blend)
     {
+        // The host's rules, known from the first snapshot and fixed for the room.
+        game.SetRules(a.extended == null ? GameRules.Classic : GameRules.Extended, true);
         game.ShowScreens(a);
         for (int i = 0; i < players.Length; i++)
         {
@@ -40,12 +34,9 @@ internal sealed class GuestBoard
             if (on) players[i].Render(a.players[i], (b.mask & (1 << i)) != 0 ? b.players[i] : a.players[i], blend);
         }
 
-        for (int i = 0; i < cars.Length; i++)
-        {
-            var pos = a.cars[i].position.Towards(b.cars[i].position, blend);
-            cars[i].transform.position = new Vector3(pos.x, pos.y, 0);
-            cars[i].sprite = GameController.CarsTypes[a.cars[i].sprite];
-        }
+        for (int i = 0; i < game.Cars.Length; i++)
+            game.Cars[i].Replay(a.cars[i], b.cars[i], blend, a.extended != null && (a.extended.exploded & (1 << i)) != 0);
+        if (a.extended != null) game.Director.Replay(a, b, blend);
 
         for (int i = 0; i < shots.Length; i++)
         {
@@ -61,7 +52,9 @@ internal sealed class GuestBoard
                 var source = Grandmother.BombTypes[shot.sprite].GetComponent<SpriteRenderer>();
                 shots[i] = new GameObject("Throw " + i).AddComponent<SpriteRenderer>();
                 shots[i].sprite = source.sprite;
-                shots[i].sortingOrder = source.sortingOrder;
+                // As on the host: an Extended round's throws fly above the night.
+                shots[i].sortingOrder = a.extended != null && game.Director.Settings.dayNightEnabled
+                    ? BombManager.NightSortingOrder : source.sortingOrder;
             }
             var next = b.shots[i];
             float t = next.active ? blend : 0;

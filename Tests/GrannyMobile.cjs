@@ -14,7 +14,7 @@ const html = readFileSync(join(root, 'index.html'), 'utf8')
     .replace(/\{\{\{ JSON.stringify\(.+?\) \}\}\}/g, '"test"')
     .replace(/\{\{\{ .*? \}\}\}/g, 'test');
 
-async function loadTemplate(t, touch, { isMobile = touch, userAgent, pointers, script } = {}) {
+async function loadTemplate(t, touch, { isMobile = touch, userAgent, pointers } = {}) {
     const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
     t.after(() => browser.close());
     const page = await browser.newPage({
@@ -43,9 +43,6 @@ async function loadTemplate(t, touch, { isMobile = touch, userAgent, pointers, s
     }, pointers);
     await page.route('**/*', route => {
         const path = new URL(route.request().url()).pathname;
-        if (script && path === '/online/room.js') return route.fulfill({
-            contentType: 'application/javascript', body: script(readFileSync(join(root, 'room.js'), 'utf8'))
-        });
         if (path === '/online/') return route.fulfill({ body: html, contentType: 'text/html' });
         if (path === '/online/Build/loader.js') return route.fulfill({
             contentType: 'application/javascript',
@@ -509,24 +506,25 @@ const step = page => page.getAttribute('#menu', 'data-step');
 const open = (page, mode) => page.click(`[data-mode="${mode}"]`);
 const pickRules = (page, value) => page.locator('#rules label', { has: page.locator(`[value="${value}"]`) }).click();
 
-async function checkRules(page, value, available) {
+async function checkRules(page, value) {
     assert.ok(await page.isVisible('#rules'));
     assert.equal(await page.isChecked(`#rules [value="${value}"]`), true);
-    assert.equal(await page.isEnabled('#rules [value="extended"]'), available);
-    assert.equal(await page.isVisible('#soon'), !available);
+    assert.equal(await page.isEnabled('#rules [value="extended"]'), true);
 }
 
-test('start menu: every mode and ruleset sends its command, and Extended waits for online rooms', async t => {
+test('start menu: every mode and ruleset sends its command', async t => {
     const { page, screen, action, bot } = await loadTemplate(t, true);
     const starts = [
         ['local', '#local', 'local', action],
-        ...['easy', 'medium', 'hard'].map(level => ['bot', `[data-bot="${level}"]`, 'bot:' + level, bot])
+        ...['easy', 'medium', 'hard'].map(level => ['bot', `[data-bot="${level}"]`, 'bot:' + level, bot]),
+        ['online', '#create', 'create', action],
+        ['teams', '#team-random', 'team:random', action], ['teams', '#team-choose', 'team:choose', action]
     ];
     for (const [ruleset, suffix] of [['classic', ''], ['extended', '+x']]) {
         for (const [mode, button, command, read] of starts) {
             await open(page, mode);
             await pickRules(page, ruleset);
-            await checkRules(page, ruleset, true);
+            await checkRules(page, ruleset);
             assert.equal(await action(), null, 'picking the rules must not start anything');
             await page.tap(button);
             if (read === bot) assert.equal(await action(), null, 'the bot choice has its own channel');
@@ -534,17 +532,6 @@ test('start menu: every mode and ruleset sends its command, and Extended waits f
             assert.equal(await read(), null, 'a command is sent once');
             await screen('menu');
             assert.equal(await step(page), 'home');
-        }
-        // Online and teams are Classic even with Extended remembered, and leave that choice alone.
-        for (const [mode, button, command] of [['online', '#create', 'create'],
-            ['teams', '#team-random', 'team:random'], ['teams', '#team-choose', 'team:choose']]) {
-            await open(page, mode);
-            await checkRules(page, 'classic', false);
-            await page.locator('#rules [value="extended"]').dispatchEvent('click');
-            await page.tap(button);
-            assert.equal(await action(), command);
-            assert.equal(await bot(), null);
-            await screen('menu');
         }
         // Guests follow the host: a code never carries a ruleset.
         for (const mode of [null, 'online', 'teams']) {
@@ -563,22 +550,48 @@ test('start menu: every mode and ruleset sends its command, and Extended waits f
     assert.equal(await bot(), null);
 });
 
-test('start menu: EXTENDED_ONLINE alone enables Extended for rooms', async t => {
-    const { page, screen, action } = await loadTemplate(t, true, {
-        script: source => {
-            assert.match(source, /const EXTENDED_ONLINE = false;/);
-            return source.replace('const EXTENDED_ONLINE = false;', 'const EXTENDED_ONLINE = true;');
+test('rooms: the waiting, title and lobby screens name the rules of the room', async t => {
+    const { page, screen } = await loadTemplate(t, true);
+    const tag = page.locator('#room-rules');
+    const team = info => page.evaluate(i => LibraryManager.library.Granny_Team(JSON.stringify(i)),
+        { mode: 'random', code: 'HG7UE2', picks: [], you: 1, mask: 3, host: false, ready: true, winner: 0, ...info });
+    for (const [rules, text] of [['classic', /^Classic rules$/i], ['extended', /^Extended rules$/i]]) {
+        await screen('waiting', ''); // a guest, or a host without a code yet
+        assert.match(await page.textContent('#status'), /^Connecting/);
+        assert.ok(!await tag.isVisible());
+        await screen('waiting', 'HG7UE2,' + rules);
+        assert.equal(await page.textContent('#status'), 'Room code  HG7UE2');
+        assert.match(await tag.innerText(), text);
+        for (const role of ['1', '2']) {
+            await screen('title', role + ',3,2,' + rules);
+            assert.match(await tag.innerText(), text);
+            const [start, box] = [await page.locator('#advance').boundingBox(), await tag.boundingBox()];
+            assert.ok(box.y >= start.y + start.height, 'the rules stay clear of Start');
+            await screen('play', role + ',3,2,' + rules);
+            assert.ok(!await tag.isVisible());
+            await screen('win', role + ',3,2,' + rules);
+            assert.ok(!await tag.isVisible());
+            assert.equal(await page.textContent('#advance'), 'P1 3 - 2 P2  /  Continue');
         }
-    });
-    for (const [mode, button, command] of [['online', '#create', 'create+x'],
-        ['teams', '#team-random', 'team:random+x'], ['teams', '#team-choose', 'team:choose+x']]) {
-        await open(page, mode);
-        await pickRules(page, 'extended');
-        await checkRules(page, 'extended', true);
-        await page.tap(button);
-        assert.equal(await action(), command);
+        // A team room says it in its own panel: in the lobby, and to a newcomer without a side.
+        await screen('title', '2,0,0,' + rules);
+        await team({ rules });
+        assert.ok(!await tag.isVisible());
+        assert.match(await page.innerText('#teams .rules'), text);
+        await screen('play', '0,0,0,' + rules);
+        await team({ rules, you: -1, picks: [1] });
+        assert.match(await page.innerText('#teams .rules'), text);
+        await screen('play', '2,0,0,' + rules);
+        await team({ rules });
+        assert.equal(await page.locator('#teams .rules').count(), 0);
         await screen('menu');
+        assert.ok(!await tag.isVisible());
     }
+    // Not for a round on this device.
+    await screen('local', 'title');
+    assert.ok(!await tag.isVisible());
+    await screen('title', '1,0,0'); // vs Bot
+    assert.ok(!await tag.isVisible());
 });
 
 test('start menu: touch sizes, no overlaps and room for the title and grannies', async t => {
@@ -649,7 +662,7 @@ test('start menu: keyboard only, with Escape and Back returning to the chosen mo
     assert.equal(await focused(), 'classic');
     assert.equal(await ring('#rules input:checked + span'), 'solid');
     await press('ArrowRight');
-    await checkRules(page, 'extended', true);
+    await checkRules(page, 'extended');
     await press('Enter');
     assert.equal(await action(), null, 'Enter on the rules starts nothing');
     await press('Escape');
@@ -686,7 +699,7 @@ test('start menu: keyboard only, with Escape and Back returning to the chosen mo
     await screen('menu');
     await page.getByRole('group', { name: 'Game mode' }).getByRole('button', { name: /Teams/ }).click();
     await page.getByRole('group', { name: 'Teams' }).getByRole('button', { name: /Random teams/ }).waitFor();
-    await page.getByRole('group', { name: 'Rules' }).getByRole('radio', { name: /Extended.*Soon.*Power-ups/ }).waitFor();
+    await page.getByRole('group', { name: 'Rules' }).getByRole('radio', { name: /Extended.*Power-ups/ }).waitFor();
     await page.getByRole('textbox', { name: 'Room code' }).waitFor();
 });
 
@@ -694,14 +707,14 @@ test('start menu: remembers the ruleset and bot level, and ignores unknown value
     const { page, bot } = await loadTemplate(t, true);
     const level = () => page.getAttribute('[data-bot].yellow', 'data-bot');
     await open(page, 'bot');
-    await checkRules(page, 'classic', true);
+    await checkRules(page, 'classic');
     assert.equal(await level(), 'medium');
     await pickRules(page, 'extended');
     await page.tap('[data-bot="hard"]');
     assert.equal(await bot(), 'bot:hard+x');
     await page.reload();
     await open(page, 'local');
-    await checkRules(page, 'extended', true);
+    await checkRules(page, 'extended');
     await page.tap('#menu-back');
     await open(page, 'bot');
     assert.equal(await level(), 'hard');
@@ -711,7 +724,7 @@ test('start menu: remembers the ruleset and bot level, and ignores unknown value
     });
     await page.reload();
     await open(page, 'bot');
-    await checkRules(page, 'classic', true);
+    await checkRules(page, 'classic');
     assert.equal(await level(), 'medium');
 });
 
@@ -722,13 +735,13 @@ test('start menu: choices last for the page when storage is blocked', async t =>
     }));
     await page.reload();
     await open(page, 'bot');
-    await checkRules(page, 'classic', true);
+    await checkRules(page, 'classic');
     await pickRules(page, 'extended');
     await page.tap('[data-bot="easy"]');
     assert.equal(await bot(), 'bot:easy+x');
     await screen('menu');
     await open(page, 'bot');
-    await checkRules(page, 'extended', true);
+    await checkRules(page, 'extended');
     assert.equal(await page.getAttribute('[data-bot].yellow', 'data-bot'), 'easy');
 });
 
@@ -834,4 +847,27 @@ test('local play has Leave on every screen, clear of the pads, the drawing and t
         await screen('menu');
         assert.ok(!await page.isVisible('#leave'));
     }
+});
+
+test('Extended shows this round, independent of cumulative lead, and clears on replay', async t => {
+    const { page, screen } = await loadTemplate(t, true);
+    const result = page.locator('#outcome');
+    await screen('title', '1,0,0,extended,0,bot');
+    await page.locator('#motion').click();
+    assert.equal(await page.evaluate(() => GrannyUI.reducedMotion()), true);
+    for (const [view, detail, expected] of [
+        ['win', '1,4,1,extended,2,bot', 'You lost • Bot (Yellow) wins'],
+        ['win', '2,4,1,extended,2,duel', 'You won • Yellow wins'],
+        ['win', '1,4,1,extended,2,team', 'Your team lost • Yellow wins'],
+        ['win', '0,4,1,extended,1,team', 'Purple wins'],
+        ['local', 'win,extended,2,duel', 'Yellow wins']
+    ]) {
+        await screen(view, detail);
+        assert.equal(await result.textContent(), expected);
+        assert.equal(await result.isVisible(), true);
+        await screen('play', '1,4,1,extended,0,duel');
+        assert.equal(await result.isVisible(), false);
+    }
+    await screen('win', '1,4,1,classic');
+    assert.equal(await result.isVisible(), false);
 });

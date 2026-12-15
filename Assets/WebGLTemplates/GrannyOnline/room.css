@@ -51,8 +51,24 @@ input {
   width: max-content; max-width: 92%; text-align: center; background: black; color: white;
   font-size: .9em; padding: .5em .8em;
 }
+/* The rules of the room, under its code or its Start button. */
+#room-rules {
+  position: absolute; top: 43%; left: 50%; transform: translateX(-50%);
+  background: black; color: white; font-size: .9em; padding: .5em .8em; white-space: nowrap;
+}
 #advance { position: absolute; top: 30%; height: 11%; left: 24%; width: 52%; }
 #game[data-view="win"] #advance { top: 35%; }
+#round-card {
+  position: absolute; inset: 0; background: #fffdf5; text-align: center;
+  padding-top: 5%; border: var(--line) solid #241f35; color: #241f35;
+}
+#outcome { display: block; font-size: 1.55em; margin-bottom: .55em; }
+#motion { position: absolute; bottom: 4%; height: 10%; left: 50%; transform: translateX(-50%); }
+#motion[aria-pressed=true] { background: var(--purple); }
+.extended-card.teams #motion { top: 1%; left: 1%; transform: none; font-size: .7em; height: 7%; }
+.extended-card #teams.panel { max-height: 55%; overflow-y: auto; touch-action: pan-y; }
+#game.extended-card[data-view="win"] #teams.panel { max-height: 50%; }
+#game.extended-card[data-view="win"] #outcome { margin-top: 6%; }
 /* Touch size on phones, and still above the title drawing. */
 #leave { position: absolute; top: 2%; right: 1.5%; height: max(9%, min(44px, 14%)); font-size: .85em; }
 #page-tools {
@@ -177,6 +193,7 @@ input {
 #game.with-pads #teams.hud { top: max(6px, env(safe-area-inset-top)); }
 #teams h2 { margin: 0 0 .4em; font-size: 1.25em; }
 #teams p { margin: .45em 0 0; }
+#teams p.rules { margin: 0 0 .4em; }
 #teams .sides { display: flex; gap: 3%; }
 #teams .side { flex: 1; padding: .35em .4em; border: var(--line) solid #000; }
 #teams .side-1 { background: var(--purple); }
@@ -224,9 +241,6 @@ input {
 #rules input:checked + span { background: black; color: white; }
 #rules input:focus-visible + span { outline: 3px solid #5146b3; outline-offset: -6px; }
 #rules input:checked:focus-visible + span { outline-color: var(--yellow); }
-#rules label:has(:disabled) { cursor: default; }
-#rules input:disabled + span { color: #666; background: #eee; }
-#soon { padding: 0 .35em; background: var(--yellow); color: black; font-size: .8em; }
 
 #menu-title {
   position: absolute; left: 40.5%; width: 19%; top: 47%; height: 30%;

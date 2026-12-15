@@ -13,7 +13,7 @@ public class BombManager : MonoBehaviour
 
     // Set by GrannyPowers for each throw of an Extended round, never in Classic.
     private bool keepDirection, bustsCars;
-    private const int NightSortingOrder = 8; // above the night overlay
+    internal const int NightSortingOrder = 8; // above the night overlay
     private int? dayOrder;
     private const float BustRadius = 1.3f;
     private static readonly Collider2D[] Touched = new Collider2D[16];

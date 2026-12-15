@@ -30,6 +30,7 @@ public sealed class OnlineGame : MonoBehaviour
     private IGrannyInput guestInput;
     private MatchPhase? displayed;
     private bool local, started, background;
+    private GameRules rules; // of the room this player hosts; a guest learns them from the snapshots
     private BotLevel? bot; // vs Bot: the human is purple (P1), the bot drives yellow
     private string waitingCode;
     private int purpleWins, yellowWins;
@@ -47,6 +48,7 @@ public sealed class OnlineGame : MonoBehaviour
     internal bool Advance { get; private set; }
     internal bool Hosting => room != null && room.IsHost;
     internal bool TeamHost => roster != null;
+    internal int Seat => seat; // team rooms: this screen's slot
 
     internal void Init(GameController controller)
     {
@@ -74,6 +76,7 @@ public sealed class OnlineGame : MonoBehaviour
         WebGLInput.captureAllKeyboardInput = true;
 #endif
         started = true;
+        if (Hosting) game.SetRules(rules);
         if (local)
         {
             game.Players[0].Controls = KeyboardAndPad(1);
@@ -166,6 +169,8 @@ public sealed class OnlineGame : MonoBehaviour
         SetSeat(roster.SlotOf(TeamRoster.Host));
     }
 
+    private static string RulesName(GameRules rules) => rules == GameRules.Extended ? "extended" : "classic";
+
     // The lobby, HUD and end screen in room.js, as JSON.
     private string TeamInfo(MatchPhase phase)
     {
@@ -179,7 +184,8 @@ public sealed class OnlineGame : MonoBehaviour
         }
         bool ready = TeamRoster.Count(teamMask, TeamRoster.Purple) > 0 && TeamRoster.Count(teamMask, TeamRoster.Yellow) > 0;
         int winner = phase == MatchPhase.PurpleWon ? 1 : phase == MatchPhase.YellowWon ? 2 : 0;
-        return "{\"mode\":\"" + (teams == TeamPick.Choose ? "choose" : "random") + "\",\"code\":\"" + roomCode +
+        return "{\"mode\":\"" + (teams == TeamPick.Choose ? "choose" : "random") + "\",\"rules\":\"" +
+               RulesName(game.Rules) + "\",\"code\":\"" + roomCode +
                "\",\"you\":" + seat + ",\"mask\":" + teamMask + ",\"picks\":[" + picks + "],\"host\":" +
                (TeamHost ? "true" : "false") + ",\"ready\":" + (ready ? "true" : "false") +
                ",\"winner\":" + winner + "}";
@@ -226,7 +232,7 @@ public sealed class OnlineGame : MonoBehaviour
         {
             string botAction = Granny_BotAction(); // the menu's vs Bot entry, see GrannyBot.jslib
             GameRules botRules = RulesCommand.Take(ref botAction);
-            GameRules rules = RulesCommand.Take(ref action); // Classic for anything online
+            GameRules asked = RulesCommand.Take(ref action);
             if (action == null && botAction != null && botAction.StartsWith("bot:") &&
                 BotSettings.TryParse(botAction.Substring(4), out BotLevel level))
             {
@@ -238,7 +244,7 @@ public sealed class OnlineGame : MonoBehaviour
             if (action == "local")
             {
                 local = true;
-                game.SetRules(rules);
+                game.SetRules(asked);
                 Begin();
                 return; // don't use the menu click as "any key"
             }
@@ -247,6 +253,7 @@ public sealed class OnlineGame : MonoBehaviour
             {
                 Application.runInBackground = true;
                 waitingCode = null;
+                rules = asked;
                 Granny_Screen("waiting", "");
                 roomCode = action.StartsWith("join:") ? action.Substring(5) : "";
                 if (team)
@@ -272,7 +279,7 @@ public sealed class OnlineGame : MonoBehaviour
             if (waitingCode != room.Code)
             {
                 waitingCode = room.Code;
-                Granny_Screen("waiting", waitingCode ?? "");
+                Granny_Screen("waiting", waitingCode == null ? "" : waitingCode + "," + RulesName(rules));
             }
             return;
         }
@@ -297,6 +304,7 @@ public sealed class OnlineGame : MonoBehaviour
         {
             room.Sample(out var a, out var b, out float blend);
             guest.Render(a, b, blend);
+            while (room.TakeEvent(out RoundEvent item)) game.Director.Play(item);
             purpleWins = a.purpleWins;
             yellowWins = a.yellowWins;
             teamMask = a.mask;
@@ -312,7 +320,7 @@ public sealed class OnlineGame : MonoBehaviour
             else if (a.phase == MatchPhase.Play) keys = guestInput.Poll();
             else if (a.phase == MatchPhase.Title)
             {
-                if (Input.anyKeyDown || action == "start") request = "Start";
+                if ((game.Rules == GameRules.Extended ? Input.GetKeyDown(KeyCode.Space) : Input.anyKeyDown) || action == "start") request = "Start";
             }
             else if (Input.GetKeyDown(KeyCode.Space) || action == "restart") request = "Restart";
             room.SendInput(keys, request);
@@ -332,11 +340,16 @@ public sealed class OnlineGame : MonoBehaviour
                 if (phase == MatchPhase.YellowWon) yellowWins++;
             }
             string view = phase == MatchPhase.Title ? "title" : phase == MatchPhase.Play ? "play" : "win";
-            if (local) Granny_Screen("local", view);
+            int won = phase == MatchPhase.PurpleWon ? 1 : phase == MatchPhase.YellowWon ? 2 : 0;
+            string extra = game.Rules == GameRules.Extended
+                ? ",extended," + won + "," + (bot.HasValue ? "bot" : teams.HasValue ? "team" : "duel")
+                : "";
+            if (local) Granny_Screen("local", view + extra);
             // vs Bot reuses the online views: P1's pad only, Leave, and the score.
             // A team player's pad is their side's; "0" shows none until they pick one.
             else Granny_Screen(view, (teams.HasValue ? seat == TeamRoster.Free ? "0" : TeamRoster.TeamOf(seat).ToString() :
-                bot.HasValue || room.IsHost ? "1" : "2") + "," + purpleWins + "," + yellowWins);
+                bot.HasValue || room.IsHost ? "1" : "2") + "," + purpleWins + "," + yellowWins +
+                (extra.Length != 0 ? extra : room == null ? "" : "," + RulesName(game.Rules)));
             teamInfo = null;
         }
         if (teams.HasValue)
@@ -354,7 +367,7 @@ public sealed class OnlineGame : MonoBehaviour
         room = null;
         Application.runInBackground = background;
         Simulate = false;
-        if (!started) { ShowMenu(message); return; }
+        if (!started && !teams.HasValue) { ShowMenu(message); return; }
 
         // Restore every original component, pool and coroutine on both sides.
         notice = message;

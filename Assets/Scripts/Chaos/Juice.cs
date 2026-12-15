@@ -81,6 +81,11 @@ namespace GrannyChaos
         private AudioSource audioSrc;
         private Camera cam;
         private Vector3 camBase;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern int Granny_ReducedMotion();
+#endif
+        private bool reduced;
         private float shake;
         private float hitStopUntil;
         private float volume = 0.8f;
@@ -143,6 +148,7 @@ namespace GrannyChaos
             f.color = color;
             f.size = size;
             f.life = 1.4f;
+            if (texts.Count >= 2) texts.RemoveAt(0);
             texts.Add(f);
         }
 
@@ -302,6 +308,9 @@ namespace GrannyChaos
 
         private void Update()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            reduced = Granny_ReducedMotion() != 0;
+#endif
             float dtScaled = Time.deltaTime;
             for (int i = live.Count - 1; i >= 0; i--)
             {
@@ -321,7 +330,9 @@ namespace GrannyChaos
                 if (f.rot != 0f) f.t.Rotate(0f, 0f, f.rot * dt);
                 float s = Mathf.Lerp(f.grow0, f.grow1, k) * f.unit;
                 f.t.localScale = new Vector3(s, s, 1f);
-                f.sr.color = Color.Lerp(f.c0, f.c1, k);
+                Color tint = Color.Lerp(f.c0, f.c1, k);
+                if (reduced) tint.a *= 0.32f;
+                f.sr.color = tint;
             }
 
             for (int i = texts.Count - 1; i >= 0; i--)
@@ -337,7 +348,7 @@ namespace GrannyChaos
             if (shake > 0.001f)
             {
                 float m = shake * shake * 2.2f;
-                Vector2 o = Random.insideUnitCircle * m;
+                Vector2 o = Random.insideUnitCircle * (reduced ? 0f : m * 0.55f);
                 cam.transform.position = camBase + new Vector3(o.x, o.y, 0f);
                 shake = Mathf.Max(0f, shake - Time.unscaledDeltaTime * 2.4f);
             }
@@ -356,11 +367,12 @@ namespace GrannyChaos
                 FloatText f = texts[i];
                 float k = f.age / f.life;
                 Vector2 p = GuiKit.WorldToGui(cam, f.world);
-                p.y -= 90f * k;
+                p.x = Mathf.Clamp(p.x, 300f, GuiKit.VirtualWidth - 300f);
+                p.y = 100f + 50f * i;
                 float pop = k < 0.12f ? Mathf.Lerp(0.4f, 1.25f, k / 0.12f) : Mathf.Lerp(1.25f, 1f, Mathf.Clamp01((k - 0.12f) / 0.15f));
                 Color c = f.color;
                 c.a = k > 0.65f ? 1f - (k - 0.65f) / 0.35f : 1f;
-                int size = Mathf.RoundToInt(f.size * pop);
+                int size = Mathf.RoundToInt(f.size * (reduced ? 1f : pop));
                 GuiKit.Text(new Rect(p.x - 400f, p.y - size, 800f, size * 2f), f.text, size, c, TextAnchor.MiddleCenter);
             }
             GuiKit.End(old);

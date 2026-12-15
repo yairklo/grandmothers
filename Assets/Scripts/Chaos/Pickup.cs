@@ -10,6 +10,7 @@ namespace GrannyChaos
     public class Pickup : MonoBehaviour
     {
         public PowerKind Kind { get; private set; }
+        public byte Id { get; private set; } // tells the pickups in online snapshots apart
         public float Age { get; private set; }
         public float Lifetime { get; private set; }
         public float TimeLeft { get { return Lifetime - Age; } }
@@ -19,11 +20,12 @@ namespace GrannyChaos
         private bool pixelArt;
         private float phase;
 
-        public static Pickup Spawn(PowerKind kind, Vector3 position, float lifetime)
+        public static Pickup Spawn(PowerKind kind, Vector3 position, float lifetime, byte id)
         {
             GameObject go = new GameObject("Pickup_" + kind);
             go.transform.position = new Vector3(position.x, position.y, 0f);
             Pickup p = go.AddComponent<Pickup>();
+            p.Id = id;
             p.Init(kind, lifetime);
             return p;
         }
@@ -79,6 +81,13 @@ namespace GrannyChaos
             sr.sprite = sprite;
             sr.sortingOrder = order;
             return sr;
+        }
+
+        // An online guest's copy. It ages by itself, so that it blinks evenly between snapshots.
+        internal void Follow(Vector3 position, float age)
+        {
+            transform.position = position;
+            if (Mathf.Abs(Age - age) > 0.25f) Age = age;
         }
 
         private void Update()

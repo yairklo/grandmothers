@@ -58,7 +58,7 @@
           </label>
           <label>
             <input type="radio" name="rules" value="extended">
-            <span><span>Extended <b id="soon" hidden>Soon</b></span><small>Power-ups, day &amp; night, growing traffic</small></span>
+            <span>Extended<small>Power-ups, day &amp; night, growing traffic</small></span>
           </label>
         </fieldset>
       </div>
@@ -96,6 +96,12 @@
       <span id="status" aria-live="polite"></span>
       <button id="cancel">Cancel</button>
     </section>
+    <section id="round-card" role="status" hidden>
+      <strong id="outcome"></strong>
+      <span id="controls-help"></span>
+      <button type="button" id="motion" aria-pressed="false">Reduce motion</button>
+    </section>
+    <div id="room-rules" hidden></div>
     <div id="notice" role="alert" hidden></div>
     <section id="teams" aria-live="polite" hidden></section>
     <button id="advance" hidden></button>

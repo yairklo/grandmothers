@@ -111,11 +111,14 @@ internal static class Program
         CheckRules("local+x", "local", GameRules.Extended);
         CheckRules("bot:easy", "bot:easy", GameRules.Classic);
         foreach (string level in new[] { "easy", "medium", "hard" }) CheckRules("bot:" + level + "+x", "bot:" + level, GameRules.Extended);
-        // online plays Classic until snapshots carry the rest
-        CheckRules("create+x", "create", GameRules.Classic);
-        CheckRules("team:random+x", "team:random", GameRules.Classic);
-        CheckRules("team:choose+x", "team:choose", GameRules.Classic);
-        CheckRules("join:AB12", "join:AB12", GameRules.Classic);
+        foreach (string room in new[] { "create", "team:random", "team:choose" })
+        {
+            CheckRules(room, room, GameRules.Classic);
+            CheckRules(room + "+x", room, GameRules.Extended);
+        }
+        // the host decides for whoever joins
+        CheckRules("join:AB12CD", "join:AB12CD", GameRules.Classic);
+        CheckRules("join:AB12CD+x", "join:AB12CD", GameRules.Classic);
         CheckRules("leave", "leave", GameRules.Classic);
         CheckRules("+x", "", GameRules.Classic);
         CheckRules("local+X", "local+X", GameRules.Classic);

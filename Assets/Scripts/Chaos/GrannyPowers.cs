@@ -126,12 +126,6 @@ namespace GrannyChaos
                 case PowerKind.Shield:
                     shieldHitsLeft = Mathf.Max(1, director.Settings.shieldHits);
                     break;
-                case PowerKind.FreezeCurse:
-                    granny.PlayFrozen();
-                    break;
-                case PowerKind.ReverseCurse:
-                    granny.PlayConfused();
-                    break;
                 case PowerKind.WildArrowCurse:
                     wildSign = Random.value < 0.5f ? -1f : 1f;
                     wildFlipTimer = 0.4f;
@@ -209,11 +203,7 @@ namespace GrannyChaos
         private void ShieldBlocked()
         {
             shieldHitsLeft--;
-            Vector3 p = transform.position;
-            Juice.Ring(p, new Color(0.5f, 0.8f, 1f, 0.95f), 4f, 11f, 0.35f);
-            Juice.Sparkles(p, new Color(0.5f, 0.8f, 1f), 12, 16f);
-            Juice.Play(Sfx.ShieldPop(), 0.9f);
-            Juice.Shake(0.3f);
+            director.Raise(RoundEventKind.ShieldBlocked, PowerKind.Shield, 0, transform.position);
             if (shieldHitsLeft <= 0) Remove(PowerKind.Shield);
         }
 
@@ -223,13 +213,38 @@ namespace GrannyChaos
             if (!Has(PowerKind.CarBuster) && count <= 1) return;
             Transform ptr = granny.Pointer;
             Vector3 at = ptr != null ? ptr.position : transform.position;
-            Color c = Has(PowerKind.CarBuster) ? PowerColorOrange : PowerColorGreen;
-            Juice.Sparkles(at, c, count > 1 ? 10 : 6, 12f);
-            if (count > 1) Juice.Shake(0.12f);
+            director.Raise(RoundEventKind.PoweredThrow,
+                Has(PowerKind.CarBuster) ? PowerKind.CarBuster : PowerKind.SpreadShot, count, at);
         }
 
-        private static readonly Color PowerColorOrange = new Color(1f, 0.55f, 0.1f);
-        private static readonly Color PowerColorGreen = new Color(0.4f, 0.95f, 0.4f);
+        // ------------------------------------------------------------------------------------------------
+        // Online: what the host sends of her powers, and how a guest shows them
+        // ------------------------------------------------------------------------------------------------
+
+        internal void Capture(ExtendedState state, int slot)
+        {
+            foreach (PowerKind kind in active) state.powers[slot * ExtendedState.Powers + (int)kind] = Mathf.Max(0.004f, Fraction(kind));
+            state.shieldHits[slot] = Has(PowerKind.Shield) ? shieldHitsLeft : 0;
+        }
+
+        internal void Replay(ExtendedState now, ExtendedState next, int slot, float blend)
+        {
+            for (int kind = 0; kind < ExtendedState.Powers; kind++)
+            {
+                PowerKind power = (PowerKind)kind;
+                float left = now.powers[slot * ExtendedState.Powers + kind], then = next.powers[slot * ExtendedState.Powers + kind];
+                if (left <= 0f)
+                {
+                    Remove(power);
+                    continue;
+                }
+                if (then > 0f && then < left) left = Mathf.Lerp(left, then, blend); // it only goes up with a new pickup
+                if (!active.Contains(power)) active.Add(power);
+                total[power] = director.Settings.PickupFor(power).duration;
+                remaining[power] = left * total[power];
+            }
+            shieldHitsLeft = now.shieldHits[slot];
+        }
 
         // ------------------------------------------------------------------------------------------------
         // Update
@@ -237,6 +252,11 @@ namespace GrannyChaos
 
         private void Update()
         {
+            if (director.Replaying)
+            {
+                ApplyPointerTint();
+                return;
+            }
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             EndPassing(false);
 
@@ -253,7 +273,7 @@ namespace GrannyChaos
                 for (int i = 0; i < expiredScratch.Count; i++)
                 {
                     Remove(expiredScratch[i]);
-                    Juice.Play(Sfx.Expire(), 0.5f);
+                    director.Raise(RoundEventKind.PowerExpired, expiredScratch[i], director.Recipient(granny), transform.position);
                 }
             }
 
@@ -284,11 +304,11 @@ namespace GrannyChaos
                 float pulse = 1f + 0.05f * Mathf.Sin(time * 7f);
                 shieldSr.transform.position = new Vector3(p.x, p.y, 0f);
                 shieldSr.transform.localScale = Vector3.one * (6.4f * shieldUnit * pulse);
-                float low = Remaining(PowerKind.Shield) < 2f ? (Mathf.Sin(time * 22f) > 0f ? 1f : 0.3f) : 1f;
+
                 Color c;
                 if (shieldArt) c = shieldHitsLeft <= 1 ? new Color(1f, 1f, 1f, 0.55f) : Color.white; // paler on the last hit
                 else c = shieldHitsLeft <= 1 ? new Color(0.7f, 0.85f, 1f, 0.9f) : new Color(0.3f, 0.65f, 1f, 0.9f);
-                c.a *= low;
+
                 shieldSr.color = c;
             }
 
@@ -314,20 +334,28 @@ namespace GrannyChaos
                 magnetSr.color = new Color(1f, 0.3f, 0.35f, 0.35f * k);
             }
 
-            // icons over her head
-            int n = active.Count;
-            for (int i = 0; i < iconSrs.Length; i++) iconSrs[i].enabled = false;
-            float x0 = -(n - 1) * 0.9f;
-            for (int i = 0; i < n; i++)
+            // Full list in the panel. Leave the space immediately above the head for team tags.
+            int n = Mathf.Min(2, active.Count);
+            foreach (var icon in iconSrs) icon.enabled = false;
+            int shown = 0;
+            foreach (PowerKind kind in Priority)
             {
-                SpriteRenderer sr = iconSrs[(int)active[i]];
+                if (shown == n) break;
+                if (!Has(kind)) continue;
+                SpriteRenderer sr = iconSrs[(int)kind];
                 sr.enabled = true;
-                float bob = 0.2f * Mathf.Sin(time * 5f + i);
-                sr.transform.position = new Vector3(p.x + x0 + i * 1.8f, p.y + 3.7f + bob, 0f);
-                bool lowTime = Remaining(active[i]) < 2f && Mathf.Sin(time * 18f) < 0f;
-                sr.color = lowTime ? new Color(1f, 1f, 1f, 0.35f) : Color.white;
+                float y = p.y > 20f ? p.y - 4f : p.y + 5.6f;
+                sr.transform.position = new Vector3(p.x + (2 * shown - n + 1) * 0.92f, y, 0f);
+                shown++;
             }
         }
+
+        // Stable order on guests even when a snapshot reconstructs a different grant order.
+        private static readonly PowerKind[] Priority = {
+            PowerKind.FreezeCurse, PowerKind.ReverseCurse, PowerKind.WildArrowCurse,
+            PowerKind.Shield, PowerKind.CarBuster, PowerKind.SpreadShot, PowerKind.SpeedBoost,
+            PowerKind.Magnet, PowerKind.SlowMo
+        };
 
         private void ApplyPointerTint()
         {
