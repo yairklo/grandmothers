@@ -52,11 +52,8 @@ jobs:
         run: node --test Tests/GrannyPeer.test.cjs
 
   mobile:
-    name: Mobile page tests (may fail)
+    name: Mobile page tests
     runs-on: ubuntu-latest
-    # Known failure in headless Chromium: "phone fullscreen keeps both layouts usable even if orientation
-    # locking is denied". Read the log: any other failing test is a real regression.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
