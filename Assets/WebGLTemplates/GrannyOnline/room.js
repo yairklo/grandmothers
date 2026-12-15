@@ -403,7 +403,7 @@
       const card = rules === 'extended' && (phase === 'title' || phase === 'win');
       game.classList.toggle('extended-card', card);
       game.classList.toggle('extended-play', phase === 'play' && rules === 'extended');
-      const illustrated = card && phase === 'win' && mode !== 'team';
+      const illustrated = card && phase === 'win' && (winner === '1' || winner === '2') && mode !== 'team';
       game.classList.toggle('illustrated', illustrated);
       game.classList.toggle('yellow-won', illustrated && winner === '2');
       byId('purple-score').textContent = !illustrated ? '' : local ? 'Purple' : 'Purple ' + p1;
