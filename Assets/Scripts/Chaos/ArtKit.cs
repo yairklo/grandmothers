@@ -56,10 +56,26 @@ namespace GrannyChaos
         private static Dictionary<string, Sprite> sprites;
         private static readonly HashSet<string> warned = new HashSet<string>();
 
+        private static readonly Dictionary<string, Sprite[]> animations = new Dictionary<string, Sprite[]>();
+
+        internal static Sprite Frame(string clip, int frame)
+        {
+            if (!animations.TryGetValue(clip, out Sprite[] sequence))
+            {
+                sequence = new Sprite[clip.EndsWith("_throw") ? 6 : 4];
+                for (int i = 0; i < sequence.Length; i++) sequence[i] = Get(clip + "_" + i);
+                animations.Add(clip, sequence);
+            }
+            return sequence[Mathf.Clamp(frame, 0, sequence.Length - 1)];
+        }
+
         private static void Ensure()
         {
             if (sprites != null) return;
             sprites = new Dictionary<string, Sprite>();
+            foreach (string sheet in new[] { "Cues", "Controls", "Pitch" })
+                foreach (Sprite part in Resources.LoadAll<Sprite>("Art/Crossing/" + sheet))
+                    sprites[part.name] = part;
             for (int f = 0; f < Files.Length; f++)
             {
                 Sprite[] all = Resources.LoadAll<Sprite>(Folder + Files[f]);

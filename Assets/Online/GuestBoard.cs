@@ -6,6 +6,7 @@ internal sealed class GuestBoard
 {
     private readonly GameController game;
     private readonly SpriteRenderer[] shots;
+    private readonly SpriteRenderer[] trails;
     private readonly Grandmother[] players; // both scene grannies, or a team room's eight slots
 
     public GuestBoard(GameController game)
@@ -13,6 +14,7 @@ internal sealed class GuestBoard
         this.game = game;
         players = game.TeamSlots ?? game.Players;
         shots = new SpriteRenderer[WorldSnapshot.PoolSize * players.Length];
+        trails = new SpriteRenderer[shots.Length];
         foreach (var granny in players)
         {
             granny.StopAllCoroutines();
@@ -44,6 +46,7 @@ internal sealed class GuestBoard
             if (!shot.active)
             {
                 if (shots[i] != null) shots[i].enabled = false;
+                if (trails[i] != null) trails[i].enabled = false;
                 continue;
             }
             if (shots[i] == null)
@@ -60,8 +63,16 @@ internal sealed class GuestBoard
             float t = next.active ? blend : 0;
             var pos = shot.position.Towards(next.position, t);
             float angle = Mathf.LerpAngle(shot.angle, next.angle, t);
+            Vector3 previous = shots[i].transform.position;
+            bool wasVisible = shots[i].enabled;
             shots[i].enabled = true;
             shots[i].transform.SetPositionAndRotation(new Vector3(pos.x, pos.y, 0), Quaternion.Euler(0, 0, angle));
+            if (a.extended != null)
+            {
+                Vector3 delta = next.active ? new Vector3(next.position.x - shot.position.x, next.position.y - shot.position.y, 0)
+                    : wasVisible ? shots[i].transform.position - previous : Vector3.zero;
+                if (delta.sqrMagnitude > 0.0001f) BombManager.Trail(ref trails[i], shots[i].transform, delta);
+            }
         }
     }
 }

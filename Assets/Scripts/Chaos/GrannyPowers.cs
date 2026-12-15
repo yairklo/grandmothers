@@ -290,11 +290,28 @@ namespace GrannyChaos
             ApplyPointerTint();
         }
 
+        private float pitchTime;
+        private bool wasShooting;
+
+        // Read the existing animation flag on both peers. Leave shot timing and hitboxes alone.
+        private void DrawPitch()
+        {
+            if (granny.animator == null || granny.Body == null) return;
+            bool shooting = granny.animator.GetBool("isShooting");
+            if (shooting && !wasShooting) pitchTime = Time.time;
+            wasShooting = shooting;
+            if (!shooting || JuiceLayer.Reduced || granny.IsRecovering) return;
+            Sprite pose = ArtKit.Frame(granny.Id == 1 ? "purple_throw" : "yellow_throw",
+                (int)((Time.time - pitchTime) * 12f));
+            if (pose != null) granny.Body.sprite = pose;
+        }
+
         private void LateUpdate()
         {
             if (fxRoot == null) return;
             Vector3 p = transform.position;
-            float time = Time.unscaledTime;
+            DrawPitch();
+            float time = JuiceLayer.Reduced ? 0.6f : Time.unscaledTime;
 
             // shield bubble
             bool shield = Has(PowerKind.Shield);

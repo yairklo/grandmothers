@@ -29,13 +29,21 @@ namespace GrannyChaos
 
         internal int Recipient(Grandmother granny) => 1 + System.Array.IndexOf(game.Everyone, granny);
 
+        private static readonly string[] PowerClips = {
+            "buster", "guard", "fan", "jump", "pull", "clock", "thaw", "wild", "flip"
+        };
+
         private void Announce(RoundEvent item, PowerKind kind, string state)
         {
             int slot = (item.detail & 15) - 1;
             if (slot < 0 || slot >= game.Everyone.Length) return;
             string who = game.TeamSlots == null ? (slot == 0 ? "PURPLE" : "YELLOW") : TeamRoster.Name(slot);
             if (game.TeamSlots != null && game.Everyone[slot] == game.LocalTeammate) who = "YOU";
-            Juice.PopText(game.Everyone[slot].transform.position, who + " " + PowerInfo.Title(kind) + state,
+            Vector3 at = game.Everyone[slot].transform.position;
+            bool ending = item.kind == RoundEventKind.PowerExpired;
+            JuiceLayer.Cue(ending ? "expire" : (item.detail & 16) != 0 ? "renew" : "start", at, 5f);
+            if (!ending) JuiceLayer.Cue(PowerClips[(int)kind], at + Vector3.up * 2f, 3f);
+            Juice.PopText(at, who + " " + PowerInfo.Title(kind) + state,
                 slot % 2 == 0 ? TeamLabels.Purple : TeamLabels.Yellow, 32);
         }
 
@@ -56,6 +64,7 @@ namespace GrannyChaos
                 case RoundEventKind.PickupCollected:
                     Announce(item, kind, (item.detail & 16) != 0 ? " REFRESHED" : "");
                     bool curse = PowerInfo.IsCurse(kind);
+                    if (curse && item.detail != 0) JuiceLayer.Cue("transfer", at, 4f);
                     Juice.Ring(at, new Color(col.r, col.g, col.b, 0.9f), 1.5f, 9f, 0.4f);
                     Juice.Sparkles(at, col, 16, 20f);
                     Juice.Shake(curse ? 0.3f : 0.15f);
@@ -84,6 +93,7 @@ namespace GrannyChaos
                     if (item.detail > 1) Juice.Shake(0.12f);
                     break;
                 case RoundEventKind.CarExploded:
+                    JuiceLayer.Cue("blast", at, 8f);
                     Juice.Explosion(at, CarColor(GameController.CarsTypes[item.detail]), game.Cars[0].transform.localScale.x);
                     Juice.Play(s.explosionClip != null ? s.explosionClip : Sfx.Explosion(), 1f);
                     break;

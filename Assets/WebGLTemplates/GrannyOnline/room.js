@@ -351,7 +351,10 @@
         element('span', sides[2].length + ' ' + sideName(2), 'side-2'));
       return;
     }
-    if (view === 'win' && team.winner) teams.append(element('h2', sideName(team.winner) + ' team wins', 'side-' + team.winner));
+    if (view === 'win' && team.winner && team.rules === 'extended') {
+      const [, purple, yellow] = game.dataset.score.split(',');
+      teams.append(element('h2', 'Purple ' + purple + ' – ' + yellow + ' Yellow'));
+    } else if (view === 'win' && team.winner) teams.append(element('h2', sideName(team.winner) + ' team wins', 'side-' + team.winner));
     else teams.append(element('h2', 'Team room ' + team.code + ' / ' +
       (team.mode === 'choose' ? 'Choose teams' : 'Random teams')), element('p', rulesName(team.rules), 'rules'));
     const columns = element('div', '', 'sides');
@@ -399,6 +402,12 @@
       const [, rules, winner, mode] = local ? detail.split(',') : detail.split(',').slice(2);
       const card = rules === 'extended' && (phase === 'title' || phase === 'win');
       game.classList.toggle('extended-card', card);
+      game.classList.toggle('extended-play', phase === 'play' && rules === 'extended');
+      const illustrated = card && phase === 'win' && mode !== 'team';
+      game.classList.toggle('illustrated', illustrated);
+      game.classList.toggle('yellow-won', illustrated && winner === '2');
+      byId('purple-score').textContent = !illustrated ? '' : local ? 'Purple' : 'Purple ' + p1;
+      byId('yellow-score').textContent = !illustrated ? '' : local ? 'Yellow' : 'Yellow ' + p2;
       byId('round-card').hidden = !card;
       motion.hidden = byId('controls-help').hidden = phase !== 'title';
       const result = byId('outcome');
@@ -439,8 +448,7 @@
       if (view === 'title') byId('advance').textContent =
         (player === '1' ? 'P1  Purple' : 'P2  Yellow') + '  /  Start';
       if (view === 'win') byId('advance').textContent = 'P1 ' + p1 + ' - ' + p2 + ' P2  /  Continue';
-      if (card && mode === 'bot' && view === 'win')
-        byId('advance').textContent = 'You ' + p1 + ' - ' + p2 + ' Bot / Continue';
+      if (illustrated) byId('advance').textContent = 'Continue';
       renderTeams();
     },
     team(info) {

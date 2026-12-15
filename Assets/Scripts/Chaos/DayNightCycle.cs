@@ -3,98 +3,21 @@ using UnityEngine;
 
 namespace GrannyChaos
 {
-    /// <summary>
-    /// Day/night themes without any custom shader: a screen-sized tint overlay whose alpha is the "darkness",
-    /// plus additive-looking light sprites (car headlights and tail-lights, granny lanterns) drawn on top of it.
-    /// Cars drive under the overlay, grannies / thrown items / pickups are drawn above it so the game stays readable.
-    /// Only created when ChaosSettings.dayNightEnabled is on.
-    /// </summary>
+    // Extended only. Keep the network clock from night-design. Light is composited
+    // below traffic so even coincident beams cannot wash out a bumper.
     public class DayNightCycle : MonoBehaviour
     {
-        // Sorting orders. The scene uses 0..3 for the world and 10 for the "cross the road" splash.
-        private const int OverlayOrder = 4, LightOrder = 6, GrannyNightOrder = 7, PointerNightOrder = 8;
-
-        // Two headlight beams (front-left / front-right lamps) and two tail lights (rear corners) per car.
-        private class CarRig
-        {
-            public SpriteRenderer[] beams = new SpriteRenderer[2];
-            public SpriteRenderer[] tails = new SpriteRenderer[2];
-            public Transform root;
-        }
-
-        // Lamp positions in the car sprite's local space (car sprites are 180 px at PPU 20 = 9 units, pivot centred;
-        // the body is drawn slightly left of centre). Measured from the yellow lamp pixels of the original car art.
-        // The pair at the end the car is driving towards is used for headlights, the other pair for tail lights.
-        private static readonly float[] LampXBottom = { -1.97f, 1.02f };
-        private static readonly float[] LampXTop = { -1.775f, 0.825f };
-        private const float LampYBottom = -3.34f, LampYTop = 3.555f;
-
-        private Sprite beamSprite, tailSprite, lanternSprite;
-        private float beamScale, tailScale, lanternScale;
-
         private GameController game;
         private ChaosSettings s;
-        private Transform root;
-        private SpriteRenderer overlay;
-        private readonly Dictionary<Car, CarRig> rigs = new Dictionary<Car, CarRig>();
-        private readonly List<SpriteRenderer> lanterns = new List<SpriteRenderer>(); // one per granny
-        private Camera cam;
-
-        private float darkness;      // current, 0..maxDarkness
-        private float duskAmount;
-        private int roundIndex;      // counts matches since the app started (alternating-rounds mode)
-
-        // Matches the original sorting of the grannies/pointers so day looks exactly like the original game.
-        private readonly Dictionary<SpriteRenderer, int> originalOrder = new Dictionary<SpriteRenderer, int>();
-
-        public float Darkness { get { return darkness; } }
-
-        /// <summary>0 = full day, 1 = full night.</summary>
-        public float NightFactor
-        {
-            get { return s.maxDarkness <= 0.001f ? 0f : Mathf.Clamp01(darkness / s.maxDarkness); }
-        }
-
-        public string PhaseLabel { get; private set; }
-
+        private int roundIndex;
+        public float Darkness { get { return NightFactor * (s == null ? 0 : s.maxDarkness); } }
+        public float NightFactor { get; private set; }
+        public string PhaseLabel { get; private set; } = "DAY";
         internal void Init(GameController controller, ChaosSettings settings)
         {
             game = controller;
             s = settings;
         }
-
-        private void RefreshLightScales()
-        {
-            float len = Mathf.Max(1f, s.headlightBeamLength);
-            beamScale = beamSprite != null ? ArtKit.ScaleFor(beamSprite, len) : len;
-            tailScale = tailSprite != null ? ArtKit.ScaleFor(tailSprite, 1.0f) : 1.4f;
-        }
-
-        private void Awake()
-        {
-            PhaseLabel = "DAY";
-            root = new GameObject("DayNight").transform;
-            root.SetParent(transform, false);
-            overlay = MakeSr("NightOverlay", ProcArt.Square(), OverlayOrder);
-            overlay.enabled = false;
-            // Restyled pixel-art lights, or the procedural soft shapes if a sprite is missing.
-            beamSprite = ArtKit.Get(ArtKit.FxHeadlight);
-            tailSprite = ArtKit.Get(ArtKit.FxTaillight);
-            lanternSprite = ArtKit.Get(ArtKit.FxLantern);
-            lanternScale = lanternSprite != null ? ArtKit.ScaleFor(lanternSprite, 13f) : 15f;
-        }
-
-        private SpriteRenderer MakeSr(string name, Sprite sprite, int order)
-        {
-            GameObject go = new GameObject(name);
-            go.transform.SetParent(root, false);
-            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = sprite;
-            sr.sortingOrder = order;
-            return sr;
-        }
-
-        /// <summary>Call when a match begins (counts rounds for AlternatingRounds mode).</summary>
         public void OnMatchStart()
         {
             roundIndex++;
@@ -126,176 +49,210 @@ namespace GrannyChaos
         {
             if (s == null) return;
             Position = Mathf.Repeat(position, 1f);
-            float daylight = ChaosMath.Daylight(Position);
-            darkness = ChaosMath.Darkness(daylight, 0.78f, 0.22f) * s.maxDarkness;
-            duskAmount = Mathf.Pow(1f - Mathf.Abs(daylight - 0.5f) * 2f, 2f);
-            PhaseLabel = daylight > 0.78f ? "DAY" : daylight < 0.22f ? "NIGHT" : Position < 0.5f ? "DUSK" : "DAWN";
+            float t = Position;
+            NightFactor = Ease(.24f,.42f,t) * (1f-Ease(.74f,.92f,t));
+            PhaseLabel = t <= .13f || t >= .95f ? "DAY" : t < .42f ? "DUSK" : t <= .74f ? "NIGHT" : "DAWN";
         }
 
-        private void LateUpdate()
+        private static float Ease(float a,float b,float t)
         {
-            if (s == null) return;
-            if (cam == null) cam = Camera.main;
-            if (cam == null) return;
-
-            // --- overlays ------------------------------------------------------------------------------------
-            Vector3 cp = cam.transform.position;
-            float h = cam.orthographicSize * 2f + 8f;
-            float w = h * cam.aspect + 8f;
-
-            Color tint = Color.Lerp(s.nightTint, s.duskTint, duskAmount);
-            float alpha = Mathf.Max(darkness, duskAmount * s.duskStrength * (s.dayNightEnabled ? 1f : 0f));
-            overlay.enabled = alpha > 0.004f;
-            overlay.transform.position = new Vector3(cp.x, cp.y, 0f);
-            overlay.transform.localScale = new Vector3(w, h, 1f);
-            overlay.color = new Color(tint.r, tint.g, tint.b, alpha);
-
-            // --- lights --------------------------------------------------------------------------------------
-            float nightK = NightFactor;
-            float k = nightK * s.lightIntensity;
-            Color lightColor = s.headlightColor;
-            RefreshLightScales();
-            UpdateCarLights(k, lightColor);
-            UpdateGrannies(nightK, k);
+            return Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(a,b,t));
         }
 
-        private void UpdateCarLights(float k, Color lightColor)
+        private static readonly Vector2[] Sites = {
+            new Vector2(-29.9f,14.2f), new Vector2(-29.9f,-1.2f), new Vector2(-29.9f,-18.6f),
+            new Vector2(29.9f,19f), new Vector2(29.9f,-6.2f), new Vector2(29.9f,-21f),
+            new Vector2(-6.5f,3.4f), new Vector2(5.6f,3.4f), new Vector2(-6.5f,-15.5f), new Vector2(5.6f,17.5f)
+        };
+        private class Rig
         {
-            // Create rigs for new cars.
-            foreach (Car car in game.Traffic)
-                if (!rigs.ContainsKey(car)) rigs[car] = BuildRig();
+            public SpriteRenderer body,beam,shadow,trim,tail;
+        }
+        private readonly Dictionary<Car,Rig> rigs = new Dictionary<Car,Rig>();
+        private readonly Dictionary<SpriteRenderer,int> orders = new Dictionary<SpriteRenderer,int>();
+        private readonly List<Sprite> slices = new List<Sprite>();
+        private readonly List<SpriteRenderer> feet = new List<SpriteRenderer>();
+        private readonly List<SpriteRenderer> flags = new List<SpriteRenderer>();
+        private readonly SpriteRenderer[] lamps = new SpriteRenderer[10], pools = new SpriteRenderer[10],
+            glows = new SpriteRenderer[10], glints = new SpriteRenderer[16];
+        private readonly Sprite[] water = new Sprite[4], rims = new Sprite[2];
+        private SpriteRenderer west,east,sky,moon,bridge;
+        private Sprite pool,beam,shadow;
+        private Transform root;
+        private Texture2D atlas;
+        private static readonly Color Warm = new Color(1f,.73f,.30f);
+        private static readonly Color Cool = new Color(.58f,.76f,1f);
 
-            foreach (KeyValuePair<Car, CarRig> kv in rigs)
-            {
-                Car car = kv.Key;
-                CarRig rig = kv.Value;
-                bool show = car != null && k > 0.01f && car.isActiveAndEnabled && !car.IsExploded;
-                rig.root.gameObject.SetActive(show);
-                if (!show) continue;
-
-                Vector3 dir = car.Direction;
-                Transform ct = car.transform;
-                float size = ct.localScale.x;
-                bool frontIsLocalUp = Vector3.Dot(dir, ct.up) > 0f;
-                float[] frontX = frontIsLocalUp ? LampXTop : LampXBottom, rearX = frontIsLocalUp ? LampXBottom : LampXTop;
-                float frontY = frontIsLocalUp ? LampYTop : LampYBottom, rearY = frontIsLocalUp ? LampYBottom : LampYTop;
-                Quaternion beamRot = Quaternion.Euler(0f, 0f, dir.y > 0f ? 0f : 180f); // the beam art points up
-
-                Color c = lightColor;
-                c.a = (beamSprite != null ? 0.55f : 0.5f) * k;
-                Color tc = tailSprite != null ? new Color(1f, 1f, 1f, 0.9f * k) : new Color(1f, 0.12f, 0.1f, 0.7f * k);
-                for (int side = 0; side < 2; side++)
-                {
-                    Vector3 lamp = ct.TransformPoint(new Vector3(frontX[side], frontY, 0f));
-                    lamp.z = 0f;
-                    SpriteRenderer b = rig.beams[side];
-                    b.transform.rotation = beamRot;
-                    if (beamSprite != null)
-                    {
-                        // fx_headlight's apex sits below the centre of its cell: shift so the apex is on the lamp.
-                        b.transform.position = lamp + dir * (ArtKit.HeadlightApexOffset * beamScale * size);
-                        b.transform.localScale = Vector3.one * (beamScale * size);
-                    }
-                    else
-                    {
-                        b.transform.position = lamp; // procedural cone: pivot at the apex
-                        b.transform.localScale = new Vector3(0.45f * beamScale * size, beamScale * size, 1f);
-                    }
-                    b.color = c;
-
-                    Vector3 rear = ct.TransformPoint(new Vector3(rearX[side], rearY, 0f));
-                    rear.z = 0f;
-                    SpriteRenderer t = rig.tails[side];
-                    t.transform.position = rear;
-                    t.transform.localScale = Vector3.one * (tailScale * size);
-                    t.color = tc;
-                }
-            }
+        private Sprite Cut(int x,int y,int w,int h)
+        {
+            Sprite result = Sprite.Create(atlas,new Rect(x,atlas.height-y-h,w,h),new Vector2(.5f,.5f),
+                20f,0,SpriteMeshType.FullRect);
+            slices.Add(result);
+            return result;
         }
 
-        private CarRig BuildRig()
+        private SpriteRenderer Layer(string label,Sprite sprite,int order,float w,float h,float x=0,float y=0)
         {
-            CarRig r = new CarRig();
-            r.root = new GameObject("CarLights").transform;
-            r.root.SetParent(root, false);
-            for (int side = 0; side < 2; side++)
-            {
-                string n = side == 0 ? "L" : "R";
-                r.beams[side] = MakeIn(r.root, "beam" + n, beamSprite != null ? beamSprite : ProcArt.Cone());
-                r.tails[side] = MakeIn(r.root, "tail" + n, tailSprite != null ? tailSprite : ProcArt.SoftCircle());
-            }
-            return r;
-        }
-
-        private SpriteRenderer MakeIn(Transform parent, string name, Sprite sprite)
-        {
-            GameObject go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            var sr = new GameObject(label).AddComponent<SpriteRenderer>();
+            sr.transform.SetParent(root,false);
+            sr.transform.position = new Vector3(x,y,0);
+            sr.transform.localScale = new Vector3(w*20/sprite.rect.width,h*20/sprite.rect.height,1);
             sr.sprite = sprite;
-            sr.sortingOrder = LightOrder;
+            sr.sortingOrder = order;
             return sr;
         }
 
-        private void UpdateGrannies(float nightK, float k)
+        private void Awake()
         {
-            Grandmother[] everyone = game.Everyone;
-            bool night = nightK > 0.05f || overlay.color.a > 0.12f;
-
-            for (int i = 0; i < everyone.Length; i++)
+            atlas = Resources.Load<Texture2D>("Night/Dusk");
+            if (atlas == null) { Debug.LogError("Missing Night/Dusk atlas"); enabled=false; return; }
+            root = new GameObject("Twilight").transform;
+            root.SetParent(transform,false);
+            root.gameObject.SetActive(false);
+            Sprite pole=Cut(0,0,26,82),fill=Cut(102,249,4,4);
+            pool=Cut(32,0,128,128);
+            beam=Cut(160,0,128,128);
+            shadow=Cut(288,0,128,128);
+            for(int i=0;i<2;i++) rims[i]=Cut(256+90*i,128,90,90);
+            for(int i=0;i<4;i++) water[i]=Cut(i*64,128,64,116);
+            west=Layer("Sunset",Cut(0,248,96,3),3,104,62);
+            east=Layer("Sunrise",Cut(0,251,96,3),3,104,62);
+            sky=Layer("Blue hour",fill,4,104,62);
+            moon=Layer("Reflection",water[0],5,6.4f,11.6f);
+            bridge=Layer("Bridge",pool,5,15,11,-.45f,-1.3f);
+            for(int i=0;i<Sites.Length;i++)
             {
-                if (i == lanterns.Count)
+                Vector2 p=Sites[i];
+                lamps[i]=Layer("Street lamp",pole,5,1.3f,4.1f,p.x,p.y+2.05f);
+                pools[i]=Layer("Island",pool,5,9,15,p.x,p.y+.4f);
+                glows[i]=Layer("Glass",pool,5,4,4,p.x,p.y+3.15f);
+            }
+            for(int i=0;i<glints.Length;i++)
+                glints[i]=Layer("Ripple",fill,5,.2f+.2f*(i%3),.1f);
+            foreach(var sr in FindObjectsOfType<SpriteRenderer>())
+                if(sr.sprite!=null && sr.sprite.name.Contains("flag HD")) flags.Add(sr);
+        }
+
+        private static void Tint(SpriteRenderer sr,Color c,float a)
+        {
+            sr.enabled = a > .002f;
+            c.a = Mathf.Clamp01(a);
+            sr.color = c;
+        }
+        private void Raise(SpriteRenderer sr,int order)
+        {
+            if(sr==null) return;
+            if(!orders.ContainsKey(sr)) orders.Add(sr,sr.sortingOrder);
+            sr.sortingOrder=order;
+        }
+        private void LateUpdate()
+        {
+            if(s==null || game==null) return;
+            if(!s.dayNightEnabled || PhaseLabel=="DAY") { RestoreOrders(); return; }
+            if(!root.gameObject.activeSelf) root.gameObject.SetActive(true);
+            float t=Position, n=NightFactor, k=n*s.lightIntensity;
+            float evening=Ease(.13f,.25f,t)*(1-Ease(.30f,.42f,t));
+            float morning=Ease(.74f,.86f,t)*(1-Ease(.86f,.95f,t));
+            Color gold=new Color(1,.51f,.14f), rose=new Color(.89f,.25f,.38f);
+            Color sun=Color.Lerp(gold,rose,Ease(.22f,.30f,t)*(1-Ease(.80f,.87f,t)));
+            Color violet=new Color(.24f,.15f,.52f);
+            Tint(west,t<.5f?sun:violet,(evening+morning)*.47f);
+            Tint(east,t<.5f?violet:sun,(evening+morning)*.47f);
+            Tint(sky,new Color(.012f,.018f,.14f),n*Mathf.Min(.85f,s.maxDarkness*1.29f));
+            Tint(bridge,Warm,k*.19f);
+            foreach(var f in flags) Raise(f,6);
+            for(int i=0;i<Sites.Length;i++)
+            {
+                float near=1f;
+                foreach(var g in game.Everyone)
+                    if(game.InPlay(g)) near=Mathf.Min(near,Ease(1,4,Vector2.Distance(g.transform.position,Sites[i]+Vector2.up*2)));
+                float fade=Ease((i*7%10)*.032f,.97f,n);
+                Tint(lamps[i],Color.white,fade*(.25f+.75f*near));
+                Tint(pools[i],Warm,k*.49f);
+                Tint(glows[i],Warm,fade*near*.27f);
+            }
+            Water(t,n,evening,morning);
+            Traffic(k);
+            int count=0;
+            foreach(var g in game.Everyone)
+            {
+                if(!game.InPlay(g)) continue;
+                Raise(g.Body,8);
+                if(g.Pointer!=null) Raise(g.Pointer.GetComponent<SpriteRenderer>(),9);
+                if(count==feet.Count) feet.Add(Layer("Lantern",pool,5,10,9));
+                var light=feet[count++];
+                light.transform.position=g.transform.position+Vector3.down*.5f;
+                Tint(light,Warm,k*.33f);
+            }
+            for(int i=count;i<feet.Count;i++) feet[i].enabled=false;
+        }
+
+        private void Water(float t,float n,float evening,float morning)
+        {
+            float y=Mathf.Lerp(30,-30,Mathf.InverseLerp(.15f,.94f,t));
+            float away=Ease(9,12,Mathf.Abs(y+1.3f));
+            moon.sprite=water[Mathf.FloorToInt(Time.time*4)%4];
+            moon.transform.position=new Vector3(-.7f,y,0);
+            Tint(moon,Color.Lerp(Warm,Cool,n),away*(.72f*n+.45f*(evening+morning)));
+            for(int i=0;i<glints.Length;i++)
+            {
+                Vector2 site=Sites[6+i/4];
+                float v=site.y-.8f-(i%4)*.65f;
+                float wave=Mathf.Sin(Time.time*2+i*2.4f);
+                glints[i].transform.position=new Vector3(-.7f+Mathf.Sign(site.x)*(2.7f+.25f*wave),v,0);
+                Tint(glints[i],Warm,(v>2.8f || v< -5.3f)?n*(.24f+.18f*wave):0);
+            }
+        }
+
+        private void Traffic(float k)
+        {
+            foreach(Car car in game.Traffic)
+            {
+                if(car==null || rigs.ContainsKey(car)) continue;
+                rigs.Add(car,new Rig {
+                    body=car.GetComponent<SpriteRenderer>(), beam=Layer("Headlights",beam,5,5.1f,8),
+                    shadow=Layer("Contact",shadow,5,5.4f,9.2f), trim=Layer("Glass",rims[0],7,9,9),
+                    tail=Layer("Rear",pool,5,5,3.6f)
+                });
+            }
+            foreach(var pair in rigs)
+            {
+                Car c=pair.Key;
+                Rig r=pair.Value;
+                if(c==null || !c.isActiveAndEnabled || c.IsExploded || r.body==null || !r.body.enabled)
                 {
-                    lanterns.Add(MakeSr("Lantern" + i, lanternSprite != null ? lanternSprite : ProcArt.SoftCircle(), LightOrder));
-                    lanterns[i].transform.localScale = Vector3.one * lanternScale;
-                    lanterns[i].enabled = false;
-                }
-                Grandmother g = everyone[i];
-                if (!game.InPlay(g))
-                {
-                    lanterns[i].enabled = false;
+                    r.beam.enabled=r.shadow.enabled=r.trim.enabled=r.tail.enabled=false;
                     continue;
                 }
-
-                SpriteRenderer body = g.Body;
-                if (body != null) SetOrder(body, night ? GrannyNightOrder : -1);
-                Transform ptr = g.Pointer;
-                if (ptr != null)
-                {
-                    SpriteRenderer psr = ptr.GetComponent<SpriteRenderer>();
-                    if (psr != null) SetOrder(psr, night ? PointerNightOrder : -1);
-                }
-
-                lanterns[i].enabled = k > 0.01f;
-                lanterns[i].transform.position = new Vector3(g.transform.position.x, g.transform.position.y, 0f);
-                lanterns[i].color = lanternSprite != null ? new Color(1f, 1f, 1f, 0.38f * k) : new Color(1f, 0.9f, 0.65f, 0.42f * k);
+                Raise(r.body,6);
+                Transform tr=c.transform;
+                Vector3 d=c.Direction;
+                Vector3 centre=tr.TransformPoint(new Vector3(-.45f,0,0));
+                float scale=Mathf.Abs(tr.lossyScale.x);
+                r.trim.sprite=rims[Vector3.Dot(d,tr.up)>0?1:0];
+                r.trim.transform.SetPositionAndRotation(tr.position,tr.rotation);
+                r.trim.transform.localScale=tr.lossyScale*2f;
+                Tint(r.trim,Color.white,k);
+                r.shadow.transform.position=centre;
+                Tint(r.shadow,Color.black,.60f*k);
+                r.tail.transform.position=centre-d*(4.25f*scale);
+                Tint(r.tail,new Color(1,.12f,.05f),.29f*k);
+                float len=Mathf.Max(1,s.headlightBeamLength);
+                r.beam.transform.SetPositionAndRotation(centre+d*((3.75f+len*.5f)*scale),
+                    Quaternion.Euler(0,0,d.y>0?0:180));
+                r.beam.transform.localScale=new Vector3(5.1f*scale/6.4f,len*scale/6.4f,1);
+                Tint(r.beam,new Color(1,.87f,.58f)*s.headlightColor,.44f*k);
             }
         }
 
-        // order < 0 restores the sprite's original sorting order.
-        private void SetOrder(SpriteRenderer sr, int order)
-        {
-            int original;
-            if (!originalOrder.TryGetValue(sr, out original))
-            {
-                original = sr.sortingOrder;
-                originalOrder[sr] = original;
-            }
-            int want = order < 0 ? original : order;
-            if (sr.sortingOrder != want) sr.sortingOrder = want;
-        }
-
-        /// <summary>Draw every granny in her original order again (the overlay is going away).</summary>
         public void RestoreOrders()
         {
-            foreach (KeyValuePair<SpriteRenderer, int> kv in originalOrder)
-                if (kv.Key != null) kv.Key.sortingOrder = kv.Value;
+            if(root!=null && root.gameObject.activeSelf) root.gameObject.SetActive(false);
+            foreach(var pair in orders) if(pair.Key!=null) pair.Key.sortingOrder=pair.Value;
+            orders.Clear();
         }
-
-        /// <summary>Back to plain day (title screen).</summary>
-        public void ResetToDay()
-        {
-            Show(0f);
-        }
+        public void ResetToDay() { Show(0); RestoreOrders(); }
+        private void OnDisable() { RestoreOrders(); }
+        private void OnDestroy() { foreach(var slice in slices) Destroy(slice); }
     }
 }

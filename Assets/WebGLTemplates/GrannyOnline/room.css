@@ -69,6 +69,26 @@ input {
 .extended-card #teams.panel { max-height: 55%; overflow-y: auto; touch-action: pan-y; }
 #game.extended-card[data-view="win"] #teams.panel { max-height: 50%; }
 #game.extended-card[data-view="win"] #outcome { margin-top: 6%; }
+/* Cards are keyed by the winning colour, independent of this viewer's side. */
+#game.illustrated #round-card {
+  padding: 0; border: none; background: #fff9ea url(Cards.png) left bottom / 200% 200%;
+  image-rendering: pixelated;
+}
+#game.illustrated.yellow-won #round-card { background-position: right bottom; }
+#game.illustrated #outcome { position: absolute; top: 19%; width: 100%; margin: 0; font-size: 1.48em; }
+#purple-score, #yellow-score { position: absolute; top: 46%; width: 19%; font-size: 1.16em; }
+#purple-score { left: 17.4%; }
+#yellow-score { right: 17.6%; }
+#game.illustrated #advance {
+  top: 77.8%; left: 30.2%; width: 39.6%; height: 12.2%; background: transparent;
+  border: none; box-shadow: none; font-size: 1.35em;
+}
+#game.extended-play .fire {
+  background: url(Controls.png) 41.6667% 0 / 400% 400%; image-rendering: pixelated;
+  border: none; box-shadow: none;
+}
+#game.extended-play .controls[data-player="2"] .fire { background-position: 79.1667% 0; }
+#game.extended-play .fire svg { display: none; }
 /* Touch size on phones, and still above the title drawing. */
 #leave { position: absolute; top: 2%; right: 1.5%; height: max(9%, min(44px, 14%)); font-size: .85em; }
 #page-tools {

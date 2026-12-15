@@ -18,6 +18,23 @@ public class BombManager : MonoBehaviour
     private const float BustRadius = 1.3f;
     private static readonly Collider2D[] Touched = new Collider2D[16];
 
+    private SpriteRenderer streak;
+
+    internal static void Trail(ref SpriteRenderer trail, Transform shot, Vector3 velocity)
+    {
+        if (trail == null)
+        {
+            trail = new GameObject("Throw streak").AddComponent<SpriteRenderer>();
+            trail.transform.SetParent(shot, false);
+            trail.sortingOrder = NightSortingOrder - 1;
+        }
+        trail.enabled = true;
+        trail.sprite = GrannyChaos.ArtKit.Frame("trail", GrannyChaos.JuiceLayer.Reduced ? 0 : (int)(Time.time * 12) % 4);
+        if (velocity.sqrMagnitude < 0.0001f) return;
+        trail.transform.SetPositionAndRotation(shot.position - velocity.normalized * 1.7f,
+            Quaternion.Euler(0, 0, Mathf.Atan2(velocity.y, velocity.x) * Mathf.Rad2Deg));
+    }
+
     // Start is called before the first frame update
     void Start()
     {
@@ -37,6 +54,7 @@ public class BombManager : MonoBehaviour
     {
         t.position += direction * (Speed * Time.deltaTime);
         t.Rotate(Vector3.forward, 0.8f);
+        if (keepDirection) Trail(ref streak, t, direction);
         if (bustsCars) BustCars();
     }
 

@@ -64,6 +64,7 @@ namespace GrannyChaos
             public float unit; // scale per world unit of visible art (1 for procedural sprites)
             public Color c0, c1;
             public bool useUnscaled;
+            public string clip;
         }
 
         private class FloatText
@@ -86,6 +87,20 @@ namespace GrannyChaos
         private static extern int Granny_ReducedMotion();
 #endif
         private bool reduced;
+        internal static bool Reduced => Instance != null && Instance.reduced;
+
+        internal static void Cue(string clip, Vector3 position, float width)
+        {
+            if (Instance == null || Reduced) return;
+            Sprite first = ArtKit.Frame(clip, 0);
+            if (first == null) return;
+            Fx f = Instance.Make(first, position, 21);
+            f.clip = clip;
+            f.grow0 = f.grow1 = width / first.bounds.size.x;
+            f.life = f.maxLife = 0.36f;
+            f.useUnscaled = true;
+        }
+
         private float shake;
         private float hitStopUntil;
         private float volume = 0.8f;
@@ -301,6 +316,7 @@ namespace GrannyChaos
             f.grow0 = f.grow1 = 1f;
             f.unit = 1f;
             f.c0 = f.c1 = Color.white;
+            f.clip = null;
             f.useUnscaled = false;
             live.Add(f);
             return f;
@@ -325,6 +341,7 @@ namespace GrannyChaos
                     continue;
                 }
                 float k = 1f - f.life / f.maxLife;
+                if (f.clip != null) f.sr.sprite = ArtKit.Frame(f.clip, (int)(k * 4));
                 f.t.position += f.vel * dt;
                 if (f.drag > 0f) f.vel *= Mathf.Max(0f, 1f - f.drag * dt);
                 if (f.rot != 0f) f.t.Rotate(0f, 0f, f.rot * dt);

@@ -13,3 +13,10 @@ Owner approved the Astra review polish, superseding the older HANDOFF approval l
 | Lead | Release after review and CI | Compare Classic, build next only from integration target, replay on published build. Attach paired screenshots and outstanding limitations. |
 
 Baseline only: [preview](https://github.com/yairklo/grandmothers/actions/runs/49642421720) from 4f9d6fa served locally in Chromium with SwiftShader. Extended → Leave → Classic → Leave → Extended reached play, no desktop errors captured. This does not validate new C# or multiplayer.
+
+## Integration candidate · PR [#18](https://github.com/yairklo/grandmothers/pull/18)
+
+- [First CI](https://github.com/yairklo/grandmothers/actions/runs/49649579195) passed at 22eb5fe, before art. Astra [night preview](https://github.com/yairklo/grandmothers/actions/runs/49648535900) is for 6af9105 only.
+- Merged art 268390a into candidate, resolving DayNightCycle to Astra's implementation of Position/Show. Hooked Pitch, Cues, tag plates, bag buttons, result cards and Restyle replacements. Team results keep live HTML roster. Cards and Controls in template mirror the Resources PNGs. Recopy if art changes.
+- Baseline 4f9d6fa Chromium desktop, mobile emulation (844x390 Hard bot, 42s wall time, no captured exceptions), two and three browser clients with QA's local.js transport. Reached Extended play on all five clients. Observed FS.syncfs concurrent save warnings. This is not proof of deterministic parity or WebRTC connectivity.
+- Pending combined build, long-session diagnostics, full QA evidence and post-merge next. Review script-only motion reduction and score contrast on small devices.
