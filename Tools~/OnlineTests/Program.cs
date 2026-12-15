@@ -38,7 +38,7 @@ world.players[1] = new Player {
 };
 for (int i = 0; i < world.cars.Length; i++)
     world.cars[i] = new Entity { position = new Point(i, -30), sprite = i };
-for (int i = 0; i < world.shots.Length; i++)
+for (int i = 0; i < 2 * PoolSize; i++) // free-for-all: both grannies' pools
     world.shots[i] = new Entity { active = true, position = new Point(i, -i), sprite = i % 7, angle = 3 * i };
 
 string packet = world.Encode(true);
@@ -51,8 +51,8 @@ Check(player.flipped && player.recovering && player.shooting && player.pointerVi
       player.position.x == -45.4f && player.aim.y == -2 && player.angle == 357.65f &&
       Math.Abs(player.opacity - .5f) < .002f, "granny pose");
 for (int i = 0; i < frame.shots.Length; i++)
-    Check(frame.shots[i].active && frame.shots[i].position.y == -i && frame.shots[i].angle == 3 * i &&
-          frame.shots[i].sprite == i % 7, "projectile pool");
+    Check(frame.shots[i].active == i < 2 * PoolSize && (i >= 2 * PoolSize || (frame.shots[i].position.y == -i && frame.shots[i].angle == 3 * i &&
+          frame.shots[i].sprite == i % 7)), "projectile pool");
 Check(Decode(packet, 9, 7) == null && Decode(packet, 10, 6) == null, "unknown sprite");
 Check(Decode("=oops!", 10, 7) == null && Decode(packet[..^4], 10, 7) == null, "invalid or truncated data");
 world.time = float.NaN;
@@ -98,3 +98,72 @@ Check(interpolated > 3000, "smooth playback between ticks");
 buffer.Sample(2, out var last, out var held, out _);
 Check(last == held && held.time == host.time, "hold last frame on gaps");
 Console.WriteLine("PASS 62 simulated seconds at 20 Hz, interpolation at 60 Hz, wraps, wins, restart and gaps");
+
+// Team rooms: side picks with balance limits, auto-balanced seats, seat messages.
+var choose = new TeamRoster(TeamPick.Choose, n => 0);
+Check(choose.SlotOf(TeamRoster.Host) == 0 && choose.Mask == 1 && !choose.CanStart, "host starts purple");
+Check(choose.Join(1) == TeamRoster.Free && choose.Mask == 1, "choose leaves newcomers unseated");
+Check(!TeamRoster.CanPick(choose.Mask, TeamRoster.Free, TeamRoster.Purple) &&
+      choose.Pick(1, TeamRoster.Purple) == TeamRoster.Free, "no 2 v 0 pick");
+Check(choose.Pick(1, TeamRoster.Yellow) == 1 && choose.CanStart, "first yellow takes the scene's yellow granny");
+Check(choose.Pick(1, TeamRoster.Purple) == TeamRoster.Free && choose.Pick(TeamRoster.Host, TeamRoster.Yellow) == TeamRoster.Free,
+      "no switch that leaves a side two behind");
+for (int id = 2; id <= 7; id++)
+    Check(choose.Pick(id, id % 2 == 0 ? TeamRoster.Purple : TeamRoster.Yellow) == id, "alternating picks fill slots in order");
+Check(choose.Mask == 0xFF && TeamRoster.Count(choose.Mask, TeamRoster.Purple) == 4, "four a side");
+Check(!TeamRoster.CanPick(choose.Mask, TeamRoster.Free, TeamRoster.Purple) &&
+      !TeamRoster.CanPick(choose.Mask, TeamRoster.Free, TeamRoster.Yellow), "full room");
+Check(choose.Leave(3) == 3 && choose.Leave(3) == TeamRoster.Free && choose.Mask == 0xF7, "leaving frees the slot once");
+Check(choose.Pick(2, TeamRoster.Yellow) == 3 && choose.OwnerOf(2) == TeamRoster.Free, "4 v 3 lets a purple switch to yellow");
+Check(choose.Pick(2, TeamRoster.Yellow) == TeamRoster.Free, "already on that side");
+Check(TeamRoster.CanPick(0b0101, 0, TeamRoster.Yellow) && !TeamRoster.CanPick(0b0011, 0, TeamRoster.Yellow) &&
+      !TeamRoster.CanPick(0b0001, TeamRoster.Free, 3), "balance after the move");
+
+int tie = 0;
+var random = new TeamRoster(TeamPick.Random, n => tie++ % n);
+Check(random.Join(1) == 1 && random.Join(2) == 2 && random.Join(3) == 3, "smaller team first, tie to purple");
+Check(random.Join(4) == 5 && random.Join(5) == 4 && tie == 2, "the next tie goes yellow, then purple catches up");
+Check(random.Leave(2) == 2 && random.Leave(5) == 4 && random.Join(6) == 2, "mid-game joiner goes to the smaller team");
+Check(random.Join(6) == 2 && random.Pick(6, TeamRoster.Yellow) == TeamRoster.Free, "random rooms stay as assigned");
+for (int id = 7; id < 12; id++) random.Join(id);
+Check(random.Mask == 0xFF && random.Join(20) == TeamRoster.Free, "random room capacity");
+Check(TeamRoster.Name(0) == "P1" && TeamRoster.Name(7) == "Y4", "slot names");
+
+foreach (var (mode, seat) in new[] { (TeamPick.Random, 0), (TeamPick.Choose, 7), (TeamPick.Choose, TeamRoster.Free) })
+{
+    string message = TeamRoster.SeatMessage(mode, seat);
+    Check(TeamRoster.TryParseSeat(message, out var m, out int s) && m == mode && s == seat, "seat round trip " + message);
+}
+foreach (string bad in new[] { "Seat:R-1", "Seat:R8", "Seat:X1", "Seat:C", "Seat:C12", "seat:R1", "=Seat:R1" })
+    Check(!TeamRoster.TryParseSeat(bad, out _, out _), "seat validation " + bad);
+input.Clear();
+Check(input.Accept("Pick1") && input.Pick == 1 && input.Accept("Pick2") && input.Pick == 2 && !input.Accept("Pick3"), "side pick requests");
+input.BeginFrame();
+Check(input.Pick == 0 && input.Take() == GrannyButtons.None, "picks last one frame and never move");
+Console.WriteLine("PASS team picks with balance limits, auto-balance, mid-game seats and seat messages");
+
+// The largest team frame: eight grannies, every throw in flight.
+var teamWorld = new WorldSnapshot { time = 2, phase = MatchPhase.YellowWon, yellowWins = 1, mask = 0xFF };
+for (int i = 0; i < MaxPlayers; i++)
+    teamWorld.players[i] = new Player { position = new Point(i, -i), opacity = 1, flipped = i % 2 == 1 };
+for (int i = 0; i < teamWorld.cars.Length; i++)
+    teamWorld.cars[i] = new Entity { position = new Point(i, 30), sprite = i };
+for (int i = 0; i < teamWorld.shots.Length; i++)
+    teamWorld.shots[i] = new Entity { active = true, position = new Point(i / 10f, 1), sprite = i % 7, angle = i };
+string teamPacket = teamWorld.Encode(true);
+Check(teamPacket.Length <= PacketLimit, "team packet budget " + teamPacket.Length);
+var teamFrame = Decode(teamPacket, 10, 7);
+Check(teamFrame.mask == 0xFF && teamFrame.phase == MatchPhase.YellowWon, "team frame header");
+for (int i = 0; i < MaxPlayers; i++)
+    Check(teamFrame.players[i].position.x == i && teamFrame.players[i].flipped == (i % 2 == 1), "team granny " + i);
+for (int i = 0; i < teamFrame.shots.Length; i++)
+    Check(teamFrame.shots[i].active && teamFrame.shots[i].angle == i, "team throw " + i);
+
+// Empty slots carry no granny and no throws: P1 and Y3 only.
+teamWorld.mask = 0b0010_0001;
+var sparse = Decode(teamWorld.Encode(false), 10, 7);
+Check(sparse.mask == 0b0010_0001 && sparse.players[5].position.x == 5 && sparse.players[1].position.x == 0, "sparse slots");
+for (int i = 0; i < sparse.shots.Length; i++)
+    Check(sparse.shots[i].active == (i / PoolSize == 0 || i / PoolSize == 5), "throws only from occupied slots");
+Check(Decode(packet, 10, 7).mask == 3, "free-for-all frames keep slots 0 and 1");
+Console.WriteLine($"PASS 8 grannies and 120 throws in {teamPacket.Length} bytes, sparse team slots");

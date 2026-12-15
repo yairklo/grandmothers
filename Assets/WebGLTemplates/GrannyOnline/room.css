@@ -158,3 +158,34 @@ input {
 #rotate div::after { content: ""; display: block; width: 8px; height: 8px; background: #ffeb12; margin: 62px auto; }
 @keyframes turn { 0%,30% { transform: rotate(0deg); } 60%,100% { transform: rotate(-90deg); } }
 @media (orientation: portrait) { body.touch #rotate { display: flex; } }
+
+/* Team rooms: lobby and side picker, play HUD and the winning team. */
+#team-menu button { flex: 0 1 auto; }
+#teams {
+  position: absolute; z-index: 1; left: 50%; transform: translateX(-50%);
+  background: white; color: black; border: var(--line) solid #000;
+  text-align: center; font-size: .78em; line-height: 1.25;
+}
+#teams.panel { top: 43%; width: 62%; padding: .5em .8em; }
+#game[data-view="win"] #teams.panel { top: 48%; }
+#teams.hud {
+  top: 1%; display: flex; gap: 1.2em; padding: .25em .7em;
+  white-space: nowrap; pointer-events: none; font-size: .7em;
+}
+#game.with-pads #teams.hud { top: max(6px, env(safe-area-inset-top)); }
+#teams h2 { margin: 0 0 .4em; font-size: 1.25em; }
+#teams p { margin: .45em 0 0; }
+#teams .sides { display: flex; gap: 3%; }
+#teams .side { flex: 1; padding: .35em .4em; border: var(--line) solid #000; }
+#teams .side-1 { background: var(--purple); }
+#teams .side-2 { background: var(--yellow); }
+#teams h2.side-1, #teams h2.side-2 { padding: .2em; }
+#teams.hud .side-1, #teams.hud .side-2 { padding: 0 .4em; }
+#teams ol { list-style: none; margin: .3em 0 0; padding: 0; min-height: 2.5em; }
+#teams li.you { text-decoration: underline; }
+#teams button { height: 2.2em; margin-top: .35em; background: white; }
+#advance:disabled { opacity: .6; cursor: default; }
+/* Keep the start menu on one row with the extra Teams entry. */
+#menu { gap: 1.2%; }
+#menu button { padding: 0 .6em; }
+#menu input { width: 19%; }

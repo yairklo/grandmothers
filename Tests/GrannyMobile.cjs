@@ -418,3 +418,72 @@ test('iPhone fallback and home-screen assets resolve under the hosted subdirecto
     assert.deepEqual(manifest.sizes, [[192, 192], [512, 512], [180, 180]]);
     assert.equal(await page.getAttribute('meta[name="apple-mobile-web-app-capable"]', 'content'), 'yes');
 });
+
+test('team rooms: mode menu, lobby side picks, mid-game picker, HUD and the winning team', async t => {
+    const { page, screen, action, pad } = await loadTemplate(t, true);
+    const team = info => page.evaluate(i => LibraryManager.library.Granny_Team(JSON.stringify(i)),
+        { mode: 'choose', code: 'HG7UE2', picks: [], host: false, ready: true, winner: 0, ...info });
+    const visible = selector => page.locator(selector).filter({ visible: true }).count();
+    await page.tap('#team-open');
+    assert.ok(await page.isVisible('#team-menu') && !await page.isVisible('#menu'));
+    await page.tap('#team-back');
+    assert.ok(await page.isVisible('#menu') && !await page.isVisible('#team-menu'));
+    await page.tap('#team-open');
+    await page.tap('#team-choose');
+    assert.equal(await action(), 'team:choose');
+    await page.tap('#team-random');
+    assert.equal(await action(), 'team:random');
+
+    // Host lobby: Start waits for both sides.
+    await screen('title', '1,0,0');
+    assert.ok(!await page.isVisible('#team-menu'));
+    await team({ you: 0, mask: 1, picks: [2], host: true, ready: false });
+    const lobby = await page.innerText('#teams');
+    assert.match(lobby, /HG7UE2/);
+    assert.match(lobby, /Purple 1\/4/i);
+    assert.match(lobby, /Yellow 0\/4/i);
+    assert.match(lobby, /both teams/i);
+    assert.ok(await page.isDisabled('#advance'));
+    await page.tap('#advance', { force: true });
+    assert.equal(await action(), null);
+    await page.getByRole('button', { name: 'Join Yellow' }).tap();
+    assert.equal(await action(), 'pick:2');
+    await team({ you: 1, mask: 3, host: true });
+    assert.ok(!await page.isDisabled('#advance'));
+    assert.match(await page.textContent('#advance'), /Start.*Y1 Yellow/);
+    await page.tap('#advance');
+    assert.equal(await action(), 'start');
+
+    // A guest joining mid-round without a side: picker, no pad, no Continue.
+    await screen('play', '0,0,0');
+    await team({ you: -1, mask: 3, picks: [1, 2] });
+    assert.ok(!await page.isVisible('#pad'));
+    assert.match(await page.innerText('#teams'), /Pick a side/i);
+    await page.getByRole('button', { name: 'Join Purple' }).tap();
+    assert.equal(await action(), 'pick:1');
+
+    // Seated: the side's own pad and a HUD without buttons.
+    await screen('play', '1,0,0');
+    await team({ you: 2, mask: 7 });
+    assert.equal(await page.getAttribute('#teams', 'class'), 'hud');
+    assert.match(await page.innerText('#teams'), /Purple 2.*You: P2 Purple.*1 Yellow/is);
+    await checkGutters(page, false);
+    await page.tap('.controls:visible [data-key="1"]');
+    assert.equal(await pad(1), 1);
+
+    // End of round: the winning team, Continue for the host only.
+    await screen('win', '1,2,1');
+    await team({ you: 2, mask: 7, winner: 2 });
+    assert.match(await page.innerText('#teams'), /Yellow team wins/i);
+    assert.match(await page.innerText('#teams'), /Waiting for the host/i);
+    assert.equal(await visible('#advance'), 0);
+    await team({ you: 0, mask: 7, winner: 1, host: true });
+    assert.match(await page.textContent('#advance'), /Purple 2 - 1 Yellow/);
+
+    // Leaving drops the team state; free-for-all screens never show it.
+    await screen('menu');
+    assert.ok(!await page.isVisible('#teams'));
+    await screen('title', '2,0,0');
+    assert.ok(!await page.isVisible('#teams'));
+    assert.match(await page.textContent('#advance'), /P2  Yellow/);
+});

@@ -21,15 +21,22 @@
     <form id="menu" class="row" hidden>
       <button type="button" id="local">Local 2P</button>
       <button type="button" id="create" class="purple">Create room</button>
+      <button type="button" id="team-open">Teams</button>
       <input id="code" type="text" aria-label="Room code" autocomplete="off" autocapitalize="characters"
              autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="6" placeholder="CODE">
       <button id="join" class="yellow">Join</button>
     </form>
+    <section id="team-menu" class="row" aria-label="Team room" hidden>
+      <button type="button" id="team-random" class="purple">Random teams</button>
+      <button type="button" id="team-choose" class="yellow">Choose teams</button>
+      <button type="button" id="team-back">Back</button>
+    </section>
     <section id="waiting" class="row" hidden>
       <span id="status" aria-live="polite"></span>
       <button id="cancel">Cancel</button>
     </section>
     <div id="notice" role="alert" hidden></div>
+    <section id="teams" aria-live="polite" hidden></section>
     <button id="advance" hidden></button>
     <button id="leave" hidden>Leave</button>
     <div id="pad" hidden>

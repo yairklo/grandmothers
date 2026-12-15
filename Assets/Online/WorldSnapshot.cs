@@ -4,12 +4,13 @@ using System.IO;
 
 internal enum MatchPhase : byte { Title, Play, PurpleWon, YellowWon }
 
-// Fixed slots match the original game's ten lanes and two pools of 15 throws.
-// The largest frame (all 30 items in flight) fits the 512-byte PeerJS bridge.
+// Fixed slots match the original game's ten lanes and a pool of 15 throws per granny.
+// A free-for-all frame (two grannies, all 30 throws in flight) stays under 512 bytes.
+// Team rooms add up to six more grannies (slot mask); their largest frame fits PacketLimit.
 // Positions use hundredths of a world unit. The simulation never uses quantized values.
 internal sealed class WorldSnapshot
 {
-    public const int Lanes = 10, PoolSize = 15;
+    public const int Lanes = 10, PoolSize = 15, MaxPlayers = 8, PacketLimit = 2048;
 
     public struct Point
     {
@@ -43,10 +44,11 @@ internal sealed class WorldSnapshot
     public float time;
     public MatchPhase phase;
     public int purpleWins, yellowWins;
+    public int mask = 3; // occupied player slots: free-for-all uses 0 (purple) and 1 (yellow)
     public readonly float[] screens = new float[4]; // title, countdown, purple win, yellow win. -1 = hidden
-    public readonly Player[] players = new Player[2];
+    public readonly Player[] players = new Player[MaxPlayers];
     public readonly Entity[] cars = new Entity[Lanes];
-    public readonly Entity[] shots = new Entity[2 * PoolSize];
+    public readonly Entity[] shots = new Entity[MaxPlayers * PoolSize];
 
     private static void WritePoint(BinaryWriter writer, Point p)
     {
@@ -65,9 +67,12 @@ internal sealed class WorldSnapshot
         writer.Write((byte)phase);
         writer.Write(purpleWins);
         writer.Write(yellowWins);
+        writer.Write((byte)mask);
         foreach (float value in screens) writer.Write((sbyte)Math.Round(value * 100));
-        foreach (Player p in players)
+        for (int i = 0; i < players.Length; i++)
         {
+            if ((mask & (1 << i)) == 0) continue;
+            Player p = players[i];
             WritePoint(writer, p.position);
             WritePoint(writer, p.aim);
             writer.Write((ushort)Math.Round(p.angle * 100));
@@ -83,7 +88,7 @@ internal sealed class WorldSnapshot
         for (int i = 0; i < shots.Length; i++)
         {
             Entity shot = shots[i];
-            if (!shot.active) continue;
+            if (!shot.active || (mask & (1 << i / PoolSize)) == 0) continue;
             writer.Write((byte)i);
             writer.Write((byte)shot.sprite);
             WritePoint(writer, shot.position);
@@ -94,14 +99,14 @@ internal sealed class WorldSnapshot
 
     public static WorldSnapshot Decode(string packet, int carTypes, int bombTypes)
     {
-        if (packet.Length < 2 || packet.Length > 512 || (packet[0] != '!' && packet[0] != '=')) return null;
+        if (packet.Length < 2 || packet.Length > PacketLimit || (packet[0] != '!' && packet[0] != '=')) return null;
         try
         {
             using var bytes = new MemoryStream(Convert.FromBase64String(packet.Substring(1)));
             using var reader = new BinaryReader(bytes);
             var frame = new WorldSnapshot {
                 time = reader.ReadSingle(), phase = (MatchPhase)reader.ReadByte(),
-                purpleWins = reader.ReadInt32(), yellowWins = reader.ReadInt32()
+                purpleWins = reader.ReadInt32(), yellowWins = reader.ReadInt32(), mask = reader.ReadByte()
             };
             if (!(frame.time >= 0 && frame.time < 1e8f) || frame.phase > MatchPhase.YellowWon ||
                 frame.purpleWins < 0 || frame.yellowWins < 0) return null;
@@ -113,6 +118,7 @@ internal sealed class WorldSnapshot
             }
             for (int i = 0; i < frame.players.Length; i++)
             {
+                if ((frame.mask & (1 << i)) == 0) continue;
                 var p = new Player {
                     position = ReadPoint(reader), aim = ReadPoint(reader),
                     angle = reader.ReadUInt16() / 100f, opacity = reader.ReadByte() / 255f
@@ -133,7 +139,8 @@ internal sealed class WorldSnapshot
             while (bytes.Position < bytes.Length)
             {
                 int slot = reader.ReadByte(), sprite = reader.ReadByte();
-                if (slot >= frame.shots.Length || frame.shots[slot].active || sprite >= bombTypes) return null;
+                if (slot >= frame.shots.Length || (frame.mask & (1 << slot / PoolSize)) == 0 ||
+                    frame.shots[slot].active || sprite >= bombTypes) return null;
                 frame.shots[slot] = new Entity {
                     active = true, sprite = sprite, position = ReadPoint(reader), angle = reader.ReadUInt16() / 100f
                 };
