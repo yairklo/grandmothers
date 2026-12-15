@@ -8,6 +8,9 @@ internal enum MatchPhase : byte { Title, Play, PurpleWon, YellowWon }
 // A free-for-all frame (two grannies, all 30 throws in flight) stays under 512 bytes.
 // Team rooms add up to six more grannies (slot mask); their largest frame fits PacketLimit.
 // Positions use hundredths of a world unit. The simulation never uses quantized values.
+// An Extended round adds an ExtendedState. A Classic frame is as small as ever.
+// Change the room prefix in GrannyPeer.jslib with this format: pages that a browser
+// still has in its cache must not join a room they cannot read.
 internal sealed class WorldSnapshot
 {
     public const int Lanes = 10, PoolSize = 15, MaxPlayers = 8, PacketLimit = 2048;
@@ -31,6 +34,7 @@ internal sealed class WorldSnapshot
         public Point position, aim;
         public float angle, opacity;
         public bool flipped, shooting, recovering, pointerVisible, bombHit;
+        public byte character; // reserved for choosing a granny: 0 = the original one
     }
 
     public struct Entity
@@ -49,14 +53,18 @@ internal sealed class WorldSnapshot
     public readonly Player[] players = new Player[MaxPlayers];
     public readonly Entity[] cars = new Entity[Lanes];
     public readonly Entity[] shots = new Entity[MaxPlayers * PoolSize];
+    public ExtendedState extended; // null in Classic
 
-    private static void WritePoint(BinaryWriter writer, Point p)
+    // The byte that holds the phase also says what else the frame has.
+    private const int PhaseBits = 3, HasExtended = 4, HasCharacters = 8;
+
+    internal static void WritePoint(BinaryWriter writer, Point p)
     {
         writer.Write((short)Math.Round(p.x * 100));
         writer.Write((short)Math.Round(p.y * 100));
     }
 
-    private static Point ReadPoint(BinaryReader reader) =>
+    internal static Point ReadPoint(BinaryReader reader) =>
         new Point(reader.ReadInt16() / 100f, reader.ReadInt16() / 100f);
 
     public string Encode(bool transition)
@@ -64,7 +72,9 @@ internal sealed class WorldSnapshot
         using var bytes = new MemoryStream(384);
         using var writer = new BinaryWriter(bytes);
         writer.Write(time);
-        writer.Write((byte)phase);
+        bool characters = false; // one byte per player, once anyone isn't the original granny
+        for (int i = 0; i < players.Length; i++) characters |= (mask & (1 << i)) != 0 && players[i].character != 0;
+        writer.Write((byte)((int)phase | (extended != null ? HasExtended : 0) | (characters ? HasCharacters : 0)));
         writer.Write(purpleWins);
         writer.Write(yellowWins);
         writer.Write((byte)mask);
@@ -79,12 +89,14 @@ internal sealed class WorldSnapshot
             writer.Write((byte)Math.Round(p.opacity * 255));
             writer.Write((byte)((p.flipped ? 1 : 0) | (p.shooting ? 2 : 0) |
                 (p.recovering ? 4 : 0) | (p.pointerVisible ? 8 : 0) | (p.bombHit ? 16 : 0)));
+            if (characters) writer.Write(p.character);
         }
         foreach (Entity car in cars)
         {
             WritePoint(writer, car.position);
             writer.Write((byte)car.sprite);
         }
+        extended?.Write(writer, mask, time);
         for (int i = 0; i < shots.Length; i++)
         {
             Entity shot = shots[i];
@@ -104,11 +116,14 @@ internal sealed class WorldSnapshot
         {
             using var bytes = new MemoryStream(Convert.FromBase64String(packet.Substring(1)));
             using var reader = new BinaryReader(bytes);
-            var frame = new WorldSnapshot {
-                time = reader.ReadSingle(), phase = (MatchPhase)reader.ReadByte(),
-                purpleWins = reader.ReadInt32(), yellowWins = reader.ReadInt32(), mask = reader.ReadByte()
-            };
-            if (!(frame.time >= 0 && frame.time < 1e8f) || frame.phase > MatchPhase.YellowWon ||
+            var frame = new WorldSnapshot { time = reader.ReadSingle() };
+            int header = reader.ReadByte();
+            bool characters = (header & HasCharacters) != 0;
+            frame.phase = (MatchPhase)(header & PhaseBits);
+            frame.purpleWins = reader.ReadInt32();
+            frame.yellowWins = reader.ReadInt32();
+            frame.mask = reader.ReadByte();
+            if (!(frame.time >= 0 && frame.time < 1e8f) || header > (PhaseBits | HasExtended | HasCharacters) ||
                 frame.purpleWins < 0 || frame.yellowWins < 0) return null;
             for (int i = 0; i < frame.screens.Length; i++)
             {
@@ -129,12 +144,18 @@ internal sealed class WorldSnapshot
                 p.recovering = (flags & 4) != 0;
                 p.pointerVisible = (flags & 8) != 0;
                 p.bombHit = (flags & 16) != 0;
+                if (characters) p.character = reader.ReadByte();
                 frame.players[i] = p;
             }
             for (int i = 0; i < Lanes; i++)
             {
                 frame.cars[i] = new Entity { position = ReadPoint(reader), sprite = reader.ReadByte() };
                 if (frame.cars[i].sprite >= carTypes) return null;
+            }
+            if ((header & HasExtended) != 0)
+            {
+                frame.extended = ExtendedState.Read(reader, frame.mask, frame.time, carTypes);
+                if (frame.extended == null) return null;
             }
             while (bytes.Position < bytes.Length)
             {
@@ -158,8 +179,12 @@ internal sealed class SnapshotBuffer
 {
     private const float Delay = 0.055f;
     private readonly List<WorldSnapshot> frames = new List<WorldSnapshot>(8);
+    private readonly RoundEventQueue events = new RoundEventQueue();
     private float cursor;
     public bool HasFrames => frames.Count > 0;
+
+    // The next event that playback has reached. Call until it returns false.
+    public bool TakeEvent(out RoundEvent item) => events.TryTake(cursor, out item);
 
     public bool Add(string packet, int carTypes, int bombTypes)
     {
@@ -168,12 +193,13 @@ internal sealed class SnapshotBuffer
         if (HasFrames)
         {
             var last = frames[frames.Count - 1];
-            if (next.time <= last.time) return false;
+            if (next.time <= last.time || (next.extended == null) != (last.extended == null)) return false;
             if (packet[0] == '!' || last.phase != next.phase) frames.Clear();
         }
         if (!HasFrames) cursor = next.time - Delay;
         if (frames.Count == 8) frames.RemoveAt(0);
         frames.Add(next);
+        if (next.extended != null) events.Accept(next.extended);
         return true;
     }
 

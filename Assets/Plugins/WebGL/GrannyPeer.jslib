@@ -86,7 +86,7 @@ mergeInto(LibraryManager.library, {
     }
 
     function attach(channel) {
-      if (!active() || channel.label !== 'granny-v1' || channel.serialization !== 'raw') {
+      if (!active() || channel.label !== 'granny-v2' || channel.serialization !== 'raw') {
         channel.close();
         return;
       }
@@ -120,8 +120,9 @@ mergeInto(LibraryManager.library, {
       if (!active()) return;
       try {
         if (host) code = randomId(6);
-        // Different peer namespace from the prototype, same PeerJS channel.
-        var roomId = 'granny-crossing-v2-' + code;
+        // The version goes up with the snapshot format (WorldSnapshot), so that a page
+        // from a browser's cache finds no room instead of one it cannot read.
+        var roomId = 'granny-crossing-v3-' + code;
         var id = host ? roomId : 'granny-guest-' + randomId(16);
         // PeerJS Cloud signaling and PeerJS's default ICE servers.
         var peer = room.peer = new window.Peer(id, { secure: true });
@@ -132,7 +133,7 @@ mergeInto(LibraryManager.library, {
           } else {
             try {
               var channel = peer.connect(roomId, {
-                label: 'granny-v1', serialization: 'raw', reliable: true
+                label: 'granny-v2', serialization: 'raw', reliable: true
               });
               if (channel) attach(channel);
               else fail('Could not reach the host.');
@@ -149,7 +150,7 @@ mergeInto(LibraryManager.library, {
           // Signaling is no longer needed once the data channel is open.
           if (room.channel && room.channel.open) return;
           if (room.members && room.members.length && error.type !== 'unavailable-id') return;
-          if (error.type === 'peer-unavailable') fail('Room not found. Check the code.');
+          if (error.type === 'peer-unavailable') fail('Room not found. Check the code, or reload the game on both devices.');
           else if (error.type === 'unavailable-id') fail('Room code taken. Please try again.');
           else fail('Could not connect. Check your network and try again.');
         });
