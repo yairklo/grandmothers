@@ -1,5 +1,7 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using GrannyChaos;
 using UnityEngine;
 using UnityEngine.UI;
 using Random = UnityEngine.Random;
@@ -44,9 +46,18 @@ public class GameController : MonoBehaviour
     internal Grandmother[] Players => grandmothers;
     // Team rooms only: eight slots, even purple and odd yellow (see TeamRoster).
     internal Grandmother[] TeamSlots { get; private set; }
-    private Grandmother[] Everyone => TeamSlots ?? grandmothers;
+    // Every granny there is, up to eight. Use with InPlay.
+    internal Grandmother[] Everyone => TeamSlots ?? grandmothers;
     private static readonly float[] TeamOffsets = { 0, 6, -6, 12 }; // teammates start on the same island
-    internal Car[] Cars => cars;
+    internal Car[] Cars => cars; // one per lane, and all that online snapshots carry
+    // Those ten first, then the extra cars of an Extended round (inactive until they join).
+    internal List<Car> Traffic { get; } = new List<Car>(MaxCars);
+    internal float CarSpeedFactor { get; private set; } = 1;
+    internal GameRules Rules { get; private set; }
+    private ChaosDirector director; // only while Rules is Extended
+    // How fast the world runs during a Slow-Mo pickup, 1 otherwise.
+    internal float WorldSpeed => director == null ? 1 : director.SlowFactor;
+    internal bool ShowRulesHint => online == null && !isGameRunning; // no HTML menu: X switches the rules
     internal MatchPhase Phase => !isGameRunning ? MatchPhase.Title : !isGameOver ? MatchPhase.Play :
         winner == 1 ? MatchPhase.PurpleWon : MatchPhase.YellowWon;
 
@@ -74,26 +85,8 @@ public class GameController : MonoBehaviour
 
         for (int i = 0; i < MaxCars; i++)
         {
-            var curPos = carsDirections[i].Equals("up")
-                ? new Vector2(carsPos[i], -fieldLimit)
-                : new Vector2(carsPos[i], fieldLimit);
-            Quaternion carDirection = carsDirections[i].Equals("up")
-                ? Quaternion.AngleAxis(180, Vector3.right)
-                : Quaternion.identity;
-
-            GameObject temp =
-                Instantiate(Resources.Load("Car"), curPos, carDirection, carsParent.transform) as GameObject;
-            if (temp == null)
-            {
-                throw new NullReferenceException("Car Prefab Not Found!");
-            }
-
-            temp.GetComponent<SpriteRenderer>().sprite = CarsTypes[Random.Range(0, NumCarsTypes)];
-
-            cars[i] = temp.GetComponent<Car>();
-            cars[i].SetDirection(carsDirections[i]);
-            cars[i].SetDirection(carsDirections[i].Equals("up") ? Vector3.up : Vector3.down);
-            cars[i].SetId(i);
+            cars[i] = SpawnCar(i);
+            Traffic.Add(cars[i]);
         }
 
         startGameCanvas = transform.GetChild(0).gameObject;
@@ -121,6 +114,67 @@ public class GameController : MonoBehaviour
         }
     }
 
+    private Car SpawnCar(int i)
+    {
+        var curPos = carsDirections[i].Equals("up")
+            ? new Vector2(carsPos[i], -fieldLimit)
+            : new Vector2(carsPos[i], fieldLimit);
+        Quaternion carDirection = carsDirections[i].Equals("up")
+            ? Quaternion.AngleAxis(180, Vector3.right)
+            : Quaternion.identity;
+
+        GameObject temp =
+            Instantiate(Resources.Load("Car"), curPos, carDirection, carsParent.transform) as GameObject;
+        if (temp == null)
+        {
+            throw new NullReferenceException("Car Prefab Not Found!");
+        }
+
+        temp.GetComponent<SpriteRenderer>().sprite = CarsTypes[Random.Range(0, NumCarsTypes)];
+
+        Car car = temp.GetComponent<Car>();
+        car.SetDirection(carsDirections[i]);
+        car.SetDirection(carsDirections[i].Equals("up") ? Vector3.up : Vector3.down);
+        car.SetId(i);
+        return car;
+    }
+
+    // ---- Rules --------------------------------------------------------------
+
+    // Choose the rules on the title screen, before a round. Everything Extended
+    // adds belongs to its director and this scene: leaving to the menu reloads
+    // the scene, and switching back to Classic takes it all away again.
+    internal void SetRules(GameRules rules)
+    {
+        if (isGameRunning || rules == Rules) return;
+        Rules = rules;
+        if (director != null) director.Shutdown();
+        director = rules == GameRules.Extended ? ChaosDirector.Create(this) : null;
+    }
+
+    internal float LaneX(int lane) => carsPos[lane];
+
+    // One more car for a lane, inactive. The director decides when it joins.
+    internal Car SpawnExtraCar(int lane, float wrapStagger)
+    {
+        Car car = SpawnCar(lane);
+        car.WrapStagger = wrapStagger;
+        car.gameObject.SetActive(false);
+        Traffic.Add(car);
+        return car;
+    }
+
+    internal void SetTrafficSpeed(float factor) => CarSpeedFactor = factor;
+
+    // Back to the original ten cars at their own speed.
+    internal void RemoveExtraTraffic()
+    {
+        CarSpeedFactor = 1;
+        for (int i = MaxCars; i < Traffic.Count; i++) Destroy(Traffic[i].gameObject);
+        Traffic.RemoveRange(MaxCars, Traffic.Count - MaxCars);
+        foreach (Car car in Traffic) car.Restore();
+    }
+
     public float GetFieldLimit()
     {
         return fieldLimit;
@@ -130,6 +184,9 @@ public class GameController : MonoBehaviour
     {
         return longPress;
     }
+
+    // An Extended round always starts with the full pool: a fan of throws uses it up fast.
+    private bool ResetThrows => Rules == GameRules.Extended || (online != null && online.Hosting);
 
     private void Update()
     {
@@ -146,12 +203,13 @@ public class GameController : MonoBehaviour
             /*foreach (var car in cars)
                 car.EndGame();*/
             foreach (var granny in Everyone)
-                if (InPlay(granny)) granny.StartGame(online != null && online.Hosting);
+                if (InPlay(granny)) granny.StartGame(ResetThrows);
 
             StartCoroutine(FadeIn(imageStartGame));
 
             isGameRunning = false;
             isGameOver = false;
+            if (director != null) director.OnBackToTitle();
             return;
         }
 
@@ -164,6 +222,14 @@ public class GameController : MonoBehaviour
         }
         
         
+        // Editor and native builds: X on the title screen switches between Classic and Extended.
+        if (online == null && !isGameRunning && Input.GetKeyDown(KeyCode.X))
+        {
+            SetRules(Rules == GameRules.Classic ? GameRules.Extended : GameRules.Classic);
+            Debug.Log("Rules: " + Rules);
+            return; // not "any key"
+        }
+
         // A team room's lobby starts only from the host's Start button.
         bool anyKey = Input.anyKeyDown && (online == null || !online.TeamHost);
         if ((anyKey || advance) && !isGameRunning)
@@ -172,7 +238,7 @@ public class GameController : MonoBehaviour
             StartCoroutine(FadeOut(imageStartGame));
             StartCoroutine(FadeInOut(crossTheRoad));
             foreach (var granny in Everyone)
-                if (InPlay(granny)) granny.StartGame(online != null && online.Hosting);
+                if (InPlay(granny)) granny.StartGame(ResetThrows);
             /*foreach (var car in cars)
             {
                 car.gameObject.SetActive(true);
@@ -180,6 +246,7 @@ public class GameController : MonoBehaviour
             }*/
 
             isGameRunning = true;
+            if (director != null) director.OnRoundStarted();
         }
 
         // Any granny reaching her flag wins the round for her side (purple first).
@@ -193,6 +260,7 @@ public class GameController : MonoBehaviour
             /*foreach (var car in cars)
                 car.EndGame();*/
             winner = won;
+            if (director != null) director.OnRoundWon();
             StartCoroutine(FadeIn(won == 1 ? imagePlayer1Won : imagePlayer2Won));
         }
     }
@@ -249,7 +317,7 @@ public class GameController : MonoBehaviour
 
     // Editor and native builds have no HTML menu: on the title screen 1, 2 or 3
     // starts a round against an Easy, Medium or Hard bot as the yellow granny,
-    // and any other key starts a 2-player round.
+    // and any other key starts a 2-player round. X switches the rules first, see Update.
     private void ChooseDesktopOpponent()
     {
         BotLevel? level = null;

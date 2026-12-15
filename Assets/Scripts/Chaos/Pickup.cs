@@ -1,0 +1,116 @@
+using UnityEngine;
+
+namespace GrannyChaos
+{
+    /// <summary>
+    /// A power-up lying on the road. No physics: ChaosDirector checks grab distance, so no scene or prefab changes are
+    /// needed. Visuals use the restyled pixel art (pickup_base + the power's badge from pickups_sheet + a blinking
+    /// sparkle); if any of those sprites is missing the old procedural disc/ring/icon is used instead.
+    /// </summary>
+    public class Pickup : MonoBehaviour
+    {
+        public PowerKind Kind { get; private set; }
+        public float Age { get; private set; }
+        public float Lifetime { get; private set; }
+        public float TimeLeft { get { return Lifetime - Age; } }
+
+        private Transform visual;
+        private SpriteRenderer glow, disc, ring, icon, sparkle;
+        private bool pixelArt;
+        private float phase;
+
+        public static Pickup Spawn(PowerKind kind, Vector3 position, float lifetime)
+        {
+            GameObject go = new GameObject("Pickup_" + kind);
+            go.transform.position = new Vector3(position.x, position.y, 0f);
+            Pickup p = go.AddComponent<Pickup>();
+            p.Init(kind, lifetime);
+            return p;
+        }
+
+        private void Init(PowerKind kind, float lifetime)
+        {
+            Kind = kind;
+            Lifetime = lifetime;
+            phase = Random.value * 6.28f;
+            Color c = ProcArt.PowerColor(kind);
+
+            visual = new GameObject("visual").transform;
+            visual.SetParent(transform, false);
+
+            Sprite baseSprite = ArtKit.Get(ArtKit.PickupBase);
+            Sprite iconSprite = ArtKit.PickupIcon(kind);
+            pixelArt = baseSprite != null && iconSprite != null;
+            if (pixelArt)
+            {
+                // Integer-ish scales keep the pixels crisp: base 1.6x (about 3.8 world units), badge at its native 1x.
+                disc = Make("base", baseSprite, 9);
+                disc.transform.localScale = Vector3.one * 1.6f;
+                icon = Make("icon", iconSprite, 11);
+                Sprite sp = ArtKit.Get(ArtKit.SparkleSmall);
+                if (sp != null)
+                {
+                    sparkle = Make("sparkle", sp, 12);
+                    sparkle.transform.localPosition = new Vector3(1.5f, 1.5f, 0f);
+                }
+                return;
+            }
+
+            glow = Make("glow", ProcArt.SoftCircle(), 8);
+            glow.color = new Color(c.r, c.g, c.b, 0.6f);
+            glow.transform.localScale = Vector3.one * 7f;
+
+            disc = Make("disc", ProcArt.Disc(), 9);
+            disc.color = new Color(0.09f, 0.07f, 0.16f, 0.92f);
+            disc.transform.localScale = Vector3.one * 3.7f;
+
+            ring = Make("ring", ProcArt.Ring(), 10);
+            ring.color = c;
+            ring.transform.localScale = Vector3.one * 4.1f;
+
+            icon = Make("icon", ProcArt.Icon(kind, 2.7f), 11);
+        }
+
+        private SpriteRenderer Make(string name, Sprite sprite, int order)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(visual, false);
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = order;
+            return sr;
+        }
+
+        private void Update()
+        {
+            Age += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            float t = Time.unscaledTime + phase;
+
+            // pop-in with a little overshoot
+            float pop = Mathf.Clamp01(Age / 0.35f);
+            float scale = pop < 1f ? 1f + 0.35f * Mathf.Sin(pop * Mathf.PI) * (1f - pop) - (1f - pop) * 0.6f : 1f;
+            visual.localScale = Vector3.one * Mathf.Max(0.05f, scale);
+            visual.localPosition = new Vector3(0f, 0.35f * Mathf.Sin(t * 3f), 0f);
+
+            if (glow != null)
+            {
+                float pulse = 0.5f + 0.5f * Mathf.Sin(t * 4f);
+                Color gc = glow.color;
+                gc.a = 0.35f + 0.3f * pulse;
+                glow.color = gc;
+            }
+            if (sparkle != null)
+            {
+                // twinkle: on/off blink (no fades, to stay pixel-art), alternating between two corners
+                float k = Mathf.Repeat(t * 0.9f, 2f);
+                sparkle.enabled = Mathf.Repeat(k, 1f) < 0.45f;
+                sparkle.transform.localPosition = k < 1f ? new Vector3(1.5f, 1.5f, 0f) : new Vector3(-1.4f, -1.2f, 0f);
+            }
+
+            // blink in the last 3 seconds so players know it is about to vanish
+            bool vanishing = TimeLeft < 3f;
+            bool shown = !vanishing || Mathf.Sin(Age * (TimeLeft < 1.2f ? 30f : 16f)) > -0.3f;
+            visual.gameObject.SetActive(shown);
+        }
+    }
+}

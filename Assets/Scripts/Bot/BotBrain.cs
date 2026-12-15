@@ -13,6 +13,10 @@ internal sealed class BotView
     public float OriginX, OriginY; // where throws leave from (the aim arrow's pivot)
     public float AimDegrees;
     public float StepDistance, StepTime;
+    // Extended rules. Speeds in a view are what a player sees: during Slow-Mo
+    // everything moves slower, but a step is still a key press away.
+    public float WorldSpeed = 1;
+    public bool Frozen, Reversed;
     public LaneCar[] Cars = new LaneCar[16];
     public int CarCount;
     public BotTarget[] Targets = new BotTarget[8];
@@ -62,9 +66,13 @@ internal sealed class BotBrain
     private int trackedTarget = -1;
     private float trackedX, trackedY, trackedVX, trackedVY;
 
+    private bool sawReversed, pressesReversed;
+    private float reversalAt;
+
     public Action<string> Log;
     public static bool DebugTrace { get; set; } // log every walking decision (tests)
     public int Throws { get; private set; }
+    public BotNavField Nav => nav; // tests
 
     public BotBrain(BotSettings settings, BotNavField nav, int seed)
     {
@@ -121,6 +129,18 @@ internal sealed class BotBrain
             lastDecision = now;
         }
 
+        if (v.Frozen)
+        {
+            // Nothing she presses does anything. Start over once she thaws.
+            hasAim = false;
+            fireAt = dodgeAt = -1;
+            pressed = false;
+            waiting = true;
+            lastProgress = lastDecision = now;
+            nextDecision = Math.Max(nextDecision, now + Reaction());
+            return GrannyButtons.None;
+        }
+
         TrackAim(v, dt);
         int target = PickTarget(v);
         TrackTarget(v, target, dt);
@@ -129,7 +149,24 @@ internal sealed class BotBrain
         ForgetGoneShots(v);
         keys |= Dodge(v, now);
         if ((keys & ~GrannyButtons.Fire) == 0 && now >= nextDecision) keys |= Walk(v, now);
-        return keys;
+        return Confuse(v, now, keys);
+    }
+
+    // Reversed controls: press the usual keys until it notices, then the
+    // opposite ones, now and then forgetting to. When the curse ends it takes
+    // as long to switch back.
+    private GrannyButtons Confuse(BotView v, float now, GrannyButtons keys)
+    {
+        if (v.Reversed != sawReversed)
+        {
+            sawReversed = v.Reversed;
+            reversalAt = now + s.ReversalTime;
+        }
+        if (now >= reversalAt) pressesReversed = sawReversed;
+        if (!v.Reversed && !pressesReversed) return keys;
+        pressed = false; // a step the wrong way is no sign of a wall
+        bool flip = pressesReversed && (keys == GrannyButtons.None || Value() >= s.ReversalSlip);
+        return flip ? ReversedKeys.Flip(keys) : keys;
     }
 
     // ---- Crossing -------------------------------------------------------
@@ -197,7 +234,7 @@ internal sealed class BotBrain
         var body = new BotBody { Y = v.Y, HalfWidth = v.HalfWidth, HalfHeight = v.HalfHeight };
         bool inLane = BotPlanner.InLane(seen, seenCount, v.X, v.HalfWidth);
 
-        BotStep want = nav.BestMove(v.X, v.Y);
+        BotStep want = nav.BestMove(v.X, v.Y, step);
         if (want == BotStep.None)
         {
             // Cut off from the goal on the map (or at it): fall back to straight ahead.
@@ -391,7 +428,7 @@ internal sealed class BotBrain
 
         BotTarget t = v.Targets[target];
         float ax = t.X - v.OriginX, ay = t.Y - v.OriginY;
-        float flight = (float)Math.Sqrt(ax * ax + ay * ay) / ThrowSpeed * s.LeadFactor;
+        float flight = (float)Math.Sqrt(ax * ax + ay * ay) / (ThrowSpeed * v.WorldSpeed) * s.LeadFactor;
         ax += trackedVX * flight;
         ay += trackedVY * flight;
         if (ax * ax + ay * ay > s.ThrowRange * s.ThrowRange) return GrannyButtons.None;

@@ -205,7 +205,7 @@ public sealed class OnlineGame : MonoBehaviour
     {
         Advance = false;
         string action = Granny_Action();
-        if (bot.HasValue && action == "leave")
+        if ((local || bot.HasValue) && action == "leave")
         {
             Leave("");
             return;
@@ -225,16 +225,20 @@ public sealed class OnlineGame : MonoBehaviour
         if (room == null)
         {
             string botAction = Granny_BotAction(); // the menu's vs Bot entry, see GrannyBot.jslib
+            GameRules botRules = RulesCommand.Take(ref botAction);
+            GameRules rules = RulesCommand.Take(ref action); // Classic for anything online
             if (action == null && botAction != null && botAction.StartsWith("bot:") &&
                 BotSettings.TryParse(botAction.Substring(4), out BotLevel level))
             {
                 bot = level;
+                game.SetRules(botRules);
                 Begin();
                 return; // don't use the menu click as "any key"
             }
             if (action == "local")
             {
                 local = true;
+                game.SetRules(rules);
                 Begin();
                 return; // don't use the menu click as "any key"
             }
