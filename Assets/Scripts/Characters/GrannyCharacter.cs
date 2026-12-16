@@ -12,7 +12,7 @@ internal sealed class CharacterPower
 
     public const float ShoshanaPickups = 1.25f;  // good pickups last longer
     public const float ZeldaEvery = 8f, ZeldaHop = 2f; // every so many seconds, the next hop is this long
-    public const float RosaArrow = 0.75f;        // her aim arrow turns slower
+    public const float RosaArrow = 0.75f, RosaWindow = 25f; // her aim arrow slows down within so many degrees of a rival
     public const int PninaEvery = 3;             // every third throw is a pair
     public const float PninaSpread = 14f;        // degrees between the two: 7 to each side of the aim
     public const float PninaCooldown = 1.15f;
@@ -37,7 +37,7 @@ internal sealed class CharacterPower
     public void Tick(float seconds) { if (caneIn > 0) caneIn -= seconds; }
 
     public float PickupFactor => Who == GrannyCharacter.Shoshana ? ShoshanaPickups : 1;
-    public float ArrowFactor => Who == GrannyCharacter.Rosa ? RosaArrow : 1;
+    public float ArrowFactor(float degreesOff) => Who == GrannyCharacter.Rosa && degreesOff <= RosaWindow ? RosaArrow : 1;
     public float RecoveryFactor => Who == GrannyCharacter.Tzipora ? TziporaRecovery : 1;
     public float CooldownFactor => Who == GrannyCharacter.Pnina ? PninaCooldown : 1;
 

@@ -71,11 +71,22 @@ namespace GrannyChaos
             return SpreadCount > 1 || count <= 1 ? SpreadAngleFor(n, count) : (n - (count - 1) * 0.5f) * CharacterPower.PninaSpread;
         }
 
+        // How far her arrow is from pointing at the closest match among the other side's grannies.
+        private float DegreesOffRival()
+        {
+            float least = 180f;
+            Vector3 aim = granny.AimDirection;
+            foreach (Grandmother other in director.Grannies)
+                if (other.Id != granny.Id && !other.IsRecovering)
+                    least = Mathf.Min(least, Vector2.Angle(aim, other.transform.position - transform.position));
+            return least;
+        }
+
         internal bool SignReady { get { return !director.Replaying && director.InMatch && Character.Ready; } }
 
         public float PointerSpeedFactor
         {
-            get { return Has(PowerKind.WildArrowCurse) ? wildSign * director.Settings.wildArrowSpeedFactor : Character.ArrowFactor; }
+            get { return Has(PowerKind.WildArrowCurse) ? wildSign * director.Settings.wildArrowSpeedFactor : Character.Who == GrannyCharacter.Rosa ? Character.ArrowFactor(DegreesOffRival()) : 1f; }
         }
 
         /// <summary>Angle (degrees) of throw <paramref name="n"/> in a burst of <paramref name="count"/>, centred on the aim.</summary>

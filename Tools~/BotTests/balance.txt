@@ -1,2 +1,4 @@
-20
+60
 as is
+s/RosaArrow = 0.75f/RosaArrow = 0.6f/;s/PninaCooldown = 1.15f/PninaCooldown = 1.25f/;s/ShoshanaPickups = 1.25f/ShoshanaPickups = 1.5f/;s/TziporaRecovery = 0.5f/TziporaRecovery = 0.6f/
+s/RosaArrow = 0.75f/RosaArrow = 0.5f/;s/PninaCooldown = 1.15f/PninaCooldown = 1.35f/;s/ShoshanaPickups = 1.25f/ShoshanaPickups = 1.75f/;s/TziporaRecovery = 0.5f/TziporaRecovery = 0.7f/

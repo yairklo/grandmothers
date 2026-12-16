@@ -198,10 +198,10 @@ internal static class Program
             foreach (GrannyCharacter who in Enum.GetValues(typeof(GrannyCharacter)))
             {
                 var p = new CharacterPower(who);
-                Check(p.PickupFactor == (who == GrannyCharacter.Shoshana ? 1.25f : 1f) &&
-                      p.ArrowFactor == (who == GrannyCharacter.Rosa ? 0.75f : 1f) &&
-                      p.RecoveryFactor == (who == GrannyCharacter.Tzipora ? 0.5f : 1f) &&
-                      p.CooldownFactor == (who == GrannyCharacter.Pnina ? 1.15f : 1f), who + " has only her own power");
+                Check(p.PickupFactor == (who == GrannyCharacter.Shoshana ? CharacterPower.ShoshanaPickups : 1f) &&
+                      p.ArrowFactor(5f) == (who == GrannyCharacter.Rosa ? CharacterPower.RosaArrow : 1f) && p.ArrowFactor(90f) == 1f &&
+                      p.RecoveryFactor == (who == GrannyCharacter.Tzipora ? CharacterPower.TziporaRecovery : 1f) &&
+                      p.CooldownFactor == (who == GrannyCharacter.Pnina ? CharacterPower.PninaCooldown : 1f), who + " has only her own power");
                 Check(p.Ready == (who == GrannyCharacter.Mazal), who + ": only the helmet is ready from the start");
                 Check(CharacterByte.Who(CharacterByte.Pack(who, true)) == who && CharacterByte.Ready(CharacterByte.Pack(who, true)) &&
                       CharacterByte.Who(CharacterByte.Pack(who, false)) == who && !CharacterByte.Ready(CharacterByte.Pack(who, false)), who + " fits her byte");

@@ -96,7 +96,9 @@ internal sealed class Duel
         bool ready = !s.field.Held && !s.field.Down;
         if (ready)
         {
-            float turn = 150 * s.power.ArrowFactor;
+            double rival = Math.Atan2(other.field.Y - s.field.Y, other.field.X - s.field.X) * 180 / Math.PI;
+            float off = other.field.Down ? 180 : (float)Math.Abs(((s.aim - rival) % 360 + 540) % 360 - 180);
+            float turn = 150 * s.power.ArrowFactor(off);
             if (s.Has(PowerKind.WildArrowCurse))
             {
                 if ((s.wildFlip -= Dt) <= 0) { s.wild = -s.wild; s.wildFlip = .35f + Roll() * .7f; }
