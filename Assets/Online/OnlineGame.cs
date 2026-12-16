@@ -419,8 +419,9 @@ public sealed class OnlineGame : MonoBehaviour
             }
             string view = phase == MatchPhase.Title ? "title" : phase == MatchPhase.Play ? "play" : "win";
             int won = phase == MatchPhase.PurpleWon ? 1 : phase == MatchPhase.YellowWon ? 2 : 0;
-            string extra = game.Rules == GameRules.Extended
-                ? ",extended," + won + "," + (bot.HasValue ? "bot" : teams.HasValue ? "team" : "duel")
+            // Classic also needs the winning side in the local browser, only on the result screen.
+            string extra = game.Rules == GameRules.Extended || won != 0
+                ? "," + RulesName(game.Rules) + "," + won + "," + (bot.HasValue ? "bot" : teams.HasValue ? "team" : "duel")
                 : "";
             if (local) Granny_Screen("local", view + extra);
             // vs Bot reuses the online views: the player's own pad only, Leave, and the score.
