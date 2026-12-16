@@ -51,7 +51,67 @@ namespace GrannyChaos
 
         public float HopMultiplier { get { return Character.Hop(PickupHop); } }
 
-        internal void Hopped() { Character.Hopped(PickupHop); }
+        internal void Hopped()
+        {
+            bool spent = Character.Ready && Character.Who == GrannyCharacter.Zelda;
+            Character.Hopped(PickupHop);
+            if (spent && !Character.Ready) ShowCane();
+        }
+
+        private void Callout(string message)
+        {
+            Juice.PopText(transform.position, message, granny.Id == 1 ? TeamLabels.Purple : TeamLabels.Yellow, 32);
+        }
+
+        private void ShowCane()
+        {
+            Callout("ZELDA  DOUBLE HOP");
+            JuiceLayer.Cue("jump", transform.position + Vector3.up * 3f, 4f);
+        }
+
+        private void ShowPair()
+        {
+            Callout("PNINA  DOUBLE THROW");
+            Vector3 at = granny.Pointer.position;
+            JuiceLayer.Cue("fan", at + Vector3.up * 2f, 3f);
+            JuiceLayer.Cue("fan", at - Vector3.up * 2f, 3f);
+        }
+
+        private void ShowHelmet()
+        {
+            Callout("MAZAL  HELMET BLOCK");
+            JuiceLayer.Cue("blast", transform.position + Vector3.up * 2f, 4f);
+            Juice.Play(Sfx.ShieldPop(), 0.9f);
+        }
+
+        // Guests already receive readiness and recovery. A hidden sign during
+        // knockdown is not a spent charge. Remember it until she stands up.
+        private bool sawReady, wasDown, slowed;
+
+        private void CharacterFeedback()
+        {
+            if (!director.InMatch)
+            {
+                sawReady = wasDown = false;
+                return;
+            }
+            bool down = granny.IsRecovering;
+            if (wasDown && !down && granny.Character == GrannyCharacter.Tzipora)
+            {
+                Callout("TZIPORA  QUICK RECOVERY");
+                JuiceLayer.Cue("thaw", transform.position + Vector3.up * 2f, 4f);
+            }
+            wasDown = down;
+            if (!director.Replaying || down) return;
+            bool ready = granny.ShowsPowerSign;
+            if (sawReady && !ready)
+            {
+                if (granny.Character == GrannyCharacter.Zelda) ShowCane();
+                if (granny.Character == GrannyCharacter.Pnina) ShowPair();
+                if (granny.Character == GrannyCharacter.Mazal) ShowHelmet();
+            }
+            sawReady = ready;
+        }
 
         internal float PickupHop
         {
@@ -183,6 +243,7 @@ namespace GrannyChaos
             active.Clear();
             shieldHitsLeft = 0;
             if (granny != null) Character.Reset(granny.Character); // a round begins or ends
+            sawReady = wasDown = false;
             ApplyPointerTint();
         }
 
@@ -201,7 +262,7 @@ namespace GrannyChaos
                 passing.Add(new PassingCar { collider = carCollider, until = Time.time + 1.2f });
             }
             if (shield) ShieldBlocked();
-            else director.Raise(RoundEventKind.ShieldBlocked, PowerKind.Shield, 0, transform.position);
+            else ShowHelmet();
             return true;
         }
 
@@ -250,6 +311,7 @@ namespace GrannyChaos
         /// <summary>Called by Grandmother right after a throw. Gives powered-up throws a little kick.</summary>
         public void OnFired(int count)
         {
+            if (count == 2 && SpreadCount == 1 && Character.Who == GrannyCharacter.Pnina) ShowPair();
             if (count > 0) Character.Threw(SpreadCount);
             if (!Has(PowerKind.CarBuster) && count <= 1) return;
             Transform ptr = granny.Pointer;
@@ -353,6 +415,7 @@ namespace GrannyChaos
         private void LateUpdate()
         {
             if (fxRoot == null) return;
+            CharacterFeedback();
             Vector3 p = transform.position;
             DrawPitch();
             float time = JuiceLayer.Reduced ? 0.6f : Time.unscaledTime;
@@ -433,6 +496,15 @@ namespace GrannyChaos
             if (Has(PowerKind.CarBuster)) c = new Color(1f, 0.5f, 0.2f);
             else if (Has(PowerKind.SpreadShot)) c = new Color(0.6f, 1f, 0.6f);
             else if (Has(PowerKind.WildArrowCurse)) c = new Color(1f, 0.45f, 0.95f);
+            // Same angle test on the interpolated guest pose. Keep curse priority.
+            bool slow = director.InMatch && granny.Character == GrannyCharacter.Rosa && !granny.IsRecovering &&
+                !Has(PowerKind.WildArrowCurse) && PointerSpeedFactor < 1f;
+            if (slow)
+            {
+                c = new Color(0.15f, 1f, 1f);
+                if (!slowed) JuiceLayer.Cue("clock", granny.Pointer.position, 2.5f);
+            }
+            slowed = slow;
             sr.color = c;
         }
 

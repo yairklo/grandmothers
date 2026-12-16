@@ -1327,3 +1327,23 @@ test('pickers: portraits load, stand still on request and have names for screen 
     await group.getByRole('radio', { name: 'Tzipora', checked: true }).waitFor();
     assert.equal(await group.getByRole('radio').count(), 6);
 });
+
+test('win portraits follow the confirmed cast, side and occupied team slots', async t => {
+    const { page, screen } = await loadTemplate(t, true);
+    const names = () => page.locator('.winners .portrait:visible').evaluateAll(nodes =>
+        nodes.map(node => node.getAttribute('aria-label')));
+    await screen('local', 'win,classic,1,duel');
+    await page.evaluate(() => GrannyUI.characters('4,2,1,-1,5,3,0,-1'));
+    assert.deepEqual(await names(), ['Purple Mazal']);
+    for (const mode of ['bot', 'duel']) {
+        await screen('win', '1,0,1,extended,2,' + mode);
+        assert.deepEqual(await names(), ['Yellow Rosa']);
+    }
+    await screen('win', '1,1,0,extended,1,team');
+    await page.evaluate(() => GrannyUI.team(JSON.stringify({
+        mode: 'random', rules: 'extended', you: 0, picks: [], mask: 119, winner: 1, host: true, ready: true
+    })));
+    assert.deepEqual(await names(), ['Purple Mazal', 'Purple Zelda', 'Purple Tzipora', 'Purple Shoshana']);
+    await screen('menu');
+    assert.deepEqual(await names(), []);
+});

@@ -45,6 +45,11 @@ namespace GrannyChaos
                 JuiceLayer.Cue("transfer", new Vector3(item.position.x, item.position.y, 0), 3.2f, at);
             JuiceLayer.Cue(ending ? "expire" : (item.detail & 16) != 0 ? "renew" : "start", at, 5f);
             if (!ending) JuiceLayer.Cue(PowerClips[(int)kind], at + Vector3.up * 2f, 3f);
+            if (!ending && !PowerInfo.IsCurse(kind) && game.Everyone[slot].Character == GrannyCharacter.Shoshana)
+            {
+                state += " +50% TIME";
+                JuiceLayer.Cue("clock", at + Vector3.up * 5f, 3.5f);
+            }
             Juice.PopText(at, who + " " + PowerInfo.Title(kind) + state,
                 slot % 2 == 0 ? TeamLabels.Purple : TeamLabels.Yellow, 32);
         }
