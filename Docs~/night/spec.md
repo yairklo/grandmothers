@@ -55,7 +55,7 @@ Resulting colours on screen (road 6d6e72, grass 8dc73f, river 1576c5 by day):
 | .87 | 625a77 / 7d636d | 779b48 / a3b141 | 1e65bd |
 
 Car paint extras (all 0 by day, night value first, then rose / dusk / before dawn / dawn):
-- `lift` .05,.10,.10 / .02,.04,.04 / .04,.08,.08 / .03,.06,.06 / 0. Before the multiply: `c += max(c.r,c.g,c.b) * lift`. Black outlines stay black.
+- `lift` .05,.10,.10 / .04,.08,.08 / .04,.08,.08 / .04,.09,.09 / .03,.07,.07. Before the multiply: `c += max(c.r,c.g,c.b) * lift`. Black outlines stay black.
 - `window_k` .95 / .6 / .95 / .8 / .3, colour ffc45c, shine fff0be
 - `lamp_k` 1 / .6 / 1 / 1 / .3, front fffad6, rear ff3028
 - `rim_k` .85 / .2 / .6 / .6 / 0, colour 8cb0ff / ffaaa0 / f096c8 / ffaabe
