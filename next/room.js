@@ -1,8 +1,5 @@
 (function () {
   'use strict';
-  // Online and team rooms cannot run the Extended rules yet. Until this is true
-  // the menu shows Extended there as "Soon", and their commands stay Classic.
-  const EXTENDED_ONLINE = false;
   const byId = id => document.getElementById(id);
   const game = byId('game');
   const teams = byId('teams');
@@ -28,6 +25,7 @@
   let usingKeyboard = false;
   let action = null;
   let botAction = null; // the vs Bot choice, which Unity reads with Granny_BotAction
+  let roomTag = ''; // the rules to show on the waiting and title screens of a room
   let team = null; // team room state from Unity, see renderTeams
   const pad = byId('pad');
   const first = pad.querySelector('.controls');
@@ -42,19 +40,44 @@
     queues[1].length = queues[2].length = 0;
   }
 
+  const motion = byId('motion');
+  let reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  try {
+    const saved = localStorage.getItem('granny-crossing.motion');
+    if (saved !== null) reduced = saved === 'reduce';
+  } catch { /* Private storage */ }
+  function showMotion() {
+    motion.setAttribute('aria-pressed', String(reduced));
+    motion.textContent = 'Reduce motion: ' + (reduced ? 'on' : 'off');
+  }
+  motion.onclick = () => {
+    reduced = !reduced;
+    showMotion();
+    try { localStorage.setItem('granny-crossing.motion', reduced ? 'reduce' : 'full'); } catch {}
+  };
+  showMotion();
+
   function updateControls() {
     const mobile = !desktop && !fine.matches && !hover.matches && (coarse.matches || mobileHint || iPad);
     const phase = game.dataset.view;
     const enabled = manual ?? (mobile && !usingKeyboard);
     // A team player without a side yet has no pad.
     const show = enabled && landscape.matches && phase === 'play' && game.dataset.player !== '0';
+    const side = game.dataset.player;
+    game.classList.toggle('touch-card', enabled && phase === 'title' &&
+      game.classList.contains('extended-card') && ['duel', 'bot'].includes(game.dataset.match));
+    byId('controls-help').textContent = enabled
+      ? 'Tap arrows to hop • Tap the bag to throw'
+      : side === '1' ? 'WASD to hop • G to throw'
+      : side === '2' ? 'Arrows to hop • L to throw'
+      : 'Purple: WASD + G • Yellow: Arrows + L';
     toggle.setAttribute('aria-pressed', String(enabled));
     toggle.title = enabled ? 'Hide touch controls' : 'Show touch controls';
     document.body.classList.toggle('touch', mobile);
     game.classList.toggle('with-pads', show);
     pad.hidden = !show;
     if (!show) clearPads();
-    byId('advance').hidden = (pad.classList.contains('dual') && !(manual ?? mobile)) ||
+    byId('advance').hidden = (!game.classList.contains('extended-card') && pad.classList.contains('dual') && !(manual ?? mobile)) ||
       (phase !== 'title' && phase !== 'win') || (team !== null && !team.host);
   }
 
@@ -124,9 +147,7 @@
     } catch { /* Keep the choice for this page. */ }
   }
 
-  const extendedIn = mode => EXTENDED_ONLINE || mode === 'local' || mode === 'bot';
-  const withRules = command =>
-    command + (ruleset === 'extended' && extendedIn(menu.dataset.step) ? '+x' : '');
+  const withRules = command => command + (ruleset === 'extended' ? '+x' : '');
 
   // step is 'home' or a mode.
   function showStep(step) {
@@ -137,12 +158,7 @@
     if (!mode) return;
     byId('menu-mode').textContent = mode.title;
     byId('menu-hint').textContent = mode.hint;
-    const extended = extendedIn(step);
-    byId('soon').hidden = extended;
-    for (const rule of rules) {
-      rule.disabled = rule.value === 'extended' && !extended;
-      rule.checked = rule.value === (extended ? ruleset : 'classic');
-    }
+    for (const rule of rules) rule.checked = rule.value === ruleset;
     for (const level of menu.querySelectorAll('[data-bot]'))
       level.classList.toggle('yellow', level.dataset.bot === botLevel);
   }
@@ -304,6 +320,7 @@
     if (event.target !== code) event.preventDefault();
   });
 
+  const rulesName = name => name === 'extended' ? 'Extended rules' : 'Classic rules';
   const sideName = side => side === 1 ? 'Purple' : 'Yellow';
   const slotName = slot => (slot % 2 ? 'Y' : 'P') + (Math.floor(slot / 2) + 1);
 
@@ -319,7 +336,11 @@
   function renderTeams() {
     const view = game.dataset.view;
     const shown = team !== null && (view === 'title' || view === 'play' || view === 'win');
+    byId('room-rules').textContent = rulesName(roomTag);
+    byId('room-rules').hidden = shown || !roomTag; // the team panel names them itself
     game.classList.toggle('teams', shown);
+    game.classList.toggle('lobby-card', shown && team.rules === 'extended' &&
+      view === 'title' && game.dataset.match === 'team');
     teams.hidden = !shown;
     teams.replaceChildren();
     if (!shown) return;
@@ -329,14 +350,18 @@
     const you = team.you >= 0 ? slotName(team.you) + ' ' + sideName(team.you % 2 ? 2 : 1) : 'no side yet';
     const hud = view === 'play' && team.you >= 0;
     teams.className = hud ? 'hud' : 'panel';
+    teams.classList.toggle('guest', !team.host && game.classList.contains('lobby-card'));
     if (hud) {
       teams.append(element('span', sideName(1) + ' ' + sides[1].length, 'side-1'), element('span', 'You: ' + you),
         element('span', sides[2].length + ' ' + sideName(2), 'side-2'));
       return;
     }
-    if (view === 'win' && team.winner) teams.append(element('h2', sideName(team.winner) + ' team wins', 'side-' + team.winner));
+    if (view === 'win' && team.winner && team.rules === 'extended') {
+      const [, purple, yellow] = game.dataset.score.split(',');
+      teams.append(element('h2', 'Purple ' + purple + ' – ' + yellow + ' Yellow'));
+    } else if (view === 'win' && team.winner) teams.append(element('h2', sideName(team.winner) + ' team wins', 'side-' + team.winner));
     else teams.append(element('h2', 'Team room ' + team.code + ' / ' +
-      (team.mode === 'choose' ? 'Choose teams' : 'Random teams')));
+      (team.mode === 'choose' ? 'Choose teams' : 'Random teams')), element('p', rulesName(team.rules), 'rules'));
     const columns = element('div', '', 'sides');
     for (const side of [1, 2]) {
       const column = element('div', '', 'side side-' + side);
@@ -357,12 +382,17 @@
     teams.append(columns);
     let status = '';
     if (team.you < 0) status = 'Pick a side to join';
+    else if (!team.host && game.classList.contains('lobby-card')) status = 'Waiting for host';
     else if (!team.host) status = view === 'win' ? 'Waiting for the host to continue' : 'Waiting for the host to start';
     else if (view === 'title' && !team.ready) status = 'Waiting for players on both teams';
     if (status) teams.append(element('p', status));
     const button = byId('advance');
     button.disabled = team.host && view === 'title' && !team.ready;
     if (team.host && view === 'title') button.textContent = 'Start  /  You: ' + you;
+    if (game.classList.contains('lobby-card')) {
+      teams.querySelector('h2').textContent = 'Room ' + team.code;
+      if (team.host) button.textContent = 'Start room';
+    }
     if (team.host && view === 'win') {
       const [, p1, p2] = (game.dataset.score || '').split(',');
       button.textContent = sideName(1) + ' ' + p1 + ' - ' + p2 + ' ' + sideName(2) + '  /  Continue';
@@ -370,13 +400,37 @@
   }
 
   window.GrannyUI = {
+    reducedMotion() { return reduced; },
     bot() { const result = botAction; botAction = null; return result; },
     action() { const result = action; action = null; return result; },
     pad(player) { return queues[player].shift() || 0; },
     screen(view, detail) {
-      const [player, p1, p2] = detail.split(',');
+      // A room's title, play and win screens also name its rules.
+      const [player, p1, p2, roomRules] = detail.split(',');
       const local = view === 'local';
-      const phase = local ? detail : view;
+      const phase = local ? player : view;
+      const [rules, winner, mode] = detail.split(',').slice(local ? 1 : 3);
+      const card = rules === 'extended' && (phase === 'title' || phase === 'win');
+      game.dataset.match = card ? mode || '' : '';
+      game.classList.toggle('extended-card', card);
+      game.classList.toggle('extended-play', phase === 'play' && rules === 'extended');
+      const illustrated = card && phase === 'win' && (winner === '1' || winner === '2') && mode !== 'team';
+      game.classList.toggle('illustrated', illustrated);
+      game.classList.toggle('yellow-won', illustrated && winner === '2');
+      byId('purple-score').textContent = !illustrated ? '' : local ? 'Purple' : 'Purple ' + p1;
+      byId('yellow-score').textContent = !illustrated ? '' : local ? 'Yellow' : 'Yellow ' + p2;
+      byId('round-card').hidden = !card;
+      motion.hidden = byId('controls-help').hidden = phase !== 'title';
+      const result = byId('outcome');
+      result.textContent = '';
+      if (card && phase === 'title') {
+        result.textContent = mode === 'bot' ? 'You: Purple • Bot: Yellow' : 'Reach the far flag first';
+      } else if (card && (winner === '1' || winner === '2')) {
+        const side = sideName(Number(winner));
+        result.textContent = local || player === '0' ? side + ' wins'
+          : (mode === 'team' ? 'Your team' : 'You') + (player === winner ? ' won' : ' lost') +
+            ' • ' + (mode === 'bot' && winner === '2' ? 'Bot (Yellow)' : side) + ' wins';
+      }
       const online = view === 'play' || view === 'title' || view === 'win';
       clearPads();
       action = botAction = null;
@@ -397,11 +451,15 @@
         showStep('home');
         followLink();
       }
-      if (view === 'waiting') byId('status').textContent = detail ? 'Room code  ' + detail : 'Connecting...';
+      // A host waits with "CODE,rules". A guest hears the rules once connected.
+      const [roomCode, hostRules] = view === 'waiting' ? detail.split(',') : [];
+      if (view === 'waiting') byId('status').textContent = roomCode ? 'Room code  ' + roomCode : 'Connecting...';
+      roomTag = hostRules || (view === 'title' ? roomRules : '') || '';
       if (local) byId('advance').textContent = phase === 'title' ? 'Start' : 'Continue';
-      if (view === 'title') byId('advance').textContent =
+      if (view === 'title') byId('advance').textContent = mode === 'bot' ? 'Start' :
         (player === '1' ? 'P1  Purple' : 'P2  Yellow') + '  /  Start';
       if (view === 'win') byId('advance').textContent = 'P1 ' + p1 + ' - ' + p2 + ' P2  /  Continue';
+      if (illustrated) byId('advance').textContent = 'Continue';
       renderTeams();
     },
     team(info) {
