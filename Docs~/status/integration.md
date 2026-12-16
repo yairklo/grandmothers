@@ -28,3 +28,9 @@ Baseline only: [preview](https://github.com/yairklo/grandmothers/actions/runs/49
 - [CI](https://github.com/yairklo/grandmothers/actions/runs/49650608148) and [preview](https://github.com/yairklo/grandmothers/actions/runs/49650650421) green for 2aef682. Two clients reached play in that build. New candidate incorporates Astra 17e60a2, synchronizes reflection phase, marks local player and connects curse origin to recipient. Needs fresh checks.
 - Paired peak model compares simultaneous Turbo/Slow and Freeze/Reverse schedules with no powers on both sides. Diagnostic only. No balance changes.
 - Build next from the approved branch by starting the merge commit subject with `[build-next] ` after the build queue is clear. Other pushes skip the job. Manual next restricted to the same branch. Preview label path unchanged.
+
+### Stress report / [CI job 153200036529](https://github.com/yairklo/grandmothers/actions/runs/49731991909/job/153200036529)
+
+FieldSim, idle opponent. Build-up finished 60/60 within 600 s. Constant peak finished 2/20 Easy, 3/20 Medium and 17/20 Hard. In a separate paired run at peak, 10/24 finished unassisted and 24/24 with scheduled overlapping Turbo + Slow and Freeze + Reverse. Four seeds per skill and side. These are completion counts, not competitive win rates. Repeat with real pickup opportunities and human opponents before considering tuning. No rule or tuning change.
+
+Snapshot tests passed across event counter wrap, late join, stalls and up to four consecutive missed frames per five. Extreme packet 1993/2048 characters. Browser playback on 2aef682 reached day, night and extra traffic with two clients. Timing of captures differs by client. Visible ReadPixels and FS.syncfs warnings in Chromium software rendering. No assumption of 20 updates per second.

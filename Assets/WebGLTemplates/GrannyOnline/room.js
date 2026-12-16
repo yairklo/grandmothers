@@ -399,7 +399,7 @@
       const [player, p1, p2, roomRules] = detail.split(',');
       const local = view === 'local';
       const phase = local ? player : view;
-      const [, rules, winner, mode] = local ? detail.split(',') : detail.split(',').slice(2);
+      const [rules, winner, mode] = detail.split(',').slice(local ? 1 : 3);
       const card = rules === 'extended' && (phase === 'title' || phase === 'win');
       game.classList.toggle('extended-card', card);
       game.classList.toggle('extended-play', phase === 'play' && rules === 'extended');
@@ -445,7 +445,7 @@
       if (view === 'waiting') byId('status').textContent = roomCode ? 'Room code  ' + roomCode : 'Connecting...';
       roomTag = hostRules || (view === 'title' ? roomRules : '') || '';
       if (local) byId('advance').textContent = phase === 'title' ? 'Start' : 'Continue';
-      if (view === 'title') byId('advance').textContent =
+      if (view === 'title') byId('advance').textContent = mode === 'bot' ? 'Start' :
         (player === '1' ? 'P1  Purple' : 'P2  Yellow') + '  /  Start';
       if (view === 'win') byId('advance').textContent = 'P1 ' + p1 + ' - ' + p2 + ' P2  /  Continue';
       if (illustrated) byId('advance').textContent = 'Continue';

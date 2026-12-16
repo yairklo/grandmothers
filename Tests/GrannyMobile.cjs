@@ -51,7 +51,7 @@ async function loadTemplate(t, touch, { isMobile = touch, userAgent, pointers } 
                 '\nwindow.showMenu = text => { LibraryManager.library.Granny_Screen("menu", text); LibraryManager.library.Granny_BotMenu(); };' +
                 '\nwindow.createUnityInstance = async () => showMenu("");'
         });
-        if (/^\/online\/(room\.(js|css)|manifest\.webmanifest|(apple-touch-icon|icon-192|icon-512)\.png)$/.test(path))
+        if (/^\/online\/(room\.(js|css)|manifest\.webmanifest|(apple-touch-icon|icon-192|icon-512|Controls|Cards)\.png)$/.test(path))
             return route.fulfill({ path: join(root, path.slice('/online/'.length)) });
         return route.abort();
     });
@@ -870,4 +870,29 @@ test('Extended shows this round, independent of cumulative lead, and clears on r
     }
     await screen('win', '1,4,1,classic');
     assert.equal(await result.isVisible(), false);
+});
+
+test('Extended assets load, motion preference persists and team roles agree with the outcome', async t => {
+    const { page, screen } = await loadTemplate(t, true);
+    for (const name of ['Cards', 'Controls']) {
+        const file = name + '.png';
+        assert.deepEqual(readFileSync(join(root, file)), readFileSync(join(root, '../../Resources/Art/Crossing', file)));
+        await page.evaluate(async src => { const img = new Image(); img.src = src; await img.decode(); }, file);
+    }
+    await screen('title', '1,0,0,extended,0,bot');
+    await page.click('#motion');
+    await page.reload();
+    assert.equal(await page.evaluate(() => GrannyUI.reducedMotion()), true);
+    for (const you of [0, 1, 2, -1]) {
+        await screen('win', (you < 0 ? 0 : 1 + you % 2) + ',4,2,extended,1,team');
+        await page.evaluate(you => GrannyUI.team(JSON.stringify({
+            rules: 'extended', mode: 'random', mask: 7, you, host: you === 0, winner: 1, picks: []
+        })), you);
+        const result = await page.textContent('#outcome');
+        assert.equal(result, you < 0 ? 'Purple wins' : 'Your team ' + (you === 1 ? 'lost' : 'won') + ' • Purple wins');
+        assert.equal(await page.isVisible('#advance'), you === 0);
+        assert.match(await page.textContent('#teams h2'), /Purple 4 .* 2 Yellow/);
+    }
+    await screen('menu');
+    assert.equal(await page.isVisible('#round-card'), false);
 });

@@ -4,7 +4,7 @@ namespace GrannyChaos
 {
     /// <summary>
     /// A power-up lying on the road. No physics: ChaosDirector checks grab distance, so no scene or prefab changes are
-    /// needed. Visuals use the restyled pixel art (pickup_base + the power's badge from pickups_sheet + a blinking
+    /// needed. Visuals use the restyled pixel art (pickup_base + the power's badge from pickups_sheet + a corner
     /// sparkle); if any of those sprites is missing the old procedural disc/ring/icon is used instead.
     /// </summary>
     public class Pickup : MonoBehaviour
@@ -83,7 +83,7 @@ namespace GrannyChaos
             return sr;
         }
 
-        // An online guest's copy. It ages by itself, so that it blinks evenly between snapshots.
+        // An online guest's copy. It ages by itself, to smooth the countdown between snapshots.
         internal void Follow(Vector3 position, float age)
         {
             transform.position = position;
@@ -93,10 +93,11 @@ namespace GrannyChaos
         private void Update()
         {
             Age += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
-            float t = Time.unscaledTime + phase;
+            bool reduced = JuiceLayer.Reduced;
+            float t = reduced ? 0f : Age + phase;
 
             // pop-in with a little overshoot
-            float pop = Mathf.Clamp01(Age / 0.35f);
+            float pop = reduced ? 1f : Mathf.Clamp01(Age / 0.35f);
             float scale = pop < 1f ? 1f + 0.35f * Mathf.Sin(pop * Mathf.PI) * (1f - pop) - (1f - pop) * 0.6f : 1f;
             visual.localScale = Vector3.one * Mathf.Max(0.05f, scale);
             visual.localPosition = new Vector3(0f, 0.35f * Mathf.Sin(t * 3f), 0f);
@@ -110,16 +111,14 @@ namespace GrannyChaos
             }
             if (sparkle != null)
             {
-                // twinkle: on/off blink (no fades, to stay pixel-art), alternating between two corners
-                float k = Mathf.Repeat(t * 0.9f, 2f);
-                sparkle.enabled = Mathf.Repeat(k, 1f) < 0.45f;
-                sparkle.transform.localPosition = k < 1f ? new Vector3(1.5f, 1.5f, 0f) : new Vector3(-1.4f, -1.2f, 0f);
+                sparkle.enabled = !reduced && TimeLeft > 3f;
+                sparkle.color = new Color(1f, 1f, 1f, 0.5f + 0.3f * Mathf.Sin(t * 3f));
             }
 
-            // blink in the last 3 seconds so players know it is about to vanish
-            bool vanishing = TimeLeft < 3f;
-            bool shown = !vanishing || Mathf.Sin(Age * (TimeLeft < 1.2f ? 30f : 16f)) > -0.3f;
-            visual.gameObject.SetActive(shown);
+            // Keep the silhouette readable until actual expiry. Never hide a live pickup.
+            float fade = Mathf.Clamp01(TimeLeft / 3f);
+            icon.color = new Color(1f, 1f, 1f, 0.65f + 0.35f * fade);
+            if (pixelArt) disc.color = Color.Lerp(new Color(1f, 0.65f, 0.35f), Color.white, fade);
         }
     }
 }

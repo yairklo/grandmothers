@@ -284,3 +284,15 @@ input {
   #menu:not([data-step="home"]) #join-form label { display: none; }
   #join-form input { width: 5.4em; }
 }
+
+#power-help { position: absolute; top: 59%; width: 100%; line-height: 1.5; }
+#game.teams #power-help, #game[data-view="win"] #power-help { display: none; }
+#game.extended-play .directions button {
+  border: none; box-shadow: none; image-rendering: pixelated;
+  background: url(Controls.png) 0 50% / 533.3333% 533.3333%;
+}
+#game.extended-play .directions button::after { content: none; }
+#game.extended-play [data-key="4"] { background-position-x: 23.076923%; }
+#game.extended-play [data-key="2"] { background-position-x: 46.153846%; }
+#game.extended-play [data-key="8"] { background-position-x: 69.230769%; }
+#game.extended-play #pad .fire { border-radius: 0; }
