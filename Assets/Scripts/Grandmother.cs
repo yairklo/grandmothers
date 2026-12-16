@@ -285,19 +285,19 @@ public class Grandmother : MonoBehaviour
     private void FirePowered()
     {
         Vector3 aim = (GetPointerPosition() - t.position).normalized;
-        int wanted = powers.SpreadCount, fired = 0;
+        int wanted = powers.ThrowCount, fired = 0;
         for (int start = Random.Range(0, MaxBombs), n = 0; n < MaxBombs && fired < wanted; n++)
         {
             int i = (start + n) % MaxBombs;
             if (bombs[i].gameObject.activeInHierarchy) continue;
             bombs[i].transform.position = GetPointerPosition();
-            bombs[i].SetDirection(Quaternion.AngleAxis(powers.SpreadAngleFor(fired, wanted), Vector3.forward) * aim);
+            bombs[i].SetDirection(Quaternion.AngleAxis(powers.ThrowAngle(fired, wanted), Vector3.forward) * aim);
             bombs[i].SetExtras(true, powers.CarBusterActive, powers.ThrowsAboveNight);
             StartCoroutine(DelayForShootingAnimator(i));
             curBombs++;
             fired++;
         }
-        fireCoolDown = fireCollDownTime;
+        fireCoolDown = fireCollDownTime * powers.Character.CooldownFactor;
         powers.OnFired(fired);
     }
 
@@ -367,6 +367,7 @@ public class Grandmother : MonoBehaviour
     {
         yield return new WaitForSeconds(movementTime);
         t.position += moveDirection * StepDistance;
+        if (powers != null && moveDirection != Vector3.zero) powers.Hopped();
         // Debug.Log("move");
         moveDirection = Vector3.zero;
         StartCoroutine(Move());
@@ -449,18 +450,19 @@ public class Grandmother : MonoBehaviour
 
     private IEnumerator Recovery()
     {
-        StartCoroutine(FadeInOut());
-        yield return new WaitForSeconds(RecoveryTime);
+        float time = powers == null ? RecoveryTime : RecoveryTime * powers.Character.RecoveryFactor;
+        StartCoroutine(FadeInOut(time));
+        yield return new WaitForSeconds(time);
         isBeaten = false;
         pointer.gameObject.SetActive(true);
         InitPointerPosition();
         RecoverFading();
     }
 
-    private IEnumerator FadeInOut()
+    private IEnumerator FadeInOut(float time = RecoveryTime)
     {
         Color c = spriteRenderer.color;
-        for (int n = 0; n <= RecoveryTime * 2; n++)
+        for (int n = 0; n <= time * 2; n++)
         {
             for (float i = 0.25f; i >= 0; i -= Time.deltaTime)
             {
@@ -568,7 +570,8 @@ public class Grandmother : MonoBehaviour
             aim = new WorldSnapshot.Point(aim.x, aim.y), angle = pointer.localEulerAngles.z,
             opacity = spriteRenderer.color.a, flipped = spriteRenderer.flipX,
             shooting = animator.GetBool("isShooting"), pointerVisible = pointer.gameObject.activeSelf,
-            recovering = isBeaten, bombHit = bombHit
+            recovering = isBeaten, bombHit = bombHit,
+            character = CharacterByte.Pack(Character, ShowsPowerSign)
         };
         for (int i = 0; i < MaxBombs; i++)
         {
@@ -620,6 +623,8 @@ public class Grandmother : MonoBehaviour
             spriteRenderer = GetComponent<SpriteRenderer>();
             pointer = t.GetChild(0);
         }
+        SetCharacter(CharacterByte.Who(a.character));
+        signFromHost = CharacterByte.Ready(a.character);
         var pos = a.position.Towards(b.position, blend);
         t.position = new Vector3(pos.x, pos.y, t.position.z);
         var aim = a.aim.Towards(b.aim, blend);
@@ -644,6 +649,8 @@ public class Grandmother : MonoBehaviour
     private float heldUntil;
     internal Vector3 StartPosition => startPosition;
     internal float StepDistance => powers == null ? movementDistance : movementDistance * powers.HopMultiplier;
+    // The same without a one-off long hop, for planning the hops after the next one.
+    internal float SteadyStepDistance => powers == null ? movementDistance : movementDistance * powers.PickupHop;
     internal float StepTime => movementTime;
     internal bool CanFire => !isBeaten && bombs != null && curBombs < MaxBombs && loadingBombsPercentage >= 1.0f;
     internal int ShotCapacity => bombs == null ? 0 : bombs.Length;
@@ -669,6 +676,20 @@ public class Grandmother : MonoBehaviour
         position = shot.transform.position;
         velocity = shot.Velocity;
         return true;
+    }
+
+    // ---- Character -----------------------------------------------------------
+    // In Classic only a look. Its power is part of GrannyPowers.
+    internal GrannyCharacter Character { get; private set; }
+    private bool signFromHost; // online guests: the sign as the host sent it
+    internal bool ShowsPowerSign => !isBeaten && (powers == null ? signFromHost : powers.SignReady || signFromHost);
+
+    internal void SetCharacter(GrannyCharacter who)
+    {
+        if (who == Character) return;
+        Character = who;
+        if (powers != null) powers.Character.Reset(who);
+        if (GetComponent<CharacterLook>() == null) gameObject.AddComponent<CharacterLook>();
     }
 
     // ---- Extended rules -----------------------------------------------------

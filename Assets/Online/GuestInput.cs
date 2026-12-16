@@ -11,6 +11,7 @@ internal sealed class GuestInput
     private readonly Queue<GrannyButtons> pending = new Queue<GrannyButtons>();
     public bool Start { get; private set; }
     public bool Restart { get; private set; }
+    public int Character { get; private set; } = -1; // who they want to play, -1 until they say
     public int Pick { get; private set; } // team rooms: 1 purple, 2 yellow, 0 none this frame
 
     public static string Encode(GrannyButtons keys)
@@ -29,6 +30,13 @@ internal sealed class GuestInput
         if (data == "Start") { Start = true; return true; }
         if (data == "Restart") { Restart = true; return true; }
         if (data == "Pick1" || data == "Pick2") { Pick = data[4] - '0'; return true; }
+        if (data.Length == 5 && data.StartsWith("Char", StringComparison.Ordinal))
+        {
+            int wish = data[4] - '0';
+            if (wish < 0 || wish >= CharacterPower.Count) return false;
+            Character = wish;
+            return true;
+        }
         if (data.Length > 8 || pending.Count >= 32) return false;
         GrannyButtons keys = GrannyButtons.None;
         if (data.Contains("U")) keys |= GrannyButtons.Up;

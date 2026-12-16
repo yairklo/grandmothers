@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Assets/Online/GuestInput.cs" />
+    <Compile Include="../../Assets/Scripts/Characters/GrannyCharacter.cs" />
     <Compile Include="../../Assets/Online/WorldSnapshot.cs" />
     <Compile Include="../../Assets/Online/TeamRoster.cs" />
     <Compile Include="../../Assets/Online/ExtendedState.cs" />

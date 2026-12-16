@@ -34,7 +34,7 @@ internal sealed class WorldSnapshot
         public Point position, aim;
         public float angle, opacity;
         public bool flipped, shooting, recovering, pointerVisible, bombHit;
-        public byte character; // reserved for choosing a granny: 0 = the original one
+        public byte character; // who she is and whether her power's sign shows (CharacterByte), 0 = the original one
     }
 
     public struct Entity

@@ -103,10 +103,10 @@ internal static class BotPlanner
     // Returns the first move of the plan that gets furthest by `horizon` and is
     // still standing somewhere safe; if every plan gets hit, the one that stays
     // clear longest. progress is how many steps ahead that plan ends and
-    // survived how long it stays clear.
+    // survived how long it stays clear. firstHop: how many spots the very next move covers.
     public static BotMove PlanAlong(LaneCar[] cars, int count, BotBody body, float x, int direction,
         float stepDistance, float stepTime, float margin, bool predictRespawn, bool[] open, int back,
-        float horizon, out int progress, out float survived)
+        float horizon, out int progress, out float survived, int firstHop = 1)
     {
         int n = open.Length;
         int ticks = Math.Max(2, (int)Math.Ceiling(horizon / stepTime));
@@ -133,7 +133,7 @@ internal static class BotPlanner
         // can lead to standing on a spot during a tick; 0 = unreachable.
         for (int a = -1; a <= 1; a++)
         {
-            int i = back + a;
+            int i = back + a * firstHop;
             if (i >= 0 && i < n && safe[i]) reach[i] = (sbyte)(1 << (a + 1));
         }
         for (int t = 1; t < ticks; t++)
@@ -194,9 +194,9 @@ internal static class BotPlanner
         float latest = -1;
         for (int a = 1; a >= -1; a--)
         {
-            int i = back + a;
+            int i = back + a * firstHop;
             if (i < 0 || i >= n || !open[i]) continue;
-            float hit = SpotHit(cars, count, body, x + direction * a * stepDistance, 0, stepTime * 3, predictRespawn);
+            float hit = SpotHit(cars, count, body, x + direction * a * firstHop * stepDistance, 0, stepTime * 3, predictRespawn);
             if (hit > latest)
             {
                 latest = hit;

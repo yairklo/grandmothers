@@ -12,6 +12,8 @@ public sealed class OnlineGame : MonoBehaviour
     [DllImport("__Internal")] private static extern int Granny_Pad(int player);
     [DllImport("__Internal")] private static extern void Granny_Screen(string mode, string text);
     [DllImport("__Internal")] private static extern void Granny_Team(string info);
+    [DllImport("__Internal")] private static extern int Granny_Character(int seat);
+    [DllImport("__Internal")] private static extern void Granny_Characters(string list);
     [DllImport("__Internal")] private static extern void Granny_BotMenu();
     [DllImport("__Internal")] private static extern string Granny_BotAction();
 #else
@@ -19,6 +21,8 @@ public sealed class OnlineGame : MonoBehaviour
     private static int Granny_Pad(int player) => 0;
     private static void Granny_Screen(string mode, string text) { }
     private static void Granny_Team(string info) { }
+    private static int Granny_Character(int seat) => 0;
+    private static void Granny_Characters(string list) { }
     private static void Granny_BotMenu() { }
     private static string Granny_BotAction() => null;
 #endif
@@ -43,6 +47,15 @@ public sealed class OnlineGame : MonoBehaviour
     private int teamMask;
     private string roomCode, teamInfo;
     private TeamLabels labels;
+
+    // Who plays whom. This device decides for local, bot and hosted games. A
+    // guest asks the host and sees the answer in the snapshots.
+    private readonly GrannyCharacter[] cast = new GrannyCharacter[TeamRoster.Slots];
+    private readonly int[] settled = new int[TeamRoster.Slots]; // team rooms: 1 + the player each slot's character is for
+    private GrannyCharacter botCharacter;
+    private bool betweenRounds;
+    private int wishSent = -1;
+    private string castShown;
 
     internal bool Simulate { get; private set; }
     internal bool Advance { get; private set; }
@@ -171,6 +184,56 @@ public sealed class OnlineGame : MonoBehaviour
         SetSeat(roster.SlotOf(TeamRoster.Host));
     }
 
+    // On the title screen everyone can change. During a round only a team
+    // player who just joined gets hers.
+    private void UpdateCast()
+    {
+        bool title = game.Phase == MatchPhase.Title;
+        if (title && !betweenRounds) botCharacter = (GrannyCharacter)Random.Range(0, CharacterPower.Count);
+        betweenRounds = title;
+        if (roster == null)
+        {
+            if (!title) return;
+            Cast(0, CharacterByte.Valid(Granny_Character(0)));
+            Cast(1, bot.HasValue ? botCharacter : CharacterByte.Valid(local ? Granny_Character(1) : room.Guest.Character));
+            return;
+        }
+        int mask = roster.Mask;
+        for (int slot = 0; slot < TeamRoster.Slots; slot++)
+        {
+            int owner = roster.OwnerOf(slot);
+            if (owner == TeamRoster.Free)
+            {
+                settled[slot] = 0;
+                continue;
+            }
+            if (!title && settled[slot] == owner + 1) continue;
+            int wish = owner == TeamRoster.Host ? Granny_Character(0) : room.InputOf(owner)?.Character ?? -1;
+            if (wish >= 0) settled[slot] = owner + 1;
+            Cast(slot, CharacterPicks.Resolve(slot, CharacterByte.Valid(wish), cast, mask, true));
+        }
+    }
+
+    private void Cast(int slot, GrannyCharacter who)
+    {
+        cast[slot] = who;
+        game.Everyone[slot].SetCharacter(who);
+    }
+
+    // For the page's picker: the character of every slot, -1 for an empty one.
+    private void ShowCast()
+    {
+        int mask = teams.HasValue ? teamMask : 3;
+        var list = new System.Text.StringBuilder();
+        for (int slot = 0; slot < TeamRoster.Slots; slot++)
+        {
+            if (slot > 0) list.Append(',');
+            list.Append((mask & (1 << slot)) == 0 ? -1 : (int)game.Everyone[slot].Character);
+        }
+        string now = list.ToString();
+        if (now != castShown) Granny_Characters(castShown = now);
+    }
+
     private static string RulesName(GameRules rules) => rules == GameRules.Extended ? "extended" : "classic";
 
     // The lobby, HUD and end screen in room.js, as JSON.
@@ -220,6 +283,7 @@ public sealed class OnlineGame : MonoBehaviour
         }
         if (local || bot.HasValue)
         {
+            UpdateCast();
             UpdateSimulationControls(action);
             return;
         }
@@ -300,6 +364,7 @@ public sealed class OnlineGame : MonoBehaviour
                 UpdateRoster(action);
                 teamMask = roster.Mask;
             }
+            UpdateCast();
             UpdateSimulationControls(action);
         }
         else
@@ -325,6 +390,9 @@ public sealed class OnlineGame : MonoBehaviour
                 if ((game.Rules == GameRules.Extended ? Input.GetKeyDown(KeyCode.Space) : Input.anyKeyDown) || action == "start") request = "Start";
             }
             else if (Input.GetKeyDown(KeyCode.Space) || action == "restart") request = "Restart";
+            int wish = Granny_Character(0);
+            if (request == null && keys == GrannyButtons.None && wish != wishSent)
+                request = "Char" + (int)CharacterByte.Valid(wishSent = wish);
             room.SendInput(keys, request);
         }
     }
@@ -360,6 +428,7 @@ public sealed class OnlineGame : MonoBehaviour
             string info = TeamInfo(phase);
             if (info != teamInfo) Granny_Team(teamInfo = info);
         }
+        ShowCast();
         if (Hosting) room.Publish(game, purpleWins, yellowWins);
     }
 

@@ -51,6 +51,14 @@ internal sealed class FieldSim
     public bool Frozen, Reversed;
     private readonly float[] goneUntil;
 
+    // A duel (Duel.cs) adds a character and a shield.
+    public CharacterPower Power;
+    public Func<bool> Shield;
+    private readonly float[] passUntil;
+    public bool Held => Time < 3.75f;
+    public bool Down => Time < recoverUntil;
+    private float NextHop => Power == null ? Hop : Power.Hop(Hop);
+
     public FieldSim(int id, int seed, int extraCars = 0)
     {
         cars = 10 + extraCars;
@@ -58,6 +66,7 @@ internal sealed class FieldSim
         carSpeed = new float[cars];
         carNow = new float[cars];
         goneUntil = new float[cars];
+        passUntil = new float[cars];
         lane = new int[cars];
         Id = id;
         random = new Random(seed);
@@ -130,7 +139,7 @@ internal sealed class FieldSim
         v.CanFire = false;
         v.X = X; v.Y = Y + BodyOffY; v.HalfWidth = BodyHalfW; v.HalfHeight = BodyHalfH;
         v.OriginX = X; v.OriginY = Y;
-        v.StepDistance = Hop; v.StepTime = 0;
+        v.StepDistance = Hop; v.NextHop = NextHop; v.StepTime = 0;
         v.WorldSpeed = WorldSpeed; v.Frozen = Frozen; v.Reversed = Reversed;
         v.TargetCount = 0; v.ShotCount = 0;
         v.CarCount = cars;
@@ -159,9 +168,11 @@ internal sealed class FieldSim
             if ((keys & GrannyButtons.Down) != 0) { dx = 0; dy = -1; }
             if ((keys & GrannyButtons.Right) != 0) { dx = 1; dy = 0; }
             if ((keys & GrannyButtons.Left) != 0) { dx = -1; dy = 0; }
-            dx *= Reversed ? -Hop : Hop;
-            dy *= Reversed ? -Hop : Hop;
+            float hop = NextHop;
             if (Frozen) dx = dy = 0;
+            if (Power != null && (dx != 0 || dy != 0)) Power.Hopped(Hop);
+            dx *= Reversed ? -hop : hop;
+            dy *= Reversed ? -hop : hop;
             if ((dx != 0 || dy != 0) && !Blocked(X + dx, Y + dy + BodyOffY)) { X += dx; Y += dy; }
         }
         else if (Time < 3.75f) { X = startX; Y = startY; }
@@ -183,13 +194,32 @@ internal sealed class FieldSim
                 carSpeed[i] = Speed(lane[i]);
                 carNow[i] = Follow(i);
             }
-            if (Time < recoverUntil || !CarBox(i).Overlaps(BodyBox)) continue;
+            if (Time < recoverUntil || Time < passUntil[i] || !CarBox(i).Overlaps(BodyBox)) continue;
+            if (Shield != null && Shield() || Power != null && Power.TryHelmet())
+            {
+                passUntil[i] = Time + 1.2f;
+                continue;
+            }
             Hits++;
             if (Trace) Console.WriteLine($"  hit t={Time:0.0} car {i} at x={X:0.0} y={Y:0.0} carY={carY[i]:0.0} v={carSpeed[i]}");
             ReturnLastIsland(lane[i]);
-            recoverUntil = Time + 2;
+            recoverUntil = Time + Recovery;
         }
     }
+
+    private float Recovery => 2 * (Power == null ? 1 : Power.RecoveryFactor);
+
+    // A throw sends her all the way back.
+    public void Struck()
+    {
+        X = startX;
+        Y = startY;
+        recoverUntil = Time + Recovery;
+    }
+
+    public bool Touches(float x, float y, float radius) => BodyBox.Overlaps(Box.Around(x, y, radius, radius));
+    public bool CarTouches(int i, float x, float y, float radius) => Time >= goneUntil[i] && CarBox(i).Overlaps(Box.Around(x, y, radius, radius));
+    public int CarsNow => cars;
 
     private void ReturnLastIsland(int car)
     {

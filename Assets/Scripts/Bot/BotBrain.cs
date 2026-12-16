@@ -13,6 +13,8 @@ internal sealed class BotView
     public float OriginX, OriginY; // where throws leave from (the aim arrow's pivot)
     public float AimDegrees;
     public float StepDistance, StepTime;
+    public float NextHop;     // how far the very next step goes, when it isn't StepDistance (a charged cane)
+    public float Hop => NextHop > 0 ? NextHop : StepDistance;
     // Extended rules. Speeds in a view are what a player sees: during Slow-Mo
     // everything moves slower, but a step is still a key press away.
     public float WorldSpeed = 1;
@@ -185,7 +187,7 @@ internal sealed class BotBrain
 
     private GrannyButtons Press(BotView v, BotStep step, float now, float stepTime)
     {
-        float d = v.StepDistance;
+        float d = v.Hop;
         pressed = true;
         pressedX = v.X;
         pressedY = v.Y;
@@ -202,7 +204,7 @@ internal sealed class BotBrain
         CheckBump(v);
         if (now < freezeUntil) return GrannyButtons.None;
 
-        float step = Math.Max(0.01f, v.StepDistance);
+        float step = Math.Max(0.01f, v.StepDistance), hop = Math.Max(0.01f, v.Hop);
         float stepTime = StepTime(v);
         float distance = nav.Distance(v.X, v.Y);
         if (distance < bestDistance - 0.5f)
@@ -234,7 +236,7 @@ internal sealed class BotBrain
         var body = new BotBody { Y = v.Y, HalfWidth = v.HalfWidth, HalfHeight = v.HalfHeight };
         bool inLane = BotPlanner.InLane(seen, seenCount, v.X, v.HalfWidth);
 
-        BotStep want = nav.BestMove(v.X, v.Y, step);
+        BotStep want = nav.BestMove(v.X, v.Y, hop);
         if (want == BotStep.None)
         {
             // Cut off from the goal on the map (or at it): fall back to straight ahead.
@@ -246,7 +248,7 @@ internal sealed class BotBrain
         {
             // Change rows on the grass, or in a lane only while no car is near.
             var moved = body;
-            moved.Y += want == BotStep.Up ? step : -step;
+            moved.Y += want == BotStep.Up ? hop : -hop;
             if (!inLane || BotPlanner.SpotHit(seen, seenCount, moved, v.X, 0, stepTime * 3 + s.SafetyMargin,
                     s.PredictRespawn) == BotPlanner.Never)
                 return Press(v, want, now, stepTime);
@@ -259,13 +261,14 @@ internal sealed class BotBrain
             open[o + Behind] = nav.Passable(v.X + direction * o * step, v.Y);
         float margin = bold || speedScale < 1 ? 0 : s.SafetyMargin + Shaken(now);
         float tick = stepTime + Frame;
+        int firstHop = Math.Max(1, (int)Math.Round(hop / step));
         BotMove move = BotPlanner.PlanAlong(seen, seenCount, body, v.X, direction, step, tick,
-            margin, s.PredictRespawn && !bold, open, Behind, s.PlanHorizon, out int progress, out float survived);
+            margin, s.PredictRespawn && !bold, open, Behind, s.PlanHorizon, out int progress, out float survived, firstHop);
         if (survived != BotPlanner.Never && margin > 0)
         {
             // Nothing safe with room to spare: look again without the spare room.
             move = BotPlanner.PlanAlong(seen, seenCount, body, v.X, direction, step, tick, 0,
-                s.PredictRespawn && !bold, open, Behind, s.PlanHorizon, out progress, out survived);
+                s.PredictRespawn && !bold, open, Behind, s.PlanHorizon, out progress, out survived, firstHop);
         }
 
         if (DebugTrace)
@@ -279,9 +282,9 @@ internal sealed class BotBrain
         {
             // Long stuck on the grass: try another row, then give the road another look.
             BotStep side = Value() < 0.5f ? BotStep.Up : BotStep.Down;
-            float sideY = v.Y + (side == BotStep.Up ? step : -step);
+            float sideY = v.Y + (side == BotStep.Up ? hop : -hop);
             if (!nav.Passable(v.X, sideY)) side = side == BotStep.Up ? BotStep.Down : BotStep.Up;
-            if (nav.Passable(v.X, v.Y + (side == BotStep.Up ? step : -step)))
+            if (nav.Passable(v.X, v.Y + (side == BotStep.Up ? hop : -hop)))
             {
                 lastProgress = now - s.StuckTime;
                 Log?.Invoke("sidestep");
@@ -458,7 +461,7 @@ internal sealed class BotBrain
     {
         if (dodgeAt >= 0 && now >= dodgeAt)
         {
-            float d = v.StepDistance;
+            float d = v.Hop;
             float toY = v.Y + (dodgeStep == BotStep.Up ? d : -d);
             if (dodgeSteps-- <= 0 || !nav.Passable(v.X, toY))
             {
