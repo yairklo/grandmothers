@@ -49,6 +49,7 @@
   function showMotion() {
     motion.setAttribute('aria-pressed', String(reduced));
     motion.textContent = 'Reduce motion: ' + (reduced ? 'on' : 'off');
+    game.classList.toggle('still', reduced);
   }
   motion.onclick = () => {
     reduced = !reduced;
@@ -120,17 +121,161 @@
     canvas.focus({ preventScroll: true });
   }
 
+  // Choosing a granny. Same order as GrannyCharacter in Unity and the columns of Grannies.png.
+  const grannies = [
+    { name: 'Shoshana', power: 'Pickups last 25% longer' },
+    { name: 'Zelda', power: 'A double hop every 8 seconds' },
+    { name: 'Rosa', power: 'Aim arrow turns 25% slower' },
+    { name: 'Pnina', power: 'Every third throw is a pair, slower reload' },
+    { name: 'Mazal', power: 'Helmet blocks one car per round' },
+    { name: 'Tzipora', power: 'Recovers in half the time' }
+  ];
+  // What this device asks for: its player, and the second player of a local game.
+  const wishes = [1, 2].map(player =>
+    Number(recall('character-' + player, grannies.map((_, index) => String(index)), '0')));
+  let playing = []; // who each slot really plays, from Unity. -1 or missing: nobody, or not known yet
+  let rival = ''; // what to call the other side
+  let asking = 0; // team rooms: a new wish shows at once, until the host had time to answer
+  const picker = game.querySelector('.picker');
+  const pickers = [picker, picker.cloneNode(true)];
+  picker.after(pickers[1]);
+  pickers[1].dataset.side = 2;
+  const teamPicker = byId('team-picker');
+  const thumbs = grannies.map((granny, who) => {
+    const thumb = element('button', '', 'portrait');
+    thumb.type = 'button';
+    thumb.setAttribute('role', 'radio');
+    thumb.style.setProperty('--who', who);
+    thumb.onclick = () => choose(0, who);
+    teamPicker.firstElementChild.append(thumb);
+    return thumb;
+  });
+
+  const known = who => who >= 0 && who < grannies.length;
+  const takenBy = slot => playing.filter((who, mate) => mate !== slot && mate % 2 === slot % 2 && known(who));
+  // Two on one team never play the same granny, so there the host has the last word.
+  const mine = () => !asking && known(playing[team.you]) ? playing[team.you] : wishes[0];
+
+  function choose(seat, who) {
+    if (team && takenBy(team.you).includes(who)) return;
+    wishes[seat] = who;
+    remember('character-' + (seat + 1), String(who));
+    clearTimeout(asking);
+    asking = team ? setTimeout(answered, 2000) : 0;
+    renderCharacters();
+  }
+
+  function answered() {
+    clearTimeout(asking);
+    asking = 0;
+    renderCharacters();
+  }
+
+  function describe(box, text, who) {
+    const [name, power] = box.querySelector('p').children;
+    if (name.textContent !== text) name.textContent = text;
+    power.textContent = grannies[who].power;
+  }
+
+  // On the title screen each side shows its granny: the ones chosen here with arrows, the
+  // bot's or the opponent's as a label. A team room has one picker, inside its lobby panel.
+  function renderPickers() {
+    const title = game.dataset.view === 'title';
+    const you = Number(game.dataset.player); // 1 or 2, 0 in local play
+    const focused = document.activeElement;
+    pickers.forEach((box, slot) => {
+      const own = !you || you === slot + 1;
+      const seat = you ? 0 : slot;
+      const who = own ? wishes[seat] : playing[slot];
+      box.hidden = !title || team !== null || game.dataset.player === '0' || !known(who);
+      if (box.hidden) return;
+      box.classList.toggle('label', !own);
+      box.setAttribute('aria-label', sideName(slot + 1) + (own ? ': choose your granny' : ''));
+      for (const button of box.querySelectorAll('button')) {
+        button.hidden = !own;
+        button.onclick = () => choose(seat, (wishes[seat] + Number(button.dataset.step) + grannies.length) % grannies.length);
+      }
+      box.querySelector('.portrait').onclick = own ? () => box.querySelector('[data-step="1"]').click() : null;
+      box.style.setProperty('--who', who);
+      describe(box, (own ? '' : rival) + grannies[who].name, who);
+    });
+    const lobby = title && team !== null && team.you >= 0;
+    teamPicker.hidden = !lobby;
+    teams.classList.toggle('choosing', lobby);
+    if (lobby) {
+      const who = mine();
+      const taken = takenBy(team.you);
+      teamPicker.dataset.side = team.you % 2 + 1;
+      thumbs.forEach((thumb, index) => {
+        const gone = index !== who && taken.includes(index);
+        thumb.setAttribute('aria-checked', String(index === who));
+        thumb.setAttribute('aria-disabled', String(gone));
+        thumb.setAttribute('aria-label', grannies[index].name + (gone ? ', taken' : ''));
+        thumb.tabIndex = index === who ? 0 : -1;
+      });
+      describe(teamPicker, grannies[who].name, who);
+    }
+    if (focused && focused.closest('.picker') && !focused.getClientRects().length) canvas.focus({ preventScroll: true });
+  }
+
+  function renderCharacters() {
+    renderPickers();
+    renderTeams();
+  }
+
+  // Keys belong to the picker while the focus is in it. Unity listens on the whole page and
+  // starts a Classic round on any key, so they must not get there, and neither must the Tab
+  // that leads to the picker. A key that went to Unity still reports its release to it.
+  const kept = new Set();
+  function keepKeys(event) {
+    const key = event.code || event.key;
+    const box = event.target.closest && event.target.closest('.picker');
+    if (event.type === 'keydown') {
+      const choosing = [...pickers, teamPicker].some(one => one.querySelector('button').getClientRects().length);
+      if (box || (event.key === 'Tab' && choosing) || (event.repeat && kept.has(key))) kept.add(key);
+      else kept.delete(key);
+    }
+    if (!kept.has(key)) return;
+    event.stopImmediatePropagation();
+    if (event.type === 'keyup') kept.delete(key);
+    if (event.type !== 'keydown' || !box) return;
+    if (event.key === 'Escape') canvas.focus({ preventScroll: true });
+    const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    if (box !== teamPicker) return box.querySelector(`[data-step="${step}"]`).click();
+    const taken = takenBy(team.you);
+    let who = mine();
+    do who = (who + step + grannies.length) % grannies.length; while (taken.includes(who));
+    choose(0, who);
+    thumbs[who].focus({ preventScroll: true });
+  }
+  for (const type of ['keydown', 'keypress', 'keyup']) window.addEventListener(type, keepKeys, true);
+  window.addEventListener('blur', () => kept.clear());
+
+  // A press on a picker is never a press on the game, and leaves the keyboard with the game.
+  for (const box of [...pickers, teamPicker]) {
+    for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click'])
+      box.addEventListener(type, event => event.stopPropagation());
+    box.addEventListener('mousedown', event => event.preventDefault());
+    box.addEventListener('click', event => {
+      if (event.detail && box.contains(document.activeElement)) canvas.focus({ preventScroll: true });
+    });
+  }
+
   // The start menu: pick a mode, then its options. Every step has the rules
   // above and the buttons that start or open the game below.
   const menu = byId('menu');
   const modes = {
     local: { title: 'Local 2P', hint: 'Two players, one device', focus: () => byId('local') },
-    bot: { title: 'vs Bot', hint: 'Pick a level to start', focus: () => menu.querySelector(`[data-bot="${botLevel}"]`) },
+    bot: { title: 'vs Bot', hint: 'Pick your side, then a level to start', focus: () => menu.querySelector(`[data-bot="${botLevel}"]`) },
     online: { title: 'Online', hint: 'Create a room or join one', focus: () => byId('create') },
     teams: { title: 'Teams', hint: 'Open a team room or join one', focus: () => byId('team-random') }
   };
   const rules = [...document.getElementsByName('rules')];
   let ruleset = recall('rules', ['classic', 'extended'], 'classic');
+  const botSides = [...document.getElementsByName('bot-side')];
+  let botSide = recall('bot-side', ['purple', 'yellow'], 'purple');
   let botLevel = recall('bot-level', ['easy', 'medium', 'hard'], 'medium');
 
   function recall(key, allowed, fallback) {
@@ -159,6 +304,7 @@
     byId('menu-mode').textContent = mode.title;
     byId('menu-hint').textContent = mode.hint;
     for (const rule of rules) rule.checked = rule.value === ruleset;
+    for (const side of botSides) side.checked = side.value === botSide;
     for (const level of menu.querySelectorAll('[data-bot]'))
       level.classList.toggle('yellow', level.dataset.bot === botLevel);
   }
@@ -176,9 +322,10 @@
     modes[button.dataset.mode].focus().focus({ preventScroll: true });
   };
   for (const rule of rules) rule.onchange = () => remember('rules', ruleset = rule.value);
+  for (const side of botSides) side.onchange = () => remember('bot-side', botSide = side.value);
   for (const level of menu.querySelectorAll('[data-bot]')) level.onclick = () => {
     remember('bot-level', botLevel = level.dataset.bot);
-    request(withRules('bot:' + botLevel));
+    request(withRules('bot:' + botLevel + (botSide === 'yellow' ? ':2' : '')));
   };
   byId('menu-back').onclick = back;
   byId('local').onclick = () => request(withRules('local'));
@@ -342,7 +489,8 @@
     game.classList.toggle('lobby-card', shown && team.rules === 'extended' &&
       view === 'title' && game.dataset.match === 'team');
     teams.hidden = !shown;
-    teams.replaceChildren();
+    // The picker stays in place: it may hold the focus or a press.
+    for (const part of [...teams.children]) if (part !== teamPicker) part.remove();
     if (!shown) return;
     const sides = { 1: [], 2: [] };
     for (let slot = 0; slot < 8; slot++)
@@ -350,26 +498,38 @@
     const you = team.you >= 0 ? slotName(team.you) + ' ' + sideName(team.you % 2 ? 2 : 1) : 'no side yet';
     const hud = view === 'play' && team.you >= 0;
     teams.className = hud ? 'hud' : 'panel';
+    teams.classList.toggle('choosing', !teamPicker.hidden);
     teams.classList.toggle('guest', !team.host && game.classList.contains('lobby-card'));
     if (hud) {
-      teams.append(element('span', sideName(1) + ' ' + sides[1].length, 'side-1'), element('span', 'You: ' + you),
+      teams.prepend(element('span', sideName(1) + ' ' + sides[1].length, 'side-1'), element('span', 'You: ' + you),
         element('span', sides[2].length + ' ' + sideName(2), 'side-2'));
       return;
     }
     if (view === 'win' && team.winner && team.rules === 'extended') {
       const [, purple, yellow] = game.dataset.score.split(',');
-      teams.append(element('h2', 'Purple ' + purple + ' – ' + yellow + ' Yellow'));
-    } else if (view === 'win' && team.winner) teams.append(element('h2', sideName(team.winner) + ' team wins', 'side-' + team.winner));
-    else teams.append(element('h2', 'Team room ' + team.code + ' / ' +
+      teamPicker.before(element('h2', 'Purple ' + purple + ' – ' + yellow + ' Yellow'));
+    } else if (view === 'win' && team.winner) teamPicker.before(element('h2', sideName(team.winner) + ' team wins', 'side-' + team.winner));
+    else teamPicker.before(element('h2', 'Team room ' + team.code + ' / ' +
       (team.mode === 'choose' ? 'Choose teams' : 'Random teams')), element('p', rulesName(team.rules), 'rules'));
     const columns = element('div', '', 'sides');
     for (const side of [1, 2]) {
       const column = element('div', '', 'side side-' + side);
       column.append(element('strong', sideName(side) + ' ' + sides[side].length + '/4'));
       const list = element('ol');
-      for (const slot of sides[side])
-        list.append(element('li', slotName(slot) + (slot === team.you ? ' (you)' : ''),
-          slot === team.you ? 'you' : ''));
+      for (const slot of sides[side]) {
+        const you = slot === team.you;
+        const who = you && view === 'title' ? mine() : playing[slot];
+        const row = element('li', slotName(slot) + (known(who) ? ' ' + grannies[who].name : '') +
+          (you ? ' (you)' : ''), you ? 'you' : '');
+        if (known(who)) {
+          const face = element('span', '', 'portrait');
+          face.dataset.side = side;
+          face.style.setProperty('--who', who);
+          face.setAttribute('aria-hidden', 'true');
+          row.prepend(face);
+        }
+        list.append(row);
+      }
       column.append(list);
       if (team.picks.includes(side)) {
         const pick = element('button', 'Join ' + sideName(side), side === 1 ? 'purple' : 'yellow');
@@ -379,7 +539,7 @@
       }
       columns.append(column);
     }
-    teams.append(columns);
+    teamPicker.before(columns);
     let status = '';
     if (team.you < 0) status = 'Pick a side to join';
     else if (!team.host && game.classList.contains('lobby-card')) status = 'Waiting for host';
@@ -401,6 +561,15 @@
 
   window.GrannyUI = {
     reducedMotion() { return reduced; },
+    // Who this device wants to play: seat 0 its player, seat 1 the second one in local play.
+    // Unity asks every frame, and answers with characters() when somebody changed.
+    character(seat) { return wishes[seat] || 0; },
+    characters(list) {
+      playing = String(list).split(',').map(Number);
+      const you = team ? playing[team.you] : -1;
+      if (!asking || you === wishes[0] || takenBy(team ? team.you : 0).includes(wishes[0])) answered();
+      else renderCharacters();
+    },
     bot() { const result = botAction; botAction = null; return result; },
     action() { const result = action; action = null; return result; },
     pad(player) { return queues[player].shift() || 0; },
@@ -424,20 +593,23 @@
       const result = byId('outcome');
       result.textContent = '';
       if (card && phase === 'title') {
-        result.textContent = mode === 'bot' ? 'You: Purple • Bot: Yellow' : 'Reach the far flag first';
+        result.textContent = mode === 'bot' ? `You: ${sideName(Number(player))} • Bot: ${sideName(3 - player)}` : 'Reach the far flag first';
       } else if (card && (winner === '1' || winner === '2')) {
         const side = sideName(Number(winner));
         result.textContent = local || player === '0' ? side + ' wins'
           : (mode === 'team' ? 'Your team' : 'You') + (player === winner ? ' won' : ' lost') +
-            ' • ' + (mode === 'bot' && winner === '2' ? 'Bot (Yellow)' : side) + ' wins';
+            ' • ' + (mode === 'bot' && player !== winner ? `Bot (${side})` : side) + ' wins';
       }
       const online = view === 'play' || view === 'title' || view === 'win';
       clearPads();
       action = botAction = null;
       game.dataset.view = phase;
       game.dataset.player = online ? player : '';
+      // vs Bot has no room, so its Classic title comes without the name of the rules.
+      rival = mode === 'bot' || !roomRules ? 'Bot: ' : 'Rival: ';
       menu.hidden = view !== 'menu';
       if (!online) team = null;
+      if (view === 'menu' || view === 'waiting') playing = [];
       game.dataset.score = detail;
       byId('advance').disabled = false;
       byId('waiting').hidden = view !== 'waiting';
@@ -460,12 +632,12 @@
         (player === '1' ? 'P1  Purple' : 'P2  Yellow') + '  /  Start';
       if (view === 'win') byId('advance').textContent = 'P1 ' + p1 + ' - ' + p2 + ' P2  /  Continue';
       if (illustrated) byId('advance').textContent = 'Continue';
-      renderTeams();
+      renderCharacters();
     },
     team(info) {
       team = info ? JSON.parse(info) : null;
       updateControls();
-      renderTeams();
+      renderCharacters();
     }
   };
 })();
