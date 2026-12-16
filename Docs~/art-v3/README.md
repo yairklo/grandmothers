@@ -14,7 +14,9 @@ The four Restyle replacements are consumed by existing Extended renderers withou
 
 All paths below start at `Assets/Resources/`. Every sprite is straight-alpha sRGB RGBA, 20 pixels per world unit, Point, no mipmaps, centre pivot (0.5,0.5), import at 1x. Use nearest sampling and whole display pixels. [manifest.json](manifest.json) supplies exact file path, width and height, each slice in Unity bottom-left x/y/w/h, all nontransparent RRGGBBAA values and file SHA-256. An empty slice list means a single full rectangle. Letters and Dusk use explicit runtime subrectangles. For multi-sprite art use Resources.LoadAll<Sprite> with the extension omitted and index by name, never array position. UI numbers below are top-left pixel coordinates in the stated design space. Draw at opacity 1 unless specified. No collider follows any of this artwork.
 
-### Night • active in this PR
+### Night • replaced
+
+The night described here was replaced on 16 December by the light map of [the night spec](../night/spec.md). `Night/Dusk.png`, `Night/Deck.png` and `night.py` are gone. The rest of this section is history.
 
 `Night/Dusk.png` 512×256. Derived from the lamp in [nightmock.py](../night/nightmock.py) and the actual HD car PSD masks. The executable specification is [DayNightCycle.cs](../../Assets/Scripts/Chaos/DayNightCycle.cs). The implementation uses the default sprite shader, a single shared atlas and sorted layers. It replaces the proposed custom render texture and per-actor shader. Its compositing, measured values and performance must be evaluated separately from the original [concept](../night/spec.md).
 
@@ -92,7 +94,6 @@ For either result, map authoritative winning side first, then perspective. Share
 From repository root with Python 3, Pillow, NumPy and PyYAML. The scripts are editable source. The two original PNG references beside them prevent cumulative opacity loss or accidental before/after drift.
 
 ```sh
-python -B Docs~/art-v3/night.py
 python -B Docs~/art-v3/kit.py
 python -B Docs~/art-v3/screens.py
 python -B Docs~/art-v3/audit.py

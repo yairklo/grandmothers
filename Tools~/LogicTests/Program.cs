@@ -99,6 +99,46 @@ internal static class Program
         Check(ChaosMath.Darkness(0f, 0.78f, 0.22f) == 1f, "full darkness at midnight");
         Check(Near(ChaosMath.Darkness(0.5f, 0.78f, 0.22f), 0.5), "half darkness at dusk");
 
+        // --- the look of the night -------------------------------------------------------------------------
+        NightLook look = new NightLook();
+        look.Set(0.05f);
+        bool original = look[NightLook.Night] == 0f && look[NightLook.LampsUp] == 0f && look[NightLook.Shadow + 2] == 0f;
+        for (int i = NightLook.GroundW; i < NightLook.Haze; i++) original &= look[i] == 1f;
+        for (int i = 0; i < 3; i++) original &= look[NightLook.Haze + i] == 0f && look[NightLook.Lift + i] == 0f && look[NightLook.Water + i] == 0f;
+        Check(original, "look: full day changes nothing");
+        Check(NightLook.IsDay(0f) && NightLook.IsDay(0.97f) && !NightLook.IsDay(0.2f) && !NightLook.IsDay(0.9f), "look: day is around noon");
+        look.Set(0.5f);
+        Check(look[NightLook.Night] == 1f && look[NightLook.Moon] == 1f && look[NightLook.Sun] == 0f, "look: a moon and every light at midnight");
+        Check(look[NightLook.GroundW] < 0.3f && look[NightLook.ActorW] > 0.7f, "look: dark road, readable cars");
+        float[] was = new float[NightLook.Count];
+        float jump = 0f;
+        look.Set(0f);
+        for (int i = 0; i < was.Length; i++) was[i] = look[i];
+        for (int step = 1; step <= 2000; step++)
+        {
+            look.Set(step / 2000f);
+            for (int i = 0; i < NightLook.MoonY; i++)
+            {
+                if (i >= NightLook.Shadow && i < NightLook.Shadow + 2) continue; // its strength is zero where it turns
+                jump = Math.Max(jump, Math.Abs(look[i] - was[i]));
+                was[i] = look[i];
+            }
+        }
+        Check(jump < 0.03f, "look: no sudden step all day (" + jump + ")");
+        look.Set(1.5f);
+        Check(look[NightLook.Night] == 1f, "look: positions wrap");
+
+        NightPace pace = new NightPace();
+        for (int i = 0; i < 200; i++) pace.Count(0.016f, false);
+        for (int i = 0; i < 400; i++) pace.Count(0.017f, true);
+        Check(!pace.Cheap, "pace: a quick night keeps everything");
+        for (int i = 0; i < 400; i++) pace.Count(0.04f, true);
+        Check(pace.Cheap, "pace: a slow night drops the extras");
+        pace = new NightPace();
+        for (int i = 0; i < 200; i++) pace.Count(0.05f, false);
+        for (int i = 0; i < 400; i++) pace.Count(0.052f, true);
+        Check(!pace.Cheap, "pace: not the night's fault when the day is as slow");
+
         // --- car following --------------------------------------------------------------------------------
         Check(ChaosMath.FollowSpeed(17f, -3f, 12f) == 17f && ChaosMath.FollowSpeed(17f, 0f, 12f) == 17f, "follow: a car behind doesn't matter");
         Check(ChaosMath.FollowSpeed(17f, 13f, 12f) == 17f, "follow: nor one far ahead");

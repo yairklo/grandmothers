@@ -1,16 +1,13 @@
-# Status: night-design
+# Status: the night (branch claude/night-light)
+
+Replaces the dark fill and halos with the approved design in `Docs~/night/spec.md`.
 
 **Done**
-- `DayNightCycle.Position` and `Show(float)` (own commit 37f2ddc, today's look).
-- Art direction: three directions, the chosen one through the whole day, before/after, `Docs~/night/spec.md`, mock-up scripts. Direction 2 (street lamps and moon) is approved.
-
-**In progress**
-- Unity implementation, following `Docs~/night/spec.md`.
+- Shaders `Assets/Resources/Night/*.shader`, code `Assets/Scripts/Chaos/Night/**` and `DayNightCycle.cs`: light map, ground, actors, lamps, sun and moon, fallback, cheaper path.
+- `NightLook.cs` is generated from the mock-up: `python3 Docs~/night/gen_look.py` prints its table.
 
 **Next**
-1. Compile check through the PR, preview build (`folder=preview`), compare real frames with `Docs~/night/final-board.png`.
-2. Measure contrast and frame time on the real build.
+1. Compile check, preview build, compare real frames with `Docs~/night/final-board.png`.
+2. Contrast, frame time, Classic after Leave, host and guest, then the PR.
 
-## Superseding update • 16 December 2026
-
-Implemented in [#17](https://github.com/yairklo/grandmothers/pull/17). The online clock interface is unchanged. Two WebGL builds passed. The second gameplay commit 17e60a2 restores bridge detail and adjusts island pools and water. The lead's integration at 2aef682 includes the previous lighting pass. See [proof and integration deltas](../art-v3/validation.md) and [asset contract](../art-v3/README.md). Physical phone performance remains unmeasured.
+Test hooks (browser): wrap `createUnityInstance`, then `unity.SendMessage('ChaosDirector', 'HoldDay', 0.5)` holds the time of day (-1 lets go) and `HoldQuality` 1 or 0 forces the cheap or full path.

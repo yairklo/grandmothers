@@ -19,9 +19,7 @@ namespace GrannyChaos
         public const string PanelPurple = "hud_panel_purple";
         public const string PanelYellow = "hud_panel_yellow";
         public const string TimerBar = "hud_timer_bar";
-        public const string FxHeadlight = "fx_headlight";
         public const string FxLantern = "fx_lantern";
-        public const string FxTaillight = "fx_taillight";
         public const string FxShield = "fx_shield_bubble";
         public const string FxExplosion = "fx_explosion";
         public const string FxShockwave = "fx_shockwave";
@@ -37,9 +35,7 @@ namespace GrannyChaos
         // units of visible art rather than of the transparent cell.
         private static readonly Dictionary<string, float> ContentFraction = new Dictionary<string, float>
         {
-            { FxHeadlight, 94f / 128f },  // measured along the beam (apex to wide end)
             { FxLantern, 104f / 128f },
-            { FxTaillight, 52f / 128f },
             { FxShield, 108f / 128f },
             { FxExplosion, 100f / 128f },
             { FxShockwave, 108f / 128f },
@@ -49,9 +45,6 @@ namespace GrannyChaos
             { SparkleBig, 44f / 64f },
             { SparkleSmall, 24f / 64f }
         };
-
-        /// <summary>Distance (world units at scale 1) from the centre of fx_headlight's cell down to the beam's apex.</summary>
-        public const float HeadlightApexOffset = 47f / 20f;
 
         private static Dictionary<string, Sprite> sprites;
         private static readonly HashSet<string> warned = new HashSet<string>();

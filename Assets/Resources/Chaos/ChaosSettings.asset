@@ -91,13 +91,7 @@ MonoBehaviour:
   dayNightMode: 0
   cycleSeconds: 120
   startPhase: 0
-  maxDarkness: 0.62
-  nightTint: {r: 0.05, g: 0.08, b: 0.26, a: 1}
-  duskTint: {r: 0.95, g: 0.42, b: 0.12, a: 1}
-  duskStrength: 0.3
-  lightIntensity: 0.85
-  headlightColor: {r: 1, g: 1, b: 1, a: 1}
-  headlightBeamLength: 8
+  lightIntensity: 1
   roundFadeSeconds: 2.5
   screenShake: 1
   hitStopSeconds: 0.07

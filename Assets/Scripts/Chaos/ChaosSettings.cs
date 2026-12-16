@@ -41,7 +41,7 @@ namespace GrannyChaos
         [Header("Additions (both off = the original game)")]
         [Tooltip("Power-up / curse pickups on the road, their effects and the small power panels in the bottom corners.")]
         public bool pickupsEnabled = true;
-        [Tooltip("Day/night tint, car lights and granny lanterns. Settings in the Day / night section below.")]
+        [Tooltip("Golden hour, dusk, night and dawn with street lamps, headlights and a moon in the river. Settings in the Day / night section below.")]
         public bool dayNightEnabled = true;
 
         [Header("Traffic build-up")]
@@ -110,17 +110,8 @@ namespace GrannyChaos
         public float cycleSeconds = 120f;
         [Range(0f, 1f), Tooltip("Where in the cycle a match starts (0 = noon, 0.5 = midnight).")]
         public float startPhase = 0f;
-        [Range(0f, 1f), Tooltip("How dark the screen gets at full night (1 = pitch black). Keep < 0.8 for playability.")]
-        public float maxDarkness = 0.62f;
-        public Color nightTint = new Color(0.05f, 0.08f, 0.26f, 1f);
-        public Color duskTint = new Color(0.95f, 0.42f, 0.12f, 1f);
-        [Range(0f, 1f)] public float duskStrength = 0.3f;
-        [Range(0f, 1f), Tooltip("Brightness of headlights and granny lanterns at full night.")]
-        public float lightIntensity = 0.85f;
-        [Tooltip("Multiplies the headlight beam and lantern sprites (white = the art's own warm colour).")]
-        public Color headlightColor = Color.white;
-        [Tooltip("Length in world units of each of a car's two headlight beams (a car is 9 units long).")]
-        public float headlightBeamLength = 8f;
+        [Range(0f, 1f), Tooltip("Strength of lamps, headlights and lanterns. 1 = as designed (Docs~/night/spec.md). The colours are in NightLook.")]
+        public float lightIntensity = 1f;
         [Tooltip("Seconds of fade between day and night when alternating rounds.")]
         public float roundFadeSeconds = 2.5f;
 
