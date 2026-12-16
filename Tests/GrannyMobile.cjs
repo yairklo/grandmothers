@@ -51,7 +51,7 @@ async function loadTemplate(t, touch, { isMobile = touch, userAgent, pointers } 
                 '\nwindow.showMenu = text => { LibraryManager.library.Granny_Screen("menu", text); LibraryManager.library.Granny_BotMenu(); };' +
                 '\nwindow.createUnityInstance = async () => showMenu("");'
         });
-        if (/^\/online\/(room\.(js|css)|manifest\.webmanifest|(apple-touch-icon|icon-192|icon-512|Controls|Cards)\.png)$/.test(path))
+        if (/^\/online\/(room\.(js|css)|manifest\.webmanifest|(apple-touch-icon|icon-192|icon-512|Controls|Cards|Grannies)\.png)$/.test(path))
             return route.fulfill({ path: join(root, path.slice('/online/'.length)) });
         return route.abort();
     });
@@ -215,7 +215,7 @@ test('desktop local play keeps the keyboard-only screens', async t => {
     const { page, screen } = await loadTemplate(t, false);
     for (const phase of ['title', 'play', 'win']) {
         await screen('local', phase);
-        assert.deepEqual(await page.locator('#game button:visible').allInnerTexts(), ['LEAVE']);
+        assert.deepEqual(await page.locator('#game button:not(.picker button):visible').allInnerTexts(), ['LEAVE']);
         if (phase === 'play') await checkToggle(page, false);
     }
 });
@@ -934,4 +934,337 @@ test('Extended pads show four different arrows, each on its own key', async t =>
     const cells = await page.$$eval('.controls[data-player="1"] .directions button', buttons => Object.fromEntries(
         buttons.map(b => [b.dataset.key, Math.round(parseFloat(getComputedStyle(b).backgroundPositionX) / (48 / 208 * 100))])));
     assert.deepEqual(cells, { 1: 0, 4: 1, 2: 2, 8: 3 });
+});
+
+const names = ['Shoshana', 'Zelda', 'Rosa', 'Pnina', 'Mazal', 'Tzipora'];
+const wish = (page, seat) => page.evaluate(s => GrannyUI.character(s), seat);
+const plays = (page, ...list) => page.evaluate(l => GrannyUI.characters(l),
+    [...list, ...Array(8).fill(-1)].slice(0, 8).join(','));
+const picker = (page, side) => page.locator(`#game > .picker[data-side="${side}"]`);
+const arrow = (page, side, step) => picker(page, side).locator(`[data-step="${step}"]`);
+const called = (page, side) => picker(page, side).locator('strong').textContent();
+const setTeam = (page, info) => page.evaluate(i => LibraryManager.library.Granny_Team(JSON.stringify(i)),
+    { mode: 'random', rules: 'classic', code: 'HG7UE2', picks: [], you: 0, mask: 3, host: false, ready: true, winner: 0, ...info });
+const thumb = (page, who) => page.locator('#team-picker button').nth(who);
+// The title screen of every mode, as OnlineGame sends it.
+const titles = {
+    classic: { local: ['local', 'title'], bot: ['title', '1,0,0'], host: ['title', '1,0,0,classic'], guest: ['title', '2,0,0,classic'] },
+    extended: {
+        local: ['local', 'title,extended,0,duel'], bot: ['title', '1,0,0,extended,0,bot'],
+        host: ['title', '1,0,0,extended,0,duel'], guest: ['title', '2,0,0,extended,0,duel']
+    }
+};
+// Everything that reaches the page as Unity would hear it: loaded after room.js, on the window.
+const listen = page => page.evaluate(() => {
+    window.heard = [];
+    for (const type of ['keydown', 'keypress', 'keyup']) {
+        window.addEventListener(type, e => heard.push(type + ' ' + e.key), true);
+        document.addEventListener(type, e => heard.push(type + ' ' + e.key), true);
+    }
+    for (const type of ['mousedown', 'pointerdown', 'touchstart', 'click'])
+        document.addEventListener(type, () => heard.push(type));
+});
+const heard = page => page.evaluate(() => heard.splice(0));
+const focusedOn = page => page.evaluate(() => document.activeElement.id || document.activeElement.dataset.step ||
+    document.activeElement.getAttribute('aria-label'));
+
+test('pickers: wishes follow the arrows, stay on the device and ignore unknown values', async t => {
+    const { page, screen, action, bot } = await loadTemplate(t, true);
+    assert.deepEqual([await wish(page, 0), await wish(page, 1)], [0, 0]);
+    await screen(...titles.classic.local);
+    for (const who of [1, 2, 3, 4, 5, 0, 1]) {
+        await arrow(page, 1, 1).tap();
+        assert.equal(await wish(page, 0), who);
+        assert.equal(await called(page, 1), names[who]);
+    }
+    await arrow(page, 2, -1).tap();
+    assert.deepEqual([await wish(page, 0), await wish(page, 1)], [1, 5]);
+    assert.equal(await called(page, 2), 'Tzipora');
+    const stored = key => page.evaluate(k => localStorage.getItem('granny-crossing.' + k), key);
+    assert.deepEqual([await stored('character-1'), await stored('character-2')], ['1', '5']);
+    await page.reload();
+    assert.deepEqual([await wish(page, 0), await wish(page, 1)], [1, 5]);
+    // Every other mode uses this device's own player.
+    await screen(...titles.extended.guest);
+    assert.equal(await called(page, 2), 'Zelda');
+    await arrow(page, 2, 1).tap();
+    assert.deepEqual([await wish(page, 0), await wish(page, 1)], [2, 5]);
+    assert.equal(await action(), null);
+    assert.equal(await bot(), null);
+    for (const value of ['6', '-1', '2.0', '', 'null', '__proto__']) {
+        await page.evaluate(v => localStorage.setItem('granny-crossing.character-1', v), value);
+        await page.reload();
+        assert.deepEqual([await wish(page, 0), await wish(page, 1)], [0, 5], value);
+    }
+    // Without storage the choice lasts for the page.
+    await page.addInitScript(() => Object.defineProperty(window, 'localStorage', {
+        get() { throw new DOMException('Storage disabled', 'SecurityError'); }
+    }));
+    await page.reload();
+    await screen(...titles.classic.bot);
+    await arrow(page, 1, -1).tap();
+    await screen('menu');
+    assert.equal(await wish(page, 0), 5);
+});
+
+test('pickers: on the title of every mode, on the right side, and nowhere else', async t => {
+    const { page, screen } = await loadTemplate(t, true);
+    const { deepEqual } = assert;
+    // For each side: a picker, a label with a name, or nothing.
+    const shown = async () => {
+        const result = [];
+        for (const side of [1, 2]) result.push(!await picker(page, side).isVisible() ? '' :
+            (await arrow(page, side, 1).isVisible() ? 'pick ' : '') + await called(page, side));
+        return result;
+    };
+    const powers = () => page.locator('#game > .picker small:visible').allTextContents();
+    for (const [rules, modes] of Object.entries(titles)) {
+        const extended = rules === 'extended';
+        for (const [mode, title] of Object.entries(modes)) {
+            await screen('menu');
+            deepEqual(await shown(), ['', ''], 'the start menu has no pickers');
+            await screen(...title);
+            const before = { local: ['pick Shoshana', 'pick Shoshana'], guest: ['', 'pick Shoshana'] }[mode] || ['pick Shoshana', ''];
+            deepEqual(await shown(), before, mode + ' before Unity answers');
+            await plays(page, ...(mode === 'guest' ? [3, 0] : mode === 'local' ? [0, 0] : [0, 2]));
+            const after = { local: before, bot: ['pick Shoshana', 'Bot: Rosa'],
+                host: ['pick Shoshana', 'Rival: Rosa'], guest: ['Rival: Pnina', 'pick Shoshana'] }[mode];
+            deepEqual(await shown(), after, mode);
+            deepEqual(await powers(), extended ? Array(mode === 'local' ? 2 : 1).fill('Pickups last 25% longer') : [],
+                'Classic characters are only looks');
+            // The round, its end, and back to the title with the same choices.
+            for (const view of ['play', 'win']) {
+                const detail = title[1].replace('title', view).replace('extended,0', 'extended,' + (view === 'win' ? 1 : 0));
+                await screen(title[0] === 'local' ? 'local' : view, detail);
+                deepEqual(await shown(), ['', ''], mode + ' ' + view);
+            }
+            await screen(...title);
+            deepEqual(await shown(), after, mode + ', next round');
+        }
+        await screen('waiting', 'HG7UE2,' + rules);
+        deepEqual(await shown(), ['', '']);
+        await screen(...modes.host);
+        deepEqual(await shown(), ['pick Shoshana', ''], 'the last opponent is forgotten');
+
+        // Teams: one picker, in the lobby panel, once you have a side.
+        const tail = extended ? ',extended,0,team' : ',classic';
+        const lobby = page.locator('#team-picker');
+        await screen('title', '0,0,0' + tail);
+        await setTeam(page, { rules, you: -1, picks: [1, 2] });
+        deepEqual(await shown(), ['', '']);
+        assert.ok(!await lobby.isVisible());
+        await screen('title', '2,0,0' + tail);
+        await setTeam(page, { rules, you: 1 });
+        deepEqual(await shown(), ['', '']);
+        assert.ok(await lobby.isVisible());
+        assert.equal(await lobby.locator('small').isVisible(), extended);
+        for (const [view, winner] of [['play', 0], ['win', 2]]) {
+            await screen(view, '2,0,1' + tail);
+            await setTeam(page, { rules, you: 1, winner });
+            assert.ok(!await lobby.isVisible(), view);
+        }
+    }
+});
+
+test('team lobby: six grannies, the taken ones stay taken, and the host has the last word', async t => {
+    const { page, screen, action } = await loadTemplate(t, true);
+    const state = () => page.locator('#team-picker button').evaluateAll(all => all.map(b =>
+        b.getAttribute('aria-checked') === 'true' ? 'me' : b.getAttribute('aria-disabled') === 'true' ? 'taken' : 'free').join(' '));
+    const chosen = () => page.locator('#team-picker strong').textContent();
+    await screen('title', '1,0,0,classic');
+    await setTeam(page, { you: 2, mask: 31 });
+    assert.equal(await state(), 'me free free free free free', 'the own wish until Unity answers');
+    // Mates of slot 2 are 0 and 4. Yellow's Zelda doesn't matter.
+    await plays(page, 4, 1, 0, 1, 5);
+    assert.equal(await state(), 'me free free free taken taken');
+    const rows = await page.locator('#teams li').allTextContents();
+    assert.deepEqual(rows, ['P1 Mazal', 'P2 Shoshana (you)', 'P3 Tzipora', 'Y1 Zelda', 'Y2 Zelda']);
+    assert.equal(await page.locator('#teams li .portrait').count(), 5);
+    await page.getByRole('radio', { name: 'Mazal, taken' }).tap({ force: true });
+    assert.equal(await wish(page, 0), 0, 'a taken granny cannot be picked');
+    await thumb(page, 1).tap();
+    assert.equal(await wish(page, 0), 1);
+    assert.equal(await state(), 'free me free free taken taken', 'shown at once');
+    await plays(page, 4, 1, 1, 1, 5);
+    assert.equal(await state(), 'free me free free taken taken');
+
+    // A mate was faster: the host refuses, the wish is remembered.
+    await thumb(page, 2).tap();
+    await plays(page, 2, 1, 1, 1, 5);
+    assert.equal(await state(), 'free me taken free free taken');
+    assert.equal(await chosen(), 'Zelda');
+    assert.match(await page.locator('#teams li.you').textContent(), /Zelda/);
+    assert.equal(await wish(page, 0), 2);
+    await plays(page, 0, 1, 2, 1, 5);
+    assert.equal(await chosen(), 'Rosa');
+    // An answer that never comes: back to what Unity said last.
+    await thumb(page, 3).tap();
+    assert.equal(await chosen(), 'Pnina');
+    await page.waitForFunction(() => document.querySelector('#team-picker strong').textContent === 'Rosa');
+
+    // The keyboard skips the taken ones and keeps the focus when Unity answers.
+    await listen(page);
+    await thumb(page, 2).focus();
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await wish(page, 0), 1);
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await wish(page, 0), 4, 'past Shoshana and Tzipora');
+    await plays(page, 0, 1, 4, 1, 5);
+    assert.equal(await focusedOn(page), 'Mazal');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await wish(page, 0), 1);
+    assert.deepEqual(await heard(page), []);
+    assert.equal(await action(), null);
+});
+
+test('pickers: a press or a key in them never reaches the game', async t => {
+    for (const touch of [true, false]) {
+        const { page, screen, action, bot } = await loadTemplate(t, touch);
+        const { deepEqual, equal } = assert;
+        for (const rules of ['classic', 'extended']) for (const [mode, title] of Object.entries(titles[rules])) {
+            const where = `${rules} ${mode} ${touch ? 'touch' : 'mouse'}`;
+            await screen('menu');
+            await screen(...title);
+            await plays(page, 2, 3);
+            await page.evaluate(() => document.getElementById('unity-canvas').focus());
+            await listen(page);
+            const side = mode === 'guest' ? 2 : 1;
+            const first = await wish(page, 0);
+            // The whole box: the arrows, the portrait, the name, and the opponent's label.
+            for (const part of [`[data-side="${side}"] [data-step="1"]`, `[data-side="${side}"] .portrait`,
+                `[data-side="${side}"] strong`, `[data-side="${3 - side}"] .portrait`])
+                await page[touch ? 'tap' : 'click']('#game > .picker' + part, { force: true });
+            equal(await wish(page, 0), (first + 2) % 6, where);
+            deepEqual(await heard(page), [], where);
+            equal(await focusedOn(page), 'unity-canvas', 'the keyboard stays with the game: ' + where);
+
+            // Tab leads there. Arrows change the granny, Enter and Space press, all without Unity.
+            const own = await wish(page, 0);
+            while (!/^-?1$/.test(await focusedOn(page))) await page.keyboard.press('Tab');
+            await page.keyboard.press('ArrowRight');
+            await page.keyboard.press('ArrowDown');
+            await page.keyboard.press('ArrowLeft');
+            equal(await wish(page, 0), (own + 1) % 6, where);
+            await arrow(page, side, 1).focus();
+            await page.keyboard.press('Enter');
+            await page.keyboard.press('Space');
+            equal(await wish(page, 0), (own + 3) % 6, where);
+            for (const key of ['w', 'g', 'l', 'x']) await page.keyboard.press(key);
+            deepEqual(await heard(page), [], where);
+            equal(await action(), null);
+            equal(await bot(), null);
+
+            // Escape gives the keyboard back, and a key held meanwhile stays out of the game.
+            await page.keyboard.down('Escape');
+            equal(await focusedOn(page), 'unity-canvas');
+            await page.keyboard.down('Escape');
+            await page.keyboard.up('Escape');
+            deepEqual(await heard(page), [], where);
+            await page.keyboard.press('ArrowUp');
+            assert.ok((await heard(page)).includes('keydown ArrowUp'), 'the game has its keys again: ' + where);
+            equal(await wish(page, 0), (own + 3) % 6);
+
+            // The round starts while the focus is here: the canvas gets it.
+            await page.keyboard.down('w');
+            await arrow(page, side, 1).focus();
+            await page.keyboard.up('w');
+            assert.ok((await heard(page)).includes('keyup w'), 'a key the game saw going down also comes up');
+            await screen(title[0] === 'local' ? 'local' : 'play', title[1].replace('title', 'play'));
+            equal(await focusedOn(page), 'unity-canvas');
+            for (const key of ['Tab', 'Enter', 'ArrowLeft']) {
+                await page.evaluate(() => document.getElementById('unity-canvas').focus());
+                await page.keyboard.press(key);
+                assert.ok((await heard(page)).includes('keydown ' + key), key + ' in a round: ' + where);
+            }
+        }
+    }
+});
+
+test('pickers: touch sizes, and nothing overlaps at any size', async t => {
+    const sizes = [[844, 390], [667, 375], [932, 430], [1180, 820], [1280, 720], [568, 320], [568, 248]];
+    for (const touch of [true, false]) {
+        const { page, screen } = await loadTemplate(t, touch);
+        for (const [width, height] of sizes) {
+            await page.setViewportSize({ width, height });
+            for (const rules of ['classic', 'extended']) for (const mode of ['local', 'bot', 'host', 'guest', 'team']) {
+                await screen('menu');
+                if (mode === 'team') {
+                    await screen('title', '1,0,0' + (rules === 'extended' ? ',extended,0,team' : ',classic'));
+                    await setTeam(page, { rules, mode: 'choose', host: true, you: 4, mask: 63, picks: [1, 2] });
+                    await plays(page, 0, 5, 3, 0, 1, 2);
+                } else {
+                    await screen(...titles[rules][mode]);
+                    await plays(page, 3, 3);
+                    // Pnina has the longest power.
+                    while (await wish(page, 0) !== 3) await arrow(page, mode === 'guest' ? 2 : 1, 1).click();
+                }
+                const where = `${rules} ${mode} at ${width}x${height}, ${touch ? 'touch' : 'keyboard'}`;
+                const { board, buttons, others } = await page.evaluate(() => {
+                    const rect = e => ({ name: e.id || e.className || e.textContent, ...e.getBoundingClientRect().toJSON() });
+                    const all = selector => [...document.querySelectorAll(selector)].filter(e =>
+                        e.getClientRects().length && getComputedStyle(e).clipPath !== 'inset(50%)').map(rect);
+                    // The line boxes of the words, not their wide blocks.
+                    const words = [...document.querySelectorAll('#outcome, #power-help, #controls-help, .picker small, #teams h2, #teams li')]
+                        .filter(e => e.getClientRects().length && getComputedStyle(e).clipPath !== 'inset(50%)').map(e => {
+                            const range = document.createRange();
+                            range.selectNodeContents(e.matches('li') ? e.lastChild : e);
+                            return { name: e.id || e.textContent, ...range.getBoundingClientRect().toJSON() };
+                        }).filter(r => r.width);
+                    return { board: rect(document.querySelector('canvas')), buttons: all('.picker button'),
+                        others: [...all('#advance, #leave, #motion, #room-rules, .side button, #page-tools button, .picker strong'), ...words] };
+                });
+                assert.equal(buttons.length, { local: 4, team: 6 }[mode] || 2, where);
+                const everything = [...buttons, ...others];
+                const least = height > 330 ? 44 : 25; // a very short window shrinks them
+                for (const [index, box] of everything.entries()) {
+                    if (buttons.includes(box))
+                        assert.ok(box.width >= least && box.height >= least, `${box.width}x${box.height} is too small: ${where}`);
+                    if (box.width && !/touch-toggle|fullscreen/.test(box.name) && height > 330)
+                        assert.ok(box.left >= board.left - .5 && box.right <= board.right + .5 && box.bottom <= board.bottom + .5,
+                            `${box.name} leaves the board: ${where}`);
+                    for (const other of everything.slice(0, index))
+                        assert.ok(box.right <= other.left + 1 || box.left >= other.right - 1 ||
+                                  box.bottom <= other.top + 1 || box.top >= other.bottom - 1,
+                            `${box.name} and ${other.name} overlap: ${where}`);
+                }
+            }
+        }
+        // No pads beside them, and in a round no pickers beside the pads.
+        await page.setViewportSize({ width: 844, height: 390 });
+        await screen(...titles.extended.local);
+        assert.ok(!await page.isVisible('#pad'));
+        await screen('local', 'play,extended,0,duel');
+        assert.equal(await page.locator('.picker:visible').count(), 0);
+        assert.equal(await page.isVisible('#pad'), touch);
+    }
+});
+
+test('pickers: portraits load, stand still on request and have names for screen readers', async t => {
+    const { page, screen } = await loadTemplate(t, true);
+    const size = await page.evaluate(async () => {
+        const img = new Image();
+        img.src = 'Grannies.png';
+        await img.decode();
+        return [img.naturalWidth, img.naturalHeight];
+    });
+    assert.deepEqual(size, [6 * 48, 2 * 48]);
+    await screen(...titles.extended.local);
+    const motion = () => picker(page, 1).evaluate(e => getComputedStyle(e).animationName);
+    assert.equal(await motion(), 'picker');
+    await page.tap('#motion');
+    assert.equal(await motion(), 'none');
+    for (const side of ['Purple', 'Yellow']) {
+        const group = page.getByRole('group', { name: side + ': choose your granny' });
+        await group.getByRole('button', { name: 'Next granny' }).waitFor();
+        await group.getByRole('button', { name: 'Previous granny' }).waitFor();
+    }
+    // Purple faces right in the upper row, yellow left in the lower one. One column per granny.
+    const cell = side => picker(page, side).locator('.portrait').evaluate(e => getComputedStyle(e).backgroundPosition.split(',')[0]);
+    await arrow(page, 1, -1).tap();
+    assert.deepEqual([await cell(1), await cell(2)], ['100% 0%', '0% 100%']);
+    await screen('title', '2,0,0,classic');
+    await setTeam(page, { you: 1 });
+    const group = page.getByRole('radiogroup', { name: 'Choose your granny' });
+    await group.getByRole('radio', { name: 'Tzipora', checked: true }).waitFor();
+    assert.equal(await group.getByRole('radio').count(), 6);
 });

@@ -105,7 +105,20 @@
     </section>
     <div id="room-rules" hidden></div>
     <div id="notice" role="alert" hidden></div>
-    <section id="teams" aria-live="polite" hidden></section>
+    <!-- Choosing a granny before a round. room.js copies the first one for the yellow side.
+         The portrait stands exactly on the granny in the title drawing. -->
+    <div class="picker" data-side="1" role="group" hidden>
+      <button type="button" data-step="-1" aria-label="Previous granny"></button>
+      <span class="portrait" aria-hidden="true"></span>
+      <button type="button" data-step="1" aria-label="Next granny"></button>
+      <p aria-live="polite"><strong></strong><small></small></p>
+    </div>
+    <section id="teams" aria-live="polite" hidden>
+      <div id="team-picker" class="picker" hidden>
+        <div role="radiogroup" aria-label="Choose your granny"></div>
+        <p><strong></strong><small></small></p>
+      </div>
+    </section>
     <button id="advance" hidden></button>
     <button id="leave" hidden>Leave</button>
     <div id="pad" hidden>

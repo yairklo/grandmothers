@@ -222,7 +222,7 @@ input {
 #teams.hud .side-1, #teams.hud .side-2 { padding: 0 .4em; }
 #teams ol { list-style: none; margin: .3em 0 0; padding: 0; min-height: 2.5em; }
 #teams li.you { text-decoration: underline; }
-#teams button { height: 2.2em; margin-top: .35em; background: white; }
+#teams .side button { height: 2.2em; margin-top: .35em; background: white; }
 #advance:disabled { opacity: .6; cursor: default; }
 
 /* Start menu. One band between the title and the grannies, one over the key
@@ -285,7 +285,7 @@ input {
   #join-form input { width: 5.4em; }
 }
 
-#power-help { position: absolute; top: 59%; width: 100%; line-height: 1.5; }
+#power-help { position: absolute; top: 59%; width: 100%; font-size: .84em; line-height: 1.6; }
 #game.teams #power-help, #game[data-view="win"] #power-help { display: none; }
 #game.extended-play .directions button {
   border: none; box-shadow: none; image-rendering: pixelated;
@@ -321,15 +321,112 @@ input {
   overflow: visible; background: transparent; pointer-events: none; font-size: .9em;
 }
 #game.lobby-card #teams h2 { margin: 0; }
-#game.lobby-card #teams :is(.rules,strong) { display: none; }
+#game.lobby-card #teams :is(.rules,.side > strong) { display: none; }
 #game.lobby-card #teams .sides { position: absolute; top: 7.3em; width: 100%; }
 #game.lobby-card #teams .side { position: absolute; width: 22%; background: none; border: none; padding: 0; }
 #game.lobby-card #teams .side-1 { left: 25.5%; }
 #game.lobby-card #teams .side-2 { left: 69.6%; }
 #game.lobby-card #teams ol { margin: 0; line-height: 1.35; min-height: 0; }
-#game.lobby-card #teams button { pointer-events: auto; height: 2.4em; font-size: .9em; }
-#game.lobby-card #teams p:not(.rules) { margin: .1em 0 0; }
+#game.lobby-card #teams .side button { pointer-events: auto; height: 2.4em; font-size: .9em; }
+#game.lobby-card #teams > p { margin: .1em 0 0; }
 #game.lobby-card #teams .side button { min-height: 3em; margin-top: .25em; }
-#game.lobby-card #teams.guest p:not(.rules) {
+#game.lobby-card #teams.guest > p {
   position: absolute; top: 21.2em; left: 30.2%; width: 39.6%; font-size: .9em;
 }
+
+/* Choosing a granny. A cell of Grannies.png is 48 pixels; its feet stand on row 47.
+   --x, --y and --cell are percents of the board: the cell's centre, top and width. */
+.portrait {
+  --row: 0; display: block; aspect-ratio: 1; image-rendering: pixelated; background:
+    url(Grannies.png) calc(var(--who) * 20%) calc(var(--row) * 100%) / 600% 200% no-repeat;
+}
+[data-side="2"] .portrait, .portrait[data-side="2"] { --row: 1; }
+#game > .picker {
+  --u: calc(var(--board) / 100); --arrow: max(44px, 5.8 * var(--u)); --side: var(--purple);
+  position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); transform: translateX(-50%);
+  display: grid; grid-template-columns: var(--arrow) calc(var(--cell) * .88 * var(--u)) var(--arrow);
+  justify-items: center; align-items: center; text-align: center; animation: picker .25s;
+}
+#game > .picker[data-side="2"] { --side: var(--yellow); }
+#game.still > .picker { animation: none; }
+@keyframes picker { from { opacity: 0; } }
+/* The paper behind her hides the granny of the drawing, and stops above its shadow. */
+.picker > .portrait {
+  grid-area: 1 / 2; width: calc(var(--cell) * var(--u)); background:
+    url(Grannies.png) calc(var(--who) * 20%) calc(var(--row) * 100%) / 600% 200% no-repeat,
+    linear-gradient(var(--paper) 0 0) center / 75% 88% no-repeat;
+}
+.picker:not(.label) > .portrait { cursor: pointer; }
+.picker > button { grid-row: 1; z-index: 1; width: 100%; height: var(--arrow); padding: 0; background: var(--side); display: grid; place-items: center; }
+.picker > [data-step="-1"] { grid-column: 1; }
+.picker > [data-step="1"] { grid-column: 3; }
+.picker > button::after {
+  content: ""; width: 44%; height: 56%; background: black;
+  clip-path: polygon(0 0,25% 0,25% 12.5%,50% 12.5%,50% 25%,75% 25%,75% 37.5%,100% 37.5%,100% 62.5%,75% 62.5%,75% 75%,50% 75%,50% 87.5%,25% 87.5%,25% 100%,0 100%);
+}
+.picker > [data-step="-1"]::after { transform: scaleX(-1); }
+.picker p { margin: 0; line-height: 1.2; }
+.picker strong { display: inline-block; white-space: nowrap; }
+.picker small { display: block; font-size: max(10.5px, .78em); text-wrap: balance; }
+#game > .picker p { grid-area: 2 / 1 / 3 / 4; font-size: max(12px, 1em); }
+#game > .picker strong { padding: .1em .6em; background: var(--side); }
+#game > .picker.label strong { background: black; color: white; }
+/* Classic: on the title drawing, where each granny's name fits above her keys. */
+#game > .picker { --paper: white; --cell: 19.54; --x: 32.8; --y: 23.4; }
+#game > .picker[data-side="2"] { --x: 68.6; --y: 23.6; }
+#game:not(.extended-card) > .picker small, .picker.label small { display: none; }
+/* Extended: the illustrated card of a touch screen, and the plain one with the keys. */
+#game.touch-card > .picker { --paper: #fff9ea; --cell: 18.8; --x: 17.5; --y: 15.1; }
+#game.touch-card > .picker[data-side="2"] { --x: 82.1; --y: 15.2; }
+/* Between the card's own words: arrows under "reach your flag", her power beside the badges. */
+#game.touch-card > .picker > button { align-self: end; margin-bottom: calc(.8 * var(--u)); }
+#game.touch-card > .picker p { margin-left: calc(-11.4 * var(--u)); }
+#game.touch-card > .picker[data-side="2"] p { margin: 0 calc(-11.4 * var(--u)) 0 0; }
+#game.extended-card:not(.touch-card) > .picker { --paper: transparent; --cell: 15; --x: 15.5; --y: 24; }
+#game.extended-card:not(.touch-card) > .picker[data-side="2"] { --x: 84.5; }
+#game.extended-card:not(.touch-card) > .picker.label { --cell: 10; --y: 27; }
+#game.extended-card > .picker small { width: calc(21.5 * var(--u)); margin: .35em auto 0; }
+
+/* The lobby of a team room shows all six at once: teammates can't share one. */
+#team-picker [role="radiogroup"] { display: grid; }
+#team-picker button {
+  width: var(--thumb); height: var(--thumb); padding: 0; margin: 0; cursor: pointer;
+  background: url(Grannies.png) calc(var(--who) * 20%) calc(var(--row) * 100%) / 600% 200% no-repeat white;
+}
+#team-picker button[aria-checked="true"] { background-color: var(--side); }
+#team-picker button[aria-disabled="true"] { cursor: default; filter: grayscale(1) opacity(.35); }
+#team-picker { --u: calc(var(--board) / 100); --side: var(--purple); }
+#team-picker[data-side="2"] { --side: var(--yellow); }
+#teams ol { width: max-content; max-width: 100%; margin-inline: auto; text-align: left; }
+#teams li { display: flex; align-items: center; gap: .4em; white-space: nowrap; }
+#teams li .portrait { flex: none; width: 1.7em; margin: -.2em 0; image-rendering: auto; }
+#teams.choosing li .portrait { margin: 0; }
+#game.lobby-card #teams.choosing li .portrait { margin: -.12em 0; }
+/* Classic: between the two sides of the panel. */
+#teams.panel.choosing { display: grid; width: 94%; }
+#teams.choosing .sides, #teams.choosing #team-picker { grid-area: 3 / 1; }
+#team-picker { --thumb: max(44px, 5 * var(--u)); justify-self: center; align-self: center; pointer-events: auto; }
+#team-picker [role="radiogroup"] { grid-template-columns: repeat(3, var(--thumb)); gap: 3px; margin-bottom: .3em; }
+#team-picker small { display: none; }
+#teams.choosing .sides { gap: calc(3 * max(44px, 5 * var(--board) / 100) + 22px); }
+/* Extended: a row above the two sides of the card. */
+#game.lobby-card #teams.choosing { display: block; width: 100%; }
+#game.lobby-card #teams.choosing h2 {
+  position: absolute; left: 2%; width: 24%; top: 0; height: calc(7.4 * var(--board) / 100);
+  display: grid; place-items: center;
+}
+#game.lobby-card #team-picker {
+  --thumb: max(44px, 6.8 * var(--u)); position: absolute; left: 27%; width: 70.5%; top: calc(-1 * var(--u));
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 1.5%;
+}
+#game.lobby-card #team-picker [role="radiogroup"] { grid-template-columns: repeat(6, var(--thumb)); gap: 0; margin: 0; }
+#game.lobby-card #team-picker small { display: block; }
+#team-picker strong { padding: .1em .6em; background: var(--side); }
+
+/* Very short windows, as in the start menu: everything still fits, a little smaller. */
+@media (max-height: 330px) {
+  #team-picker { --thumb: 32px; }
+  #game.lobby-card #team-picker { --thumb: calc(6.8 * var(--u)); }
+  #game.lobby-card #team-picker small { display: none; }
+}
+@media (max-height: 300px) { #game > .picker { --arrow: 32px; } }
