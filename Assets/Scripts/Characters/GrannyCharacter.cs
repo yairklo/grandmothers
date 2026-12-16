@@ -16,12 +16,15 @@ internal sealed class CharacterPower
     public const int PninaEvery = 3;             // every third throw is a pair
     public const float PninaSpread = 14f;        // degrees between the two: 7 to each side of the aim
     public const float PninaCooldown = 1.15f;
+    public const int MazalRenews = 2;            // a new helmet: 0 only next round, 1 after a throw sent her back, 2 after any knock-back
+    public const float MazalEvery = 0f;         // and also this many seconds after it broke, 0 for never
     public const float TziporaRecovery = 0.6f;   // back on her feet in 1.2 seconds instead of 2
 
     public GrannyCharacter Who { get; private set; }
     private float caneIn;
     private int throws;
     private bool helmet;
+    private float helmetIn;
 
     public CharacterPower(GrannyCharacter who) { Reset(who); }
 
@@ -34,7 +37,17 @@ internal sealed class CharacterPower
         helmet = who == GrannyCharacter.Mazal;
     }
 
-    public void Tick(float seconds) { if (caneIn > 0) caneIn -= seconds; }
+    public void Tick(float seconds)
+    {
+        if (caneIn > 0) caneIn -= seconds;
+        if (helmetIn > 0 && (helmetIn -= seconds) <= 0) helmet = Who == GrannyCharacter.Mazal;
+    }
+
+    // Something got through and sent her back, a throw or a car.
+    public void Knocked(bool thrown)
+    {
+        if (Who == GrannyCharacter.Mazal && (MazalRenews == 2 || MazalRenews == 1 && thrown)) helmet = true;
+    }
 
     public float PickupFactor => Who == GrannyCharacter.Shoshana ? ShoshanaPickups : 1;
     public float ArrowFactor(float degreesOff) => Who == GrannyCharacter.Rosa && degreesOff <= RosaWindow ? RosaArrow : 1;
@@ -63,6 +76,7 @@ internal sealed class CharacterPower
     {
         if (!helmet) return false;
         helmet = false;
+        helmetIn = MazalEvery;
         return true;
     }
 

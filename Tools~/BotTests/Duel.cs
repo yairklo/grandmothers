@@ -44,6 +44,7 @@ internal sealed class Duel
     private float nextItem = 4;
     public float Time { get; private set; }
     public int Pickups { get; private set; }
+    public int HelmetBlocks => sides[0].field.HelmetBlocks + sides[1].field.HelmetBlocks;
     public readonly int[] Thrown = new int[2], RunOver = new int[2]; // how often each side was knocked back, and by what
 
     public Duel(GrannyCharacter purple, GrannyCharacter yellow, BotLevel level, int seed, Func<int, BotNavField> map)
@@ -241,7 +242,7 @@ internal sealed class Duel
                 for (int i = 0; i < rounds * 2; i++) games.Add((a, b, i % 2 == 1, 100000 * a + 10000 * b + i / 2));
         var points = new double[n, n];
         var times = new List<float>();
-        double pickups = 0, purple = 0;
+        double pickups = 0, purple = 0, blocks = 0;
         var knocks = new double[4];
         int draws = 0;
         Parallel.ForEach(games, g =>
@@ -255,6 +256,7 @@ internal sealed class Duel
                 points[g.b, g.a] += 1 - first;
                 times.Add(duel.Time);
                 pickups += duel.Pickups;
+                blocks += duel.HelmetBlocks;
                 for (int i = 0; i < 4; i++) knocks[i] += (i < 2 ? duel.Thrown : duel.RunOver)[i % 2];
                 if (won == 0) draws++;
                 else if (won == 1) purple++;
@@ -263,7 +265,7 @@ internal sealed class Duel
         times.Sort();
         double played = rounds * 2, error = 100 * Math.Sqrt(.25 / played);
         Console.WriteLine($"BALANCE {level}: {games.Count} duels, {played} per pair (one standard error {error:0.0} points), median {times[times.Count / 2]:0}s, " +
-                          $"p90 {times[times.Count * 9 / 10]:0}s, {draws} draws, {pickups / games.Count:0.0} pickups a duel, knocked back by throws {knocks[0] / games.Count:0.0}/{knocks[1] / games.Count:0.0} and cars {knocks[2] / games.Count:0.0}/{knocks[3] / games.Count:0.0} (purple/yellow), purple wins {100 * purple / games.Count:0}%");
+                          $"p90 {times[times.Count * 9 / 10]:0}s, {draws} draws, {pickups / games.Count:0.0} pickups a duel, knocked back by throws {knocks[0] / games.Count:0.0}/{knocks[1] / games.Count:0.0} and cars {knocks[2] / games.Count:0.0}/{knocks[3] / games.Count:0.0} (purple/yellow), purple wins {100 * purple / games.Count:0}%, {blocks / (games.Count * 2.0 / n):0.00} cars blocked by the helmet per duel of hers");
         Console.WriteLine("          " + string.Join("", Enumerable.Range(0, n).Select(b => $"{(GrannyCharacter)b,9}")) + "      all");
         for (int a = 0; a < n; a++)
         {
