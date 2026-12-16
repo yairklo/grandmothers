@@ -83,7 +83,8 @@ internal sealed class FieldSim
 
     // The waves of traffic as in ChaosDirector.TickTraffic with ChaosSettings.asset, up to 1.4x and all the
     // extra cars. An extra one that isn't wanted any more leaves once it reaches the end of the road.
-    public static float Level(float time) => ChaosMath.TrafficWave(time - 3.75f, 20, 180, 20, 60, 20);
+    public static float Rise = 180, Hold = 20, Fall = 60, Calm = 20;
+    public static float Level(float time) => ChaosMath.TrafficWave(time - 3.75f, 20, Rise, Hold, Fall, Calm);
 
     public void BuildUp()
     {
