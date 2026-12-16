@@ -137,7 +137,10 @@ namespace GrannyChaos
                 // crossing into the river at phone size. No material edits.
                 if(sr.sprite.name=="bridge HD" || sr.sprite.name=="bridge rail HD")
                 {
-                    var detail=Layer("Timber",sr.sprite,5,12,9);
+                    // The original deck has a fringe of bright grass, which would glow
+                    // above the darkness. Night/Deck is the same drawing without it.
+                    Sprite wood=sr.sprite.name=="bridge HD" ? Resources.Load<Sprite>("Night/Deck") : null;
+                    var detail=Layer("Timber",wood!=null ? wood : sr.sprite,5,12,9);
                     detail.transform.SetPositionAndRotation(sr.transform.position,sr.transform.rotation);
                     detail.transform.localScale=sr.transform.lossyScale;
                     if(sr.sprite.name=="bridge HD") deck=detail;

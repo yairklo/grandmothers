@@ -925,3 +925,13 @@ test('Current touch duel reserves the illustrated Start target and restores keyb
     const button = await page.locator('#advance').boundingBox();
     assert.ok(tag.y >= button.y + button.height);
 });
+
+test('Extended pads show four different arrows, each on its own key', async t => {
+    const { page, screen } = await loadTemplate(t, true);
+    await screen('play', '1,0,0,extended,0,bot');
+    await page.waitForFunction(() => !document.getElementById('pad').hidden);
+    // Controls.png holds up, right, down and left in one row, 48 of its 256 pixels apart.
+    const cells = await page.$$eval('.controls[data-player="1"] .directions button', buttons => Object.fromEntries(
+        buttons.map(b => [b.dataset.key, Math.round(parseFloat(getComputedStyle(b).backgroundPositionX) / (48 / 208 * 100))])));
+    assert.deepEqual(cells, { 1: 0, 4: 1, 2: 2, 8: 3 });
+});
