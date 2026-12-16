@@ -50,7 +50,13 @@ namespace GrannyChaos
         [Tooltip("Seconds after the grannies are released before traffic starts to build (original traffic until then).")]
         public float trafficRampDelay = 20f;
         [Tooltip("Seconds from the start of the build-up until traffic reaches its peak. The curve is a smoothstep: very gentle at first, easing into the peak.")]
-        public float trafficRampSeconds = 360f;
+        public float trafficRampSeconds = 140f;
+        [Tooltip("Seconds that traffic stays at its peak.")]
+        public float trafficPeakSeconds = 8f;
+        [Tooltip("Seconds from the peak back to the original traffic.")]
+        public float trafficFallSeconds = 40f;
+        [Tooltip("Seconds of original traffic before the next build-up begins.")]
+        public float trafficCalmSeconds = 42f;
         [Tooltip("Car speed multiplier at the start of a match (1 = original game).")]
         public float speedMultiplierStart = 1f;
         [Tooltip("Car speed multiplier at the peak.")]

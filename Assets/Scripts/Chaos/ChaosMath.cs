@@ -24,6 +24,21 @@ namespace GrannyChaos
         }
 
         /// <summary>
+        /// Traffic level 0..1 of a round that has been running <paramref name="t"/> seconds, in waves: original traffic
+        /// for <paramref name="delay"/> seconds, then up to the peak, a moment there, down again faster than it came, a calm
+        /// stretch, and so on for as long as the round lasts. Squared smoothsteps: nothing changes at once, and only a short part
+        /// of a wave is near the peak, where there is hardly a way across (measured with the bots in Tools~/BotTests).
+        /// </summary>
+        public static float TrafficWave(float t, float delay, float rise, float hold, float fall, float calm)
+        {
+            float x = t - (delay > 0f ? delay : 0f), period = rise + hold + fall + calm;
+            if (x <= 0f) return 0f;
+            if (period > 0.01f) x -= period * (float)Math.Floor(x / period);
+            float level = x < rise + hold ? TrafficRamp(x, 0f, rise) : 1f - TrafficRamp(x - rise - hold, 0f, fall);
+            return level * level;
+        }
+
+        /// <summary>
         /// Ramp level (0..1) at which extra car <paramref name="index"/> (0-based) joins the traffic. The first
         /// <paramref name="startCount"/> cars are there from the start (0); the rest are spread evenly over the ramp,
         /// each nudged by up to +-<paramref name="jitter"/> of a slot (roll01 in [0,1]) so arrivals feel random.
@@ -48,11 +63,23 @@ namespace GrannyChaos
         public static float FollowSpeed(float own, float gap, float lead)
         {
             if (gap <= 0f || gap > FollowDistance) return own;
-            float cap = gap < FollowDistance * 0.7f ? lead * 0.8f : lead;
+            float cap = gap < FollowDistance * 0.8f ? lead * 0.8f : lead;
             return cap < own ? cap : own;
         }
 
-        private const float FollowDistance = 12f; // car sprites are 9 units long
+        private const float FollowDistance = 15f; // car sprites are 9 units long
+
+        /// <summary>Two cars in one lane are never closer than this, from middle to middle: a car and a little road.</summary>
+        public const float CarSpacing = 10.5f;
+
+        /// <summary>
+        /// How far beyond its edge a car starts over: as far as it likes, but behind a car that is
+        /// <paramref name="other"/> units beyond the same edge (negative: already on the road).
+        /// </summary>
+        public static float EntryDistance(float wanted, float other)
+        {
+            return Math.Max(wanted, other + CarSpacing);
+        }
 
         /// <summary>Smooth value noise in [-1, 1] (cosine-interpolated random knots, one per unit of x).</summary>
         public static float SmoothNoise(float x, int seed)

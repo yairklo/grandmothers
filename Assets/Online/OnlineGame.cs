@@ -62,8 +62,6 @@ public sealed class OnlineGame : MonoBehaviour
     internal bool Advance { get; private set; }
     internal bool Hosting => room != null && room.IsHost;
     internal bool TeamHost => roster != null;
-    internal bool IsMine(Grandmother player) => !local && started &&
-        (teams.HasValue ? game.LocalTeammate == player : game.Players[bot.HasValue || Hosting ? 0 : 1] == player);
     internal int Seat => seat; // team rooms: this screen's slot
 
     internal void Init(GameController controller)

@@ -5,7 +5,7 @@ namespace GrannyChaos
 {
     /// <summary>
     /// A power-up lying on the road. No physics: ChaosDirector checks grab distance, so no scene or prefab changes are
-    /// needed. Visuals use the restyled pixel art (pickup_base + the power's badge from pickups_sheet + a corner
+    /// needed. It is drawn above the cars and stays put while they drive under it. Visuals use the restyled pixel art (pickup_base + the power's badge from pickups_sheet + a corner
     /// sparkle); if any of those sprites is missing the old procedural disc/ring/icon is used instead.
     /// </summary>
     public class Pickup : MonoBehaviour
@@ -23,17 +23,13 @@ namespace GrannyChaos
         private SpriteRenderer glow, disc, ring, icon, sparkle;
         private bool pixelArt;
         private float phase;
-        private GameController board;
-        private SpriteRenderer leader, anchor;
-        private float offset;
 
-        public static Pickup Spawn(PowerKind kind, Vector3 position, float lifetime, byte id, GameController game)
+        public static Pickup Spawn(PowerKind kind, Vector3 position, float lifetime, byte id)
         {
             GameObject go = new GameObject("Pickup_" + kind);
             go.transform.position = new Vector3(position.x, position.y, 0f);
             Pickup p = go.AddComponent<Pickup>();
             p.Id = id;
-            p.board = game;
             p.Init(kind, lifetime);
             return p;
         }
@@ -100,43 +96,6 @@ namespace GrannyChaos
         {
             transform.position = position;
             if (Mathf.Abs(Age - age) > 0.25f) Age = age;
-        }
-
-        // Move only the artwork when a car passes underneath. The leader always
-        // points to the true pickup coordinate, including during magnet pulls.
-        private void LateUpdate()
-        {
-            Vector3 ground = transform.position;
-            bool covered = false;
-            foreach (Car car in board.Traffic)
-            {
-                if (car == null || !car.isActiveAndEnabled || car.IsExploded) continue;
-                Vector3 delta = car.transform.position - ground;
-                if (Mathf.Abs(delta.x) < 3.3f && Mathf.Abs(delta.y) < 5.8f)
-                {
-                    covered = true;
-                    break;
-                }
-            }
-            float target = covered ? (ground.x > 0 ? -4.1f : 4.1f) : 0f;
-            offset = JuiceLayer.Reduced ? target : Mathf.MoveTowards(offset, target, Time.unscaledDeltaTime * 32f);
-            Vector3 v = visual.localPosition;
-            v.x = offset;
-            visual.localPosition = v;
-            if (leader == null && offset == 0) return;
-            if (leader == null)
-            {
-                leader = Make("Leader", ProcArt.Square(), 8);
-                anchor = Make("Ground point", ProcArt.Square(), 9);
-                leader.transform.SetParent(transform, false);
-                anchor.transform.SetParent(transform, false);
-                leader.color = new Color(1, 1, 1, .75f);
-                anchor.color = Color.black;
-                anchor.transform.localScale = new Vector3(.45f,.45f,1);
-            }
-            leader.enabled = anchor.enabled = Mathf.Abs(offset) > 1.6f;
-            leader.transform.localPosition = v * .5f;
-            leader.transform.localScale = new Vector3(Mathf.Abs(offset), .12f, 1);
         }
 
         private void Update()

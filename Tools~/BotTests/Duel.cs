@@ -69,7 +69,7 @@ internal sealed class Duel
         {
             Time += Dt;
             float world = sides[0].Has(PowerKind.SlowMo) || sides[1].Has(PowerKind.SlowMo) ? 0.5f : 1;
-            float clock = Time - 3.75f, ramp = Math.Clamp((clock - 20) / 360, 0, 1), level = ramp * ramp * (3 - 2 * ramp);
+            float clock = Time - 3.75f, level = FieldSim.Level(Time);
             for (int i = 0; i < 2; i++) Prepare(sides[i], sides[1 - i], world);
             for (int i = 0; i < 2; i++) Act(sides[i], world);
             for (int i = 0; i < 2; i++) Fly(sides[i], sides[1 - i], world);
