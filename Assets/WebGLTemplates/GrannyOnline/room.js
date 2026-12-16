@@ -40,22 +40,10 @@
     queues[1].length = queues[2].length = 0;
   }
 
-  const motion = byId('motion');
-  let reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  try {
-    const saved = localStorage.getItem('granny-crossing.motion');
-    if (saved !== null) reduced = saved === 'reduce';
-  } catch { /* Private storage */ }
-  function showMotion() {
-    motion.setAttribute('aria-pressed', String(reduced));
-    motion.textContent = 'Reduce motion: ' + (reduced ? 'on' : 'off');
-    game.classList.toggle('still', reduced);
-  }
-  motion.onclick = () => {
-    reduced = !reduced;
-    showMotion();
-    try { localStorage.setItem('granny-crossing.motion', reduced ? 'reduce' : 'full'); } catch {}
-  };
+  // Less motion only follows the device's own setting.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const showMotion = () => game.classList.toggle('still', calm.matches);
+  calm.addEventListener('change', showMotion);
   showMotion();
 
   function updateControls() {
@@ -560,7 +548,7 @@
   }
 
   window.GrannyUI = {
-    reducedMotion() { return reduced; },
+    reducedMotion() { return calm.matches; },
     // Who this device wants to play: seat 0 its player, seat 1 the second one in local play.
     // Unity asks every frame, and answers with characters() when somebody changed.
     character(seat) { return wishes[seat] || 0; },
@@ -589,7 +577,7 @@
       byId('purple-score').textContent = !illustrated ? '' : local ? 'Purple' : 'Purple ' + p1;
       byId('yellow-score').textContent = !illustrated ? '' : local ? 'Yellow' : 'Yellow ' + p2;
       byId('round-card').hidden = !card;
-      motion.hidden = byId('controls-help').hidden = phase !== 'title';
+      byId('controls-help').hidden = phase !== 'title';
       const result = byId('outcome');
       result.textContent = '';
       if (card && phase === 'title') {
@@ -626,7 +614,7 @@
       // A host waits with "CODE,rules". A guest hears the rules once connected.
       const [roomCode, hostRules] = view === 'waiting' ? detail.split(',') : [];
       if (view === 'waiting') byId('status').textContent = roomCode ? 'Room code  ' + roomCode : 'Connecting...';
-      roomTag = hostRules || (view === 'title' ? roomRules : '') || '';
+      roomTag = hostRules || (view === 'title' ? roomRules : local && card && phase === 'title' ? rules : '') || '';
       if (local) byId('advance').textContent = phase === 'title' ? 'Start' : 'Continue';
       if (view === 'title') byId('advance').textContent = mode === 'bot' ? 'Start' :
         (player === '1' ? 'P1  Purple' : 'P2  Yellow') + '  /  Start';

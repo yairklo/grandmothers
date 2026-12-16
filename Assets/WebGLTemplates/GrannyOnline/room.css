@@ -63,9 +63,6 @@ input {
   padding-top: 5%; border: var(--line) solid #241f35; color: #241f35;
 }
 #outcome { display: block; font-size: 1.55em; margin-bottom: .55em; }
-#motion { position: absolute; bottom: 4%; height: 10%; left: 50%; transform: translateX(-50%); }
-#motion[aria-pressed=true] { background: var(--purple); }
-.extended-card.teams #motion { top: 1%; left: 1%; transform: none; font-size: .7em; height: 7%; }
 .extended-card #teams.panel { max-height: 55%; overflow-y: auto; touch-action: pan-y; }
 #game.extended-card[data-view="win"] #teams.panel { max-height: 50%; }
 #game.extended-card:not(.illustrated)[data-view="win"] #outcome { margin-top: 6%; }
@@ -189,7 +186,7 @@ input {
   #pad.dual .fire { grid-area: 3 / 2; width: var(--key); height: var(--key); }
 }
 #rotate {
-  display: none; position: fixed; inset: 0; z-index: 10; background: black; color: white;
+  display: none; position: fixed; inset: 0; z-index: 12; background: black; color: white;
   flex-direction: column; align-items: center; justify-content: center; gap: 32px;
   text-align: center; letter-spacing: 2px; line-height: 1.4;
 }
@@ -308,9 +305,6 @@ input {
   background: #fff9ea url(Cards.png) left top / 200% 200%;
 }
 #game.lobby-card #round-card { background-position: right top; }
-#game:is(.touch-card,.lobby-card) #motion {
-  top: 5.6%; left: 1%; transform: none; height: 10%; font-size: .78em;
-}
 #game:is(.touch-card,.lobby-card) #advance {
   left: 30.2%; top: 77.8%; width: 39.6%; height: 12.2%; padding: 0;
   background: transparent; border: none; box-shadow: none;

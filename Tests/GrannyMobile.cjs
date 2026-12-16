@@ -160,6 +160,10 @@ test('phone room entry, controls for each side and rotation', async t => {
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForSelector('#rotate');
+    assert.ok(await page.evaluate(() => {
+        const box = document.getElementById('page-tools').getBoundingClientRect();
+        return !!document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2).closest('#rotate');
+    }), 'the rotate screen covers the display controls');
     await page.setViewportSize({ width: 844, height: 390 });
     await page.waitForSelector('#rotate', { state: 'hidden' });
     await page.tap('#leave');
@@ -573,6 +577,11 @@ test('rooms: the waiting, title and lobby screens name the rules of the room', a
             assert.ok(!await tag.isVisible());
             assert.equal(await page.textContent('#advance'), 'P1 3 - 2 P2  /  Continue');
         }
+        // One device: only Extended needs saying, Classic has its own title drawing.
+        await screen('local', 'title,' + rules + ',0,duel');
+        assert.equal(await tag.isVisible(), rules === 'extended');
+        await screen('local', 'play,' + rules + ',0,duel');
+        assert.ok(!await tag.isVisible());
         // A team room says it in its own panel: in the lobby, and to a newcomer without a side.
         await screen('title', '2,0,0,' + rules);
         await team({ rules });
@@ -901,8 +910,6 @@ test('Extended shows this round, independent of cumulative lead, and clears on r
     const { page, screen } = await loadTemplate(t, true);
     const result = page.locator('#outcome');
     await screen('title', '1,0,0,extended,0,bot');
-    await page.locator('#motion').click();
-    assert.equal(await page.evaluate(() => GrannyUI.reducedMotion()), true);
     for (const [view, detail, expected] of [
         ['win', '1,4,1,extended,2,bot', 'You lost • Bot (Yellow) wins'],
         ['win', '2,4,1,extended,2,duel', 'You won • Yellow wins'],
@@ -920,7 +927,7 @@ test('Extended shows this round, independent of cumulative lead, and clears on r
     assert.equal(await result.isVisible(), false);
 });
 
-test('Extended assets load, motion preference persists and team roles agree with the outcome', async t => {
+test('Extended assets load, motion follows the device and team roles agree with the outcome', async t => {
     const { page, screen } = await loadTemplate(t, true);
     for (const name of ['Cards', 'Controls']) {
         const file = name + '.png';
@@ -928,9 +935,11 @@ test('Extended assets load, motion preference persists and team roles agree with
         await page.evaluate(async src => { const img = new Image(); img.src = src; await img.decode(); }, file);
     }
     await screen('title', '1,0,0,extended,0,bot');
-    await page.click('#motion');
-    await page.reload();
-    assert.equal(await page.evaluate(() => GrannyUI.reducedMotion()), true);
+    assert.equal(await page.locator('#motion').count(), 0);
+    for (const on of [true, false]) {
+        await page.emulateMedia({ reducedMotion: on ? 'reduce' : 'no-preference' });
+        assert.equal(await page.evaluate(() => GrannyUI.reducedMotion()), on);
+    }
     for (const you of [0, 1, 2, -1]) {
         await screen('win', (you < 0 ? 0 : 1 + you % 2) + ',4,2,extended,1,team');
         await page.evaluate(you => GrannyUI.team(JSON.stringify({
@@ -1260,7 +1269,7 @@ test('pickers: touch sizes, and nothing overlaps at any size', async t => {
                             return { name: e.id || e.textContent, ...range.getBoundingClientRect().toJSON() };
                         }).filter(r => r.width);
                     return { board: rect(document.querySelector('canvas')), buttons: all('.picker button'),
-                        others: [...all('#advance, #leave, #motion, #room-rules, .side button, #page-tools button, .picker strong'), ...words] };
+                        others: [...all('#advance, #leave, #room-rules, .side button, #page-tools button, .picker strong'), ...words] };
                 });
                 assert.equal(buttons.length, { local: 4, team: 6 }[mode] || 2, where);
                 const everything = [...buttons, ...others];
@@ -1300,7 +1309,8 @@ test('pickers: portraits load, stand still on request and have names for screen 
     await screen(...titles.extended.local);
     const motion = () => picker(page, 1).evaluate(e => getComputedStyle(e).animationName);
     assert.equal(await motion(), 'picker');
-    await page.tap('#motion');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForSelector('#game.still');
     assert.equal(await motion(), 'none');
     for (const side of ['Purple', 'Yellow']) {
         const group = page.getByRole('group', { name: side + ': choose your granny' });
