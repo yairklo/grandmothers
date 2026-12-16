@@ -35,7 +35,8 @@ public sealed class OnlineGame : MonoBehaviour
     private MatchPhase? displayed;
     private bool local, started, background;
     private GameRules rules; // of the room this player hosts; a guest learns them from the snapshots
-    private BotLevel? bot; // vs Bot: the human is purple (P1), the bot drives yellow
+    private BotLevel? bot;
+    private int human; // vs Bot: the player's side, 0 purple or 1 yellow. The bot drives the other one
     private string waitingCode;
     private int purpleWins, yellowWins;
 
@@ -99,8 +100,8 @@ public sealed class OnlineGame : MonoBehaviour
         }
         else if (bot.HasValue)
         {
-            game.Players[0].Controls = KeyboardAndPad(1);
-            game.Players[1].Controls = new BotGrannyInput(game.Players[1], game, bot.Value);
+            game.Players[human].Controls = KeyboardAndPad(human + 1);
+            game.Players[1 - human].Controls = new BotGrannyInput(game.Players[1 - human], game, bot.Value);
         }
         else if (roster != null)
         {
@@ -194,8 +195,14 @@ public sealed class OnlineGame : MonoBehaviour
         if (roster == null)
         {
             if (!title) return;
+            if (bot.HasValue)
+            {
+                Cast(human, CharacterByte.Valid(Granny_Character(0)));
+                Cast(1 - human, botCharacter);
+                return;
+            }
             Cast(0, CharacterByte.Valid(Granny_Character(0)));
-            Cast(1, bot.HasValue ? botCharacter : CharacterByte.Valid(local ? Granny_Character(1) : room.Guest.Character));
+            Cast(1, CharacterByte.Valid(local ? Granny_Character(1) : room.Guest.Character));
             return;
         }
         int mask = roster.Mask;
@@ -299,10 +306,13 @@ public sealed class OnlineGame : MonoBehaviour
             string botAction = Granny_BotAction(); // the menu's vs Bot entry, see GrannyBot.jslib
             GameRules botRules = RulesCommand.Take(ref botAction);
             GameRules asked = RulesCommand.Take(ref action);
+            bool yellow = botAction != null && botAction.EndsWith(":2"); // "bot:easy" plays purple, "bot:easy:2" yellow
+            if (yellow) botAction = botAction.Substring(0, botAction.Length - 2);
             if (action == null && botAction != null && botAction.StartsWith("bot:") &&
                 BotSettings.TryParse(botAction.Substring(4), out BotLevel level))
             {
                 bot = level;
+                human = yellow ? 1 : 0;
                 game.SetRules(botRules);
                 Begin();
                 return; // don't use the menu click as "any key"
@@ -415,10 +425,10 @@ public sealed class OnlineGame : MonoBehaviour
                 ? ",extended," + won + "," + (bot.HasValue ? "bot" : teams.HasValue ? "team" : "duel")
                 : "";
             if (local) Granny_Screen("local", view + extra);
-            // vs Bot reuses the online views: P1's pad only, Leave, and the score.
+            // vs Bot reuses the online views: the player's own pad only, Leave, and the score.
             // A team player's pad is their side's; "0" shows none until they pick one.
             else Granny_Screen(view, (teams.HasValue ? seat == TeamRoster.Free ? "0" : TeamRoster.TeamOf(seat).ToString() :
-                bot.HasValue || room.IsHost ? "1" : "2") + "," + purpleWins + "," + yellowWins +
+                bot.HasValue ? (human + 1).ToString() : room.IsHost ? "1" : "2") + "," + purpleWins + "," + yellowWins +
                 (extra.Length != 0 ? extra : room == null ? "" : "," + RulesName(game.Rules)));
             teamInfo = null;
         }
