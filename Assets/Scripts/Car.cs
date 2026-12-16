@@ -50,6 +50,7 @@ public class Car : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
+        if (replayed) return;
         if (isStartGame)
         {
             isStartGame = false;
@@ -161,6 +162,36 @@ public class Car : MonoBehaviour
         exploded = value;
         spriteRenderer.enabled = !value;
         GetComponent<Collider2D>().enabled = !value;
+    }
+
+    // ---- Online -----------------------------------------------------------
+
+    internal WorldSnapshot.Entity Capture()
+    {
+        Vector3 position = transform.position;
+        return new WorldSnapshot.Entity {
+            position = new WorldSnapshot.Point(position.x, position.y),
+            sprite = System.Array.IndexOf(GameController.CarsTypes, GetComponent<SpriteRenderer>().sprite)
+        };
+    }
+
+    // A guest's car goes where the host's snapshots say and never drives or collides.
+    // It stays enabled, because the night lights look for cars that are.
+    private bool replayed;
+
+    internal void Replay(WorldSnapshot.Entity a, WorldSnapshot.Entity b, float blend, bool isExploded)
+    {
+        if (!replayed)
+        {
+            replayed = true;
+            if (t == null) t = transform; // an extra car's Start comes later
+            if (spriteRenderer == null) spriteRenderer = GetComponent<SpriteRenderer>();
+            GetComponent<Rigidbody2D>().simulated = false;
+        }
+        var position = a.position.Towards(b.position, blend);
+        t.position = new Vector3(position.x, position.y, 0);
+        spriteRenderer.sprite = GameController.CarsTypes[a.sprite];
+        if (exploded != isExploded) SetExploded(isExploded);
     }
 
     public int GetId()

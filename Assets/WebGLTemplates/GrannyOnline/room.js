@@ -1,8 +1,5 @@
 (function () {
   'use strict';
-  // Online and team rooms cannot run the Extended rules yet. Until this is true
-  // the menu shows Extended there as "Soon", and their commands stay Classic.
-  const EXTENDED_ONLINE = false;
   const byId = id => document.getElementById(id);
   const game = byId('game');
   const teams = byId('teams');
@@ -28,6 +25,7 @@
   let usingKeyboard = false;
   let action = null;
   let botAction = null; // the vs Bot choice, which Unity reads with Granny_BotAction
+  let roomTag = ''; // the rules to show on the waiting and title screens of a room
   let team = null; // team room state from Unity, see renderTeams
   const pad = byId('pad');
   const first = pad.querySelector('.controls');
@@ -124,9 +122,7 @@
     } catch { /* Keep the choice for this page. */ }
   }
 
-  const extendedIn = mode => EXTENDED_ONLINE || mode === 'local' || mode === 'bot';
-  const withRules = command =>
-    command + (ruleset === 'extended' && extendedIn(menu.dataset.step) ? '+x' : '');
+  const withRules = command => command + (ruleset === 'extended' ? '+x' : '');
 
   // step is 'home' or a mode.
   function showStep(step) {
@@ -137,12 +133,7 @@
     if (!mode) return;
     byId('menu-mode').textContent = mode.title;
     byId('menu-hint').textContent = mode.hint;
-    const extended = extendedIn(step);
-    byId('soon').hidden = extended;
-    for (const rule of rules) {
-      rule.disabled = rule.value === 'extended' && !extended;
-      rule.checked = rule.value === (extended ? ruleset : 'classic');
-    }
+    for (const rule of rules) rule.checked = rule.value === ruleset;
     for (const level of menu.querySelectorAll('[data-bot]'))
       level.classList.toggle('yellow', level.dataset.bot === botLevel);
   }
@@ -304,6 +295,7 @@
     if (event.target !== code) event.preventDefault();
   });
 
+  const rulesName = name => name === 'extended' ? 'Extended rules' : 'Classic rules';
   const sideName = side => side === 1 ? 'Purple' : 'Yellow';
   const slotName = slot => (slot % 2 ? 'Y' : 'P') + (Math.floor(slot / 2) + 1);
 
@@ -319,6 +311,8 @@
   function renderTeams() {
     const view = game.dataset.view;
     const shown = team !== null && (view === 'title' || view === 'play' || view === 'win');
+    byId('room-rules').textContent = rulesName(roomTag);
+    byId('room-rules').hidden = shown || !roomTag; // the team panel names them itself
     game.classList.toggle('teams', shown);
     teams.hidden = !shown;
     teams.replaceChildren();
@@ -336,7 +330,7 @@
     }
     if (view === 'win' && team.winner) teams.append(element('h2', sideName(team.winner) + ' team wins', 'side-' + team.winner));
     else teams.append(element('h2', 'Team room ' + team.code + ' / ' +
-      (team.mode === 'choose' ? 'Choose teams' : 'Random teams')));
+      (team.mode === 'choose' ? 'Choose teams' : 'Random teams')), element('p', rulesName(team.rules), 'rules'));
     const columns = element('div', '', 'sides');
     for (const side of [1, 2]) {
       const column = element('div', '', 'side side-' + side);
@@ -374,7 +368,8 @@
     action() { const result = action; action = null; return result; },
     pad(player) { return queues[player].shift() || 0; },
     screen(view, detail) {
-      const [player, p1, p2] = detail.split(',');
+      // A room's title, play and win screens also name its rules.
+      const [player, p1, p2, roomRules] = detail.split(',');
       const local = view === 'local';
       const phase = local ? detail : view;
       const online = view === 'play' || view === 'title' || view === 'win';
@@ -397,7 +392,10 @@
         showStep('home');
         followLink();
       }
-      if (view === 'waiting') byId('status').textContent = detail ? 'Room code  ' + detail : 'Connecting...';
+      // A host waits with "CODE,rules". A guest hears the rules once connected.
+      const [roomCode, hostRules] = view === 'waiting' ? detail.split(',') : [];
+      if (view === 'waiting') byId('status').textContent = roomCode ? 'Room code  ' + roomCode : 'Connecting...';
+      roomTag = hostRules || (view === 'title' ? roomRules : '') || '';
       if (local) byId('advance').textContent = phase === 'title' ? 'Start' : 'Continue';
       if (view === 'title') byId('advance').textContent =
         (player === '1' ? 'P1  Purple' : 'P2  Yellow') + '  /  Start';

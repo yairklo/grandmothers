@@ -19,8 +19,9 @@ internal static class RulesCommand
         return SupportsExtended(command) ? GameRules.Extended : GameRules.Classic;
     }
 
-    // Local and vs Bot rounds only: snapshots don't carry pickups, powers or
-    // extra cars yet, so online and team rooms are always Classic.
+    // Everything that starts a game or opens a room. Whoever joins a room plays
+    // by its host's rules.
     public static bool SupportsExtended(string command) =>
-        command == "local" || command.StartsWith("bot:", StringComparison.Ordinal);
+        command == "local" || command.StartsWith("bot:", StringComparison.Ordinal) ||
+        command == "create" || command == "team:random" || command == "team:choose";
 }

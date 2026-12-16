@@ -6,7 +6,8 @@ namespace GrannyChaos
     /// Minimal IMGUI HUD: a small panel in each player's bottom corner listing that granny's active powers (badge icon +
     /// timer bar, no text), drawn with the restyled panel and timer-bar art at an integer pixel scale. Nothing is drawn
     /// while a granny holds no power, and there is deliberately no traffic/chaos meter, clock, label or banner.
-    /// The page's touch pads sit outside the canvas, so the corners are free. Teammates' panels stack upwards.
+    /// The page's touch pads sit outside the canvas, so the corners are free. A team room shows only the panel of
+    /// this screen's own granny: the icons over the others' heads say what they have.
     /// Falls back to flat boxes and procedural icons if the art is missing.
     /// In the Editor and native builds, which have no HTML menu, the title screen says that Extended is on.
     /// </summary>
@@ -47,17 +48,11 @@ namespace GrannyChaos
             }
             if (!director.InMatch) return;
 
-            float purpleHeight = 0, yellowHeight = 0;
             foreach (Grandmother g in director.Grannies)
-            {
-                if (g.Powers.Active.Count == 0) continue;
-                if (g.Id == 1) purpleHeight += DrawPanel(g, purpleHeight);
-                else yellowHeight += DrawPanel(g, yellowHeight);
-            }
+                if (g.Powers.Active.Count > 0 && (game.TeamSlots == null || g == game.LocalTeammate)) DrawPanel(g);
         }
 
-        // Returns the height taken up, including a gap. `below` is what is already stacked under it.
-        private float DrawPanel(Grandmother g, float below)
+        private void DrawPanel(Grandmother g)
         {
             var active = g.Powers.Active;
             int u = GuiKit.PixelScale;
@@ -65,7 +60,7 @@ namespace GrannyChaos
             float w = (PadLeft + Icon + Gap + BarW + PadRight) * u;
             float h = (PadY * 2 + active.Count * RowH) * u;
             float x = left ? Margin * u : Screen.width - Margin * u - w;
-            float y = Screen.height - Margin * u - h - below;
+            float y = Screen.height - Margin * u - h;
             Rect panel = new Rect(x, y, w, h);
 
             Sprite ps = left ? panelPurple : panelYellow;
@@ -120,7 +115,6 @@ namespace GrannyChaos
                     }
                 }
             }
-            return h + Gap * u;
         }
     }
 }

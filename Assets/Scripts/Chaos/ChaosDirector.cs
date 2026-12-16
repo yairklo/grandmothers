@@ -11,7 +11,7 @@ namespace GrannyChaos
     /// It and GameController own everything Extended adds. Only loaded art and sounds are static, so leaving to the
     /// menu (which reloads the scene) or <see cref="Shutdown"/> leaves nothing behind for a Classic round.
     /// </summary>
-    public class ChaosDirector : MonoBehaviour
+    public partial class ChaosDirector : MonoBehaviour // the online part is in Assets/Online/ChaosSync.cs
     {
         private const float ExtraCarWrapStagger = 10f;
 
@@ -54,9 +54,11 @@ namespace GrannyChaos
         // Setup
         // ------------------------------------------------------------------------------------------------
 
-        internal static ChaosDirector Create(GameController game)
+        // replay: an online guest's, which only shows what the host sends.
+        internal static ChaosDirector Create(GameController game, bool replay)
         {
             ChaosDirector director = new GameObject("ChaosDirector").AddComponent<ChaosDirector>();
+            director.replaying = replay;
             director.Init(game);
             return director;
         }
@@ -178,6 +180,7 @@ namespace GrannyChaos
 
         private void Update()
         {
+            if (replaying) return;
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             FindGrannies();
 
@@ -293,10 +296,8 @@ namespace GrannyChaos
             if (!PickKind(out kind)) return false;
             Vector3 pos;
             if (!FindSpawnPoint(out pos)) return false;
-            pickups.Add(Pickup.Spawn(kind, pos, s.pickupLifetime));
-            Color col = ProcArt.PowerColor(kind);
-            Juice.Ring(pos, new Color(col.r, col.g, col.b, 0.8f), 1f, 6f, 0.4f);
-            Juice.Sparkles(pos, col, 8, 10f);
+            pickups.Add(Pickup.Spawn(kind, pos, s.pickupLifetime, nextPickupId++));
+            Raise(RoundEventKind.PickupAppeared, kind, 0, pos);
             return true;
         }
 
@@ -366,7 +367,7 @@ namespace GrannyChaos
                 Pickup p = pickups[i];
                 if (p.TimeLeft <= 0f)
                 {
-                    Juice.Sparkles(p.transform.position, new Color(0.7f, 0.7f, 0.75f), 6, 6f);
+                    Raise(RoundEventKind.PickupFaded, p.Kind, 0, p.transform.position);
                     pickups.RemoveAt(i);
                     Destroy(p.gameObject);
                     continue;
@@ -389,21 +390,16 @@ namespace GrannyChaos
         private void Collect(Pickup p, int collector)
         {
             PowerKind kind = p.Kind;
-            Vector3 at = p.transform.position;
-            Color col = ProcArt.PowerColor(kind);
+            Raise(RoundEventKind.PickupCollected, kind, 0, p.transform.position);
             Destroy(p.gameObject);
 
             // A curse hits the nearest granny of another side. With none in play it fizzles out.
             bool curse = PowerInfo.IsCurse(kind);
             Grandmother target = curse ? NearestOpponent(collector) : grannies[collector];
-            if (target != null) target.Powers.Grant(kind, s.PickupFor(kind).duration);
-
-            Juice.Ring(at, new Color(col.r, col.g, col.b, 0.9f), 1.5f, 9f, 0.4f);
-            Juice.Sparkles(at, col, 16, 20f);
-            Juice.Shake(curse ? 0.3f : 0.15f);
-            Juice.Play(curse ? Sfx.Curse() : Sfx.Pickup(), 0.9f);
-            if (curse && target != null)
-                Juice.Ring(target.transform.position, new Color(1f, 0.3f, 0.3f, 0.8f), 2f, 12f, 0.5f);
+            if (target == null) return;
+            target.Powers.Grant(kind, s.PickupFor(kind).duration);
+            if (curse)
+                Raise(RoundEventKind.CurseLanded, kind, System.Array.IndexOf(game.Everyone, target), target.transform.position);
         }
 
         private Grandmother NearestOpponent(int collector)
@@ -423,7 +419,7 @@ namespace GrannyChaos
         {
             for (int i = pickups.Count - 1; i >= 0; i--)
             {
-                if (withPoof) Juice.Sparkles(pickups[i].transform.position, new Color(0.8f, 0.8f, 0.85f), 5, 6f);
+                if (withPoof) Raise(RoundEventKind.PickupFaded, pickups[i].Kind, 0, pickups[i].transform.position);
                 Destroy(pickups[i].gameObject);
             }
             pickups.Clear();
@@ -442,17 +438,15 @@ namespace GrannyChaos
         internal void BlowUp(Car car)
         {
             Vector3 pos = car.transform.position;
-            Color color = CarColor(car);
+            int sprite = car.Capture().sprite;
             if (!car.Explode(s.carRespawnDelay)) return;
-            Juice.Explosion(pos, color, car.transform.localScale.x);
-            AudioClip clip = s.explosionClip != null ? s.explosionClip : Sfx.Explosion();
-            Juice.Play(clip, 1f);
+            Raise(RoundEventKind.CarExploded, PowerKind.CarBuster, sprite, pos);
             Juice.HitStop(s.hitStopSeconds);
         }
 
-        private static Color CarColor(Car car)
+        private static Color CarColor(Sprite car)
         {
-            string n = car.GetComponent<SpriteRenderer>().sprite.name.ToLowerInvariant();
+            string n = car.name.ToLowerInvariant();
             if (n.Contains("blue")) return new Color(0.25f, 0.5f, 1f);
             if (n.Contains("green")) return new Color(0.25f, 0.8f, 0.3f);
             if (n.Contains("pink")) return new Color(1f, 0.45f, 0.75f);

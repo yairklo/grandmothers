@@ -193,15 +193,8 @@ internal sealed class PeerRoom
             state.mask |= 1 << i;
         }
         for (int i = 0; i < game.Cars.Length; i++)
-        {
-            Car car = game.Cars[i];
-            Vector3 pos = car.transform.position;
-            var sprite = car.GetComponent<SpriteRenderer>().sprite;
-            state.cars[i] = new WorldSnapshot.Entity {
-                position = new WorldSnapshot.Point(pos.x, pos.y),
-                sprite = System.Array.IndexOf(GameController.CarsTypes, sprite)
-            };
-        }
+            state.cars[i] = game.Cars[i].Capture();
+        game.Director?.Capture(state);
         Granny_Send(state.Encode(transition));
         nextSend = transition || now - nextSend >= SnapshotInterval
             ? now + SnapshotInterval : nextSend + SnapshotInterval;
@@ -209,6 +202,9 @@ internal sealed class PeerRoom
 
     public void Sample(out WorldSnapshot a, out WorldSnapshot b, out float blend) =>
         snapshots.Sample(Time.unscaledDeltaTime, out a, out b, out blend);
+
+    // Extended rounds: effects and sounds that playback has reached, each one once.
+    public bool TakeEvent(out RoundEvent item) => snapshots.TakeEvent(out item);
 
     public void Close() => Granny_Close();
 }

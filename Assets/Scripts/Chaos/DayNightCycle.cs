@@ -100,49 +100,36 @@ namespace GrannyChaos
             roundIndex++;
         }
 
-        /// <summary>Evaluate the day/night state for this frame. <paramref name="clock"/> is seconds since the grannies were released.</summary>
+        /// <summary>Where in the day we are, 0..1 (0 = noon, 0.5 = midnight). The whole look follows from it.</summary>
+        internal float Position { get; private set; }
+
+        /// <summary>Move the day on for this frame. <paramref name="clock"/> is seconds since the grannies were released.</summary>
         public void Tick(float clock, bool inMatch, float dt)
         {
             if (s == null) return;
-            if (cam == null) cam = Camera.main;
 
-            float target = 0f;
-            duskAmount = 0f;
-            string label = "DAY";
-
-            if (s.dayNightEnabled && inMatch)
+            bool night = s.dayNightMode == DayNightMode.AlwaysNight ||
+                         (s.dayNightMode == DayNightMode.AlternatingRounds && roundIndex % 2 == 0);
+            if (!s.dayNightEnabled) Show(0f);
+            else if (inMatch && s.dayNightMode == DayNightMode.Cycle)
+                Show(s.startPhase + Mathf.Max(0f, clock) / Mathf.Max(5f, s.cycleSeconds));
+            else
             {
-                switch (s.dayNightMode)
-                {
-                    case DayNightMode.Cycle:
-                    {
-                        float phase = s.startPhase + Mathf.Max(0f, clock) / Mathf.Max(5f, s.cycleSeconds);
-                        float daylight = ChaosMath.Daylight(phase);
-                        target = ChaosMath.Darkness(daylight, 0.78f, 0.22f) * s.maxDarkness;
-                        duskAmount = Mathf.Pow(1f - Mathf.Abs(daylight - 0.5f) * 2f, 2f);
-                        bool afternoon = Mathf.Repeat(phase, 1f) < 0.5f;
-                        if (daylight > 0.78f) label = "DAY";
-                        else if (daylight < 0.22f) label = "NIGHT";
-                        else label = afternoon ? "DUSK" : "DAWN";
-                        break;
-                    }
-                    case DayNightMode.AlternatingRounds:
-                        target = (roundIndex % 2 == 0) ? s.maxDarkness : 0f;
-                        label = target > 0f ? "NIGHT" : "DAY";
-                        break;
-                    case DayNightMode.AlwaysNight:
-                        target = s.maxDarkness;
-                        label = "NIGHT";
-                        break;
-                    default:
-                        break;
-                }
+                // After a round, and in the other modes: fade to day or night the short way round the clock.
+                float target = inMatch && night ? 0.5f : Position > 0.5f ? 1f : 0f;
+                Show(Mathf.MoveTowards(Position, target, 0.5f / Mathf.Max(0.2f, s.roundFadeSeconds) * dt));
             }
+        }
 
-            // Cycle mode is already smooth; the others fade. A single rate handles both.
-            float rate = (s.maxDarkness / Mathf.Max(0.2f, s.roundFadeSeconds));
-            darkness = Mathf.MoveTowards(darkness, target, rate * dt);
-            PhaseLabel = label;
+        /// <summary>Show the day at <paramref name="position"/>. An online guest calls this every frame instead of Tick.</summary>
+        internal void Show(float position)
+        {
+            if (s == null) return;
+            Position = Mathf.Repeat(position, 1f);
+            float daylight = ChaosMath.Daylight(Position);
+            darkness = ChaosMath.Darkness(daylight, 0.78f, 0.22f) * s.maxDarkness;
+            duskAmount = Mathf.Pow(1f - Mathf.Abs(daylight - 0.5f) * 2f, 2f);
+            PhaseLabel = daylight > 0.78f ? "DAY" : daylight < 0.22f ? "NIGHT" : Position < 0.5f ? "DUSK" : "DAWN";
         }
 
         private void LateUpdate()
@@ -308,7 +295,7 @@ namespace GrannyChaos
         /// <summary>Back to plain day (title screen).</summary>
         public void ResetToDay()
         {
-            darkness = 0f;
+            Show(0f);
         }
     }
 }
