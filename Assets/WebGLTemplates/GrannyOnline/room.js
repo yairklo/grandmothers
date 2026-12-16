@@ -65,7 +65,7 @@
     const show = enabled && landscape.matches && phase === 'play' && game.dataset.player !== '0';
     const side = game.dataset.player;
     game.classList.toggle('touch-card', enabled && phase === 'title' &&
-      game.classList.contains('extended-card') && game.dataset.match !== 'team');
+      game.classList.contains('extended-card') && ['duel', 'bot'].includes(game.dataset.match));
     byId('controls-help').textContent = enabled
       ? 'Tap arrows to hop • Tap the bag to throw'
       : side === '1' ? 'WASD to hop • G to throw'

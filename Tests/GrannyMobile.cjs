@@ -911,3 +911,17 @@ test('Extended illustrated lobby keeps the live code, side picks and host start 
         assert.equal(await action(), host ? 'start' : 'pick:2');
     }
 });
+
+test('Current touch duel reserves the illustrated Start target and restores keyboard instructions', async t => {
+    const { page, screen } = await loadTemplate(t, true);
+    await screen('title', '2,0,0,extended,0,duel');
+    const board = await page.locator('#game.touch-card').boundingBox();
+    const start = await page.locator('#advance').boundingBox();
+    assert.ok(start.y > board.y + .75 * board.height && start.y + start.height <= board.y + board.height);
+    await page.click('#touch-toggle');
+    assert.equal(await page.locator('#game.touch-card').count(), 0);
+    assert.match(await page.innerText('#controls-help'), /arrows.*L to throw/i);
+    const tag = await page.locator('#room-rules').boundingBox();
+    const button = await page.locator('#advance').boundingBox();
+    assert.ok(tag.y >= button.y + button.height);
+});
