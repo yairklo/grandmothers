@@ -10,7 +10,7 @@ using GrannyChaos;
 //   dotnet run -c Release --project Tools~/BotTests -- balance [level] [rounds per side]
 internal sealed class Duel
 {
-    private const float Dt = 1 / 60f, ThrowSpeed = 20, ThrowRadius = 0.9f, BustRadius = 1.3f, ArrowDistance = 3.3f, Limit = 900;
+    private const float Dt = 1 / 60f, ThrowSpeed = 20, ThrowRadius = 1.6f, BustRadius = 1.3f, ArrowDistance = 3.3f, Limit = 900;
     private const int Pool = 15, Kinds = 9;
     // In the order of PowerKind.
     private static readonly float[] Weight = { 1.2f, 1.2f, 1.2f, 1, .8f, .7f, .8f, .8f, .8f };
