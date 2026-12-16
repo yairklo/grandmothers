@@ -6,7 +6,9 @@
 
 The runtime patch belongs to night-design. It includes the shared Position and Show API and the existing Tick logic. Adopt the DayNightCycle.cs in this PR when combining the online branch. Keep the online caller, interpolation and guest playback. No changes to gameplay scripts outside that class, prefabs, animator controllers, scenes, rules or the WebGL template are part of this patch.
 
-The four Restyle replacements are consumed by existing Extended renderers without code changes. The five Crossing textures are import-ready inputs for the project manager. Their hooks are **pending**. The example PNGs in this directory demonstrate dynamic composition. Never ship an example score, host code or player assignment as a background. Leave the original Classic canvas, materials and controls intact. Select this kit only for an Extended round or a room whose host has advertised Extended. On Leave, reset and Classic selection, recycle every extra renderer and remove the Extended controls.
+See [WebGL evidence and remaining gaps](validation.md), [throw motion](throw.gif), [effect timing study](cues.gif) and [HUD](hud.png).
+
+The four Restyle replacements are consumed by existing Extended renderers without code changes. The five Crossing textures are import-ready inputs for the project manager. This PR does not include their hooks. The lead connected a subset in #18 (2aef682), detailed in validation.md. The example PNGs in this directory demonstrate dynamic composition. Never ship an example score, host code or player assignment as a background. Leave the original Classic canvas, materials and controls intact. Select this kit only for an Extended round or a room whose host has advertised Extended. On Leave, reset and Classic selection, recycle every extra renderer and remove the Extended controls.
 
 ## Asset definition
 
@@ -21,10 +23,11 @@ All paths below start at `Assets/Resources/`. Every sprite is straight-alpha sRG
 |west, east|104×62 at world origin|3|Opposed gold FF8224 through rose E34061 against violet 3D2685. Gradient masks peak at .47. Reverse direction at dawn.|
 |fill|104×62 at origin|4|Night indigo 030524 at .800. Also reused by water glints at order 5.|
 |pole|1.3×4.1 centred 2.05 above the ten original lamp feet|5|Original warm palette. Staggered smooth fade. Within 1 unit of a character centre the post fades to 25%, fully restored by 4.|
-|pool|9×15 at each island foot +.4y, 4×4 at +3.15y, 15×11 bridge, 10×9 under characters|5|Warm FFBA4D with radial alpha multiplied by .417, .27, .162 and .281 respectively. No decorative insects.|
-|water0…3|6.4×11.6 at x −.7, y +30 to −30|5|4 fps, segmented horizontal strokes. Cool 94C2FF at .72 at night or amber at .45 near sunset. Fades at the bridge. Sixteen small warm glints beside the four riverside lamps, .1 high and .2–.6 wide.|
+|pool|9×15 at each island foot +.4y, 4×4 at +3.15y, 15×11 bridge, 10×9 under characters|5|Warm FFBA4D with radial alpha multiplied by .476, .27, .089 and .281 respectively. No decorative insects.|
+|water0…3|6.4×11.6 at x −.7, y +30 to −30|5|4 fps, segmented horizontal strokes. Cool 94C2FF at .79 at night or amber at .45 near sunset. Fades at the bridge. The bridge crossing accelerates over t=.53–.61. Sixteen small warm glints beside the four riverside lamps, alpha .17–.51, .1 high and .2–.6 wide.|
 |beam, shadow, pool|Beam 5.1×8 pointing along car travel with base 3.75 forward. Shadow 5.4×9.2 on car. Rear pool 5×3.6 at −4.25 travel.|5|FFE094 at .374, black .51, FF1F0D at .247. All beams behind every vehicle.|
 |rim0, rim1|9×9 on original car pivot, scaled and rotated with car. Select by local travel sign.|7|Warm glass, blue rim, red rear and ivory front. Peak .85. Body order 6. Exploded and disabled cars have no light.|
+|Original bridge HD and bridge rail HD PSDs in Assets/Sprites/river|240×180 each at existing scene transforms and source pivots|5|Deck FFE8ED at .46 and rail FFF2D6 at .75 during deep night. Reused via SpriteRenderer, no asset edits.|
 |Original actors|No texture substitutions|6–9|Flags 6, grannies 8, pointers 9. Original orders restored at full day and on shutdown.|
 
 Use the existing 120-second clock. The two directional envelopes cover .13–.42 and .74–.95. Night ramps .24–.42, holds to .74 and recedes by .92. From .95 through .13 the lighting root is inactive. Glints and water frames are cosmetic local time. No host state for these is needed.
@@ -93,10 +96,12 @@ python -B Docs~/art-v3/night.py
 python -B Docs~/art-v3/kit.py
 python -B Docs~/art-v3/screens.py
 python -B Docs~/art-v3/audit.py
+python -B Docs~/art-v3/playback.py
+python -B Docs~/art-v3/panels.py
 ```
 
 Review the diff for unrelated files before committing. Keep existing Restyle .meta files untouched. The generator creates deterministic IDs only for new sheets.
 
 ## Integration with PR #18
 
-Comparison against codex/extended-results at 21:19 UTC found one overlapping runtime file. Its DayNightCycle is byte-identical to the input from claude/night-design. Resolve only that file to the #17 version if Git reports a conflict. Preserve #18's outcome logic, accessibility preference, reduced-motion path, event numbers and host/guest contract. Use its #outcome and #advance DOM nodes for the labels and actions above. When two priority slots are available, keep two at the existing y+5.6 desktop offset and limit to one on small boards (under 800 CSS px). Leave the tag lane at y+3.2. At the upper edge flip the slot and the tag together. The 2.4-unit width above is for a single slot only. For two slots retain 1.6 units and 1.84 separation. For 844×390 use the movement buttons in the gutters. Icon clarity over heads is insufficient for detailed instruction at that size, so the corner panel remains authoritative.
+At 2aef682 the lead has included #17 through 7b24974. Bring forward 17e60a2 for the second-pass bridge, lamp pools and reflection. The only runtime difference from #17’s delivered art scope is DayNightCycle.cs. If there are newer edits, merge those changes rather than replacing the file. Preserve #18's outcome logic, accessibility preference, reduced-motion path, event numbers and host/guest contract. Use its #outcome and #advance DOM nodes for the labels and actions above. When two priority slots are available, keep two at the existing y+5.6 desktop offset and limit to one on small boards (under 800 CSS px). Leave the tag lane at y+3.2. At the upper edge flip the slot and the tag together. The 2.4-unit width above is for a single slot only. For two slots retain 1.6 units and 1.84 separation. For 844×390 use the movement buttons in the gutters. Icon clarity over heads is insufficient for detailed instruction at that size, so the corner panel remains authoritative.

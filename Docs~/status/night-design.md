@@ -10,3 +10,7 @@
 **Next**
 1. Compile check through the PR, preview build (`folder=preview`), compare real frames with `Docs~/night/final-board.png`.
 2. Measure contrast and frame time on the real build.
+
+## Superseding update • 16 December 2026
+
+Implemented in [#17](https://github.com/yairklo/grandmothers/pull/17). The online clock interface is unchanged. Two WebGL builds passed. The second gameplay commit 17e60a2 restores bridge detail and adjusts island pools and water. The lead's integration at 2aef682 includes the previous lighting pass. See [proof and integration deltas](../art-v3/validation.md) and [asset contract](../art-v3/README.md). Physical phone performance remains unmeasured.
