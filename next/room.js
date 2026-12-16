@@ -206,7 +206,33 @@
     if (focused && focused.closest('.picker') && !focused.getClientRects().length) canvas.focus({ preventScroll: true });
   }
 
+  // Screen, roster and cast can arrive in separate callbacks. Use the actual
+  // cast (including the bot and team substitutions), never the picker wishes.
+  const champion = element('div', '', 'champion');
+  byId('round-card').after(champion);
+
+  function winners(side, slots) {
+    const row = element('div', '', 'winners');
+    for (const slot of slots) {
+      const who = playing[slot];
+      if (!known(who)) continue;
+      const face = element('span', '', 'portrait');
+      face.dataset.side = side;
+      face.style.setProperty('--who', who);
+      face.setAttribute('role', 'img');
+      face.setAttribute('aria-label', sideName(side) + ' ' + grannies[who].name);
+      row.append(face);
+    }
+    return row;
+  }
+
   function renderCharacters() {
+    const side = Number(game.dataset.champion);
+    champion.hidden = !side || !known(playing[side - 1]);
+    if (!champion.hidden) {
+      champion.dataset.side = side;
+      champion.replaceChildren(winners(side, [side - 1]));
+    }
     renderPickers();
     renderTeams();
   }
@@ -527,7 +553,8 @@
       }
       columns.append(column);
     }
-    teamPicker.before(columns);
+    const podium = view === 'win' && team.winner && winners(team.winner, sides[team.winner]);
+    teamPicker.before(podium && podium.childElementCount ? podium : columns);
     let status = '';
     if (team.you < 0) status = 'Pick a side to join';
     else if (!team.host && game.classList.contains('lobby-card')) status = 'Waiting for host';
@@ -571,6 +598,7 @@
       game.dataset.match = card ? mode || '' : '';
       game.classList.toggle('extended-card', card);
       game.classList.toggle('extended-play', phase === 'play' && rules === 'extended');
+      game.dataset.champion = phase === 'win' && mode !== 'team' ? winner || '' : '';
       const illustrated = card && phase === 'win' && (winner === '1' || winner === '2') && mode !== 'team';
       game.classList.toggle('illustrated', illustrated);
       game.classList.toggle('yellow-won', illustrated && winner === '2');

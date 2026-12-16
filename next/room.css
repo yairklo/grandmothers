@@ -431,3 +431,12 @@ input {
 @media (max-height: 300px) { #game > .picker { --arrow: 32px; } }
 /* A long name with "(you)" must stay inside its card. */
 .lobby-card #teams li { letter-spacing: -.05em; }
+
+/* Cover the printed pose, leaving the flag and score boxes visible. */
+.winners { display: flex; justify-content: center; }
+.champion { position: absolute; pointer-events: none; top: 50%; left: 44.5%; width: 20%; background: white; }
+.champion[data-side="2"] { left: 55.5%; }
+.champion { transform: translateX(-50%); }
+.champion .portrait { width: 100%; }
+#game.illustrated .champion { left: 50%; top: 31%; width: 21%; background: #fff9ea; }
+#teams .winners .portrait { width: 21%; }
