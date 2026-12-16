@@ -234,7 +234,7 @@ internal sealed class FieldSim
             if (Trace) Console.WriteLine($"  hit t={Time:0.0} car {i} at x={X:0.0} y={Y:0.0} carY={carY[i]:0.0} v={carSpeed[i]}");
             ReturnLastIsland(lane[i]);
             recoverUntil = Time + Recovery;
-            Power?.Knocked(false);
+            Power?.Knocked();
         }
     }
 
@@ -248,7 +248,7 @@ internal sealed class FieldSim
         X = startX;
         Y = startY;
         recoverUntil = Time + Recovery;
-        Power?.Knocked(true);
+        Power?.Knocked();
     }
 
     public bool Touches(float x, float y, float radius) => BodyBox.Overlaps(Box.Around(x, y, radius, radius));

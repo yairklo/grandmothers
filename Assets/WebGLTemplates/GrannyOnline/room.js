@@ -115,7 +115,7 @@
     { name: 'Zelda', power: 'A double hop every 8 seconds' },
     { name: 'Rosa', power: 'Aim arrow slows near a rival' },
     { name: 'Pnina', power: 'Every third throw is a pair, slower reload' },
-    { name: 'Mazal', power: 'Helmet blocks one car per round' },
+    { name: 'Mazal', power: 'Helmet blocks a car, new after every fall' },
     { name: 'Tzipora', power: 'Back on her feet 40% sooner' }
   ];
   // What this device asks for: its player, and the second player of a local game.

@@ -402,6 +402,7 @@ public class Grandmother : MonoBehaviour
             case GoBackToStart:
                 //dizzySound.Play();
                 bombHit = true;
+                if (powers != null) powers.Character.Knocked();
                 hitByBombSound.Play();
                 //animator.SetBool("Dead", true);
                 t.position = startPosition;
@@ -486,6 +487,7 @@ public class Grandmother : MonoBehaviour
         {
             if (powers != null && powers.TryAbsorbCarHit(collision.collider)) return; // shield
             bombHit = false;
+            if (powers != null) powers.Character.Knocked();
             hitByCarSound.Play();
             // return to last island
             ReturnLastIsland(collision.gameObject.GetComponent<Car>().GetId());

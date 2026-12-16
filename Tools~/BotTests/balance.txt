@@ -1,6 +1,2 @@
-100
-s/MazalRenews = 2/MazalRenews = 0/
-s/MazalRenews = 2/MazalRenews = 1/
+200
 as is
-s/MazalRenews = 2/MazalRenews = 0/;s/MazalEvery = 0f/MazalEvery = 20f/
-s/MazalRenews = 2/MazalRenews = 1/;s/MazalEvery = 0f/MazalEvery = 20f/
