@@ -64,6 +64,7 @@ namespace GrannyChaos
             public float unit; // scale per world unit of visible art (1 for procedural sprites)
             public Color c0, c1;
             public bool useUnscaled;
+            public string clip;
         }
 
         private class FloatText
@@ -81,6 +82,32 @@ namespace GrannyChaos
         private AudioSource audioSrc;
         private Camera cam;
         private Vector3 camBase;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern int Granny_ReducedMotion();
+#endif
+        private bool reduced;
+        internal static bool Reduced => Instance != null && Instance.reduced;
+
+        internal static void Cue(string clip, Vector3 position, float width, Vector3? destination = null)
+        {
+            if (Instance == null || Reduced) return;
+            Sprite first = ArtKit.Frame(clip, 0);
+            if (first == null) return;
+            Fx f = Instance.Make(first, position, 21);
+            f.clip = clip;
+            f.grow0 = f.grow1 = width / first.bounds.size.x;
+            f.life = f.maxLife = 0.24f;
+            if (destination.HasValue)
+            {
+                Vector3 path = destination.Value - position;
+                f.t.position = position + path * 0.15f;
+                f.vel = path * (0.7f / f.life);
+                f.t.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(path.y, path.x) * Mathf.Rad2Deg);
+            }
+            f.useUnscaled = true;
+        }
+
         private float shake;
         private float hitStopUntil;
         private float volume = 0.8f;
@@ -143,6 +170,7 @@ namespace GrannyChaos
             f.color = color;
             f.size = size;
             f.life = 1.4f;
+            if (texts.Count >= 2) texts.RemoveAt(0);
             texts.Add(f);
         }
 
@@ -182,8 +210,8 @@ namespace GrannyChaos
             Fx flash = MakeArt(ArtKit.FxLantern, ProcArt.SoftCircle(), pos, 23);
             flash.life = flash.maxLife = 0.22f;
             flash.grow0 = 6f * size;
-            flash.grow1 = 16f * size;
-            flash.c0 = new Color(1f, 0.97f, 0.8f, 1f);
+            flash.grow1 = 8f * size;
+            flash.c0 = new Color(1f, 0.97f, 0.8f, reduced ? 0f : 0.35f);
             flash.c1 = new Color(1f, 0.6f, 0.2f, 0f);
 
             // 2. shockwave
@@ -295,6 +323,7 @@ namespace GrannyChaos
             f.grow0 = f.grow1 = 1f;
             f.unit = 1f;
             f.c0 = f.c1 = Color.white;
+            f.clip = null;
             f.useUnscaled = false;
             live.Add(f);
             return f;
@@ -302,6 +331,9 @@ namespace GrannyChaos
 
         private void Update()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            reduced = Granny_ReducedMotion() != 0;
+#endif
             float dtScaled = Time.deltaTime;
             for (int i = live.Count - 1; i >= 0; i--)
             {
@@ -316,12 +348,15 @@ namespace GrannyChaos
                     continue;
                 }
                 float k = 1f - f.life / f.maxLife;
+                if (f.clip != null) f.sr.sprite = ArtKit.Frame(f.clip, (int)(k * 4));
                 f.t.position += f.vel * dt;
                 if (f.drag > 0f) f.vel *= Mathf.Max(0f, 1f - f.drag * dt);
                 if (f.rot != 0f) f.t.Rotate(0f, 0f, f.rot * dt);
                 float s = Mathf.Lerp(f.grow0, f.grow1, k) * f.unit;
                 f.t.localScale = new Vector3(s, s, 1f);
-                f.sr.color = Color.Lerp(f.c0, f.c1, k);
+                Color tint = Color.Lerp(f.c0, f.c1, k);
+                if (reduced) tint.a *= 0.32f;
+                f.sr.color = tint;
             }
 
             for (int i = texts.Count - 1; i >= 0; i--)
@@ -337,7 +372,7 @@ namespace GrannyChaos
             if (shake > 0.001f)
             {
                 float m = shake * shake * 2.2f;
-                Vector2 o = Random.insideUnitCircle * m;
+                Vector2 o = Random.insideUnitCircle * (reduced ? 0f : m * 0.55f);
                 cam.transform.position = camBase + new Vector3(o.x, o.y, 0f);
                 shake = Mathf.Max(0f, shake - Time.unscaledDeltaTime * 2.4f);
             }
@@ -356,11 +391,12 @@ namespace GrannyChaos
                 FloatText f = texts[i];
                 float k = f.age / f.life;
                 Vector2 p = GuiKit.WorldToGui(cam, f.world);
-                p.y -= 90f * k;
+                p.x = Mathf.Clamp(p.x, 300f, GuiKit.VirtualWidth - 300f);
+                p.y = 100f + 50f * i;
                 float pop = k < 0.12f ? Mathf.Lerp(0.4f, 1.25f, k / 0.12f) : Mathf.Lerp(1.25f, 1f, Mathf.Clamp01((k - 0.12f) / 0.15f));
                 Color c = f.color;
                 c.a = k > 0.65f ? 1f - (k - 0.65f) / 0.35f : 1f;
-                int size = Mathf.RoundToInt(f.size * pop);
+                int size = Mathf.RoundToInt(f.size * (reduced ? 1f : pop));
                 GuiKit.Text(new Rect(p.x - 400f, p.y - size, 800f, size * 2f), f.text, size, c, TextAnchor.MiddleCenter);
             }
             GuiKit.End(old);

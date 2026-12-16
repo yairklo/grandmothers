@@ -137,7 +137,10 @@ namespace GrannyChaos
                 // crossing into the river at phone size. No material edits.
                 if(sr.sprite.name=="bridge HD" || sr.sprite.name=="bridge rail HD")
                 {
-                    var detail=Layer("Timber",sr.sprite,5,12,9);
+                    // The original deck has a fringe of bright grass, which would glow
+                    // above the darkness. Night/Deck is the same drawing without it.
+                    Sprite wood=sr.sprite.name=="bridge HD" ? Resources.Load<Sprite>("Night/Deck") : null;
+                    var detail=Layer("Timber",wood!=null ? wood : sr.sprite,5,12,9);
                     detail.transform.SetPositionAndRotation(sr.transform.position,sr.transform.rotation);
                     detail.transform.localScale=sr.transform.lossyScale;
                     if(sr.sprite.name=="bridge HD") deck=detail;
@@ -209,14 +212,16 @@ namespace GrannyChaos
                       t<.61f ? Mathf.Lerp(11,-14,Ease(.53f,.61f,t)) :
                       Mathf.Lerp(-14,-30,Mathf.InverseLerp(.61f,.94f,t));
             float away=Ease(9,12,Mathf.Abs(y+1.3f));
-            moon.sprite=water[Mathf.FloorToInt(Time.time*4)%4];
+            // Both peers sample the transmitted cycle, even for late joins.
+            float waterTime = JuiceLayer.Reduced ? 0f : t * Mathf.Max(5f, s.cycleSeconds);
+            moon.sprite=water[Mathf.FloorToInt(waterTime*4)%4];
             moon.transform.position=new Vector3(-.7f,y,0);
             Tint(moon,Color.Lerp(Warm,Cool,n),away*(.79f*n+.45f*(evening+morning)));
             for(int i=0;i<glints.Length;i++)
             {
                 Vector2 site=Sites[6+i/4];
                 float v=site.y-.8f-(i%4)*.65f;
-                float wave=Mathf.Sin(Time.time*2+i*2.4f);
+                float wave=Mathf.Sin(waterTime*2+i*2.4f);
                 glints[i].transform.position=new Vector3(-.7f+Mathf.Sign(site.x)*(2.7f+.25f*wave),v,0);
                 Tint(glints[i],Warm,(v>2.8f || v< -5.3f)?n*(.34f+.17f*wave):0);
             }

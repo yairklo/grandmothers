@@ -5,10 +5,12 @@ using System.Collections.Generic;
 // the snapshot itself. Host and guests play them in ChaosDirector.Play.
 internal enum RoundEventKind : byte
 {
-    PickupAppeared, PickupFaded, PickupCollected,
+    PickupAppeared, PickupFaded,
+    PickupCollected, // low nibble = recipient slot + 1, bit 4 = refresh
+
     CurseLanded,   // detail: the victim's slot
     ShieldBlocked,
-    PowerExpired,
+    PowerExpired,  // recipient slot + 1
     PoweredThrow,  // detail: how many items flew
     CarExploded    // detail: the car's sprite
 }

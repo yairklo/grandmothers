@@ -273,7 +273,7 @@ namespace GrannyChaos
                 for (int i = 0; i < expiredScratch.Count; i++)
                 {
                     Remove(expiredScratch[i]);
-                    director.Raise(RoundEventKind.PowerExpired, expiredScratch[i], 0, transform.position);
+                    director.Raise(RoundEventKind.PowerExpired, expiredScratch[i], director.Recipient(granny), transform.position);
                 }
             }
 
@@ -290,11 +290,43 @@ namespace GrannyChaos
             ApplyPointerTint();
         }
 
+        private SpriteRenderer self;
+        private float pitchTime;
+        private bool wasShooting;
+
+        // Read the existing animation flag on both peers. Leave shot timing and hitboxes alone.
+        private void DrawPitch()
+        {
+            if (granny.animator == null || granny.Body == null) return;
+            bool shooting = granny.animator.GetBool("isShooting");
+            if (shooting && !wasShooting) pitchTime = Time.time;
+            wasShooting = shooting;
+            if (!shooting || JuiceLayer.Reduced || granny.IsRecovering) return;
+            float age = Time.time - pitchTime;
+            int frame = age < .05f ? 0 : age < .11f ? 1 : age < .185f ? 2 :
+                age < .275f ? 3 : age < .385f ? 4 : 5;
+            Sprite pose = ArtKit.Frame(granny.Id == 1 ? "purple_throw" : "yellow_throw", frame);
+            if (pose != null) granny.Body.sprite = pose;
+        }
+
         private void LateUpdate()
         {
             if (fxRoot == null) return;
             Vector3 p = transform.position;
-            float time = Time.unscaledTime;
+            DrawPitch();
+            float time = JuiceLayer.Reduced ? 0.6f : Time.unscaledTime;
+
+            bool mine = director.InMatch && director.IsMine(granny);
+            if (mine && self == null)
+            {
+                self = MakeSr("Local feet", ArtKit.Frame("self", 0), 9);
+                self.transform.localScale = Vector3.one * 1.3125f;
+            }
+            if (self != null)
+            {
+                self.enabled = mine;
+                self.transform.position = p + Vector3.up * 0.5f;
+            }
 
             // shield bubble
             bool shield = Has(PowerKind.Shield);
@@ -304,11 +336,11 @@ namespace GrannyChaos
                 float pulse = 1f + 0.05f * Mathf.Sin(time * 7f);
                 shieldSr.transform.position = new Vector3(p.x, p.y, 0f);
                 shieldSr.transform.localScale = Vector3.one * (6.4f * shieldUnit * pulse);
-                float low = Remaining(PowerKind.Shield) < 2f ? (Mathf.Sin(time * 22f) > 0f ? 1f : 0.3f) : 1f;
+
                 Color c;
                 if (shieldArt) c = shieldHitsLeft <= 1 ? new Color(1f, 1f, 1f, 0.55f) : Color.white; // paler on the last hit
                 else c = shieldHitsLeft <= 1 ? new Color(0.7f, 0.85f, 1f, 0.9f) : new Color(0.3f, 0.65f, 1f, 0.9f);
-                c.a *= low;
+
                 shieldSr.color = c;
             }
 
@@ -334,20 +366,28 @@ namespace GrannyChaos
                 magnetSr.color = new Color(1f, 0.3f, 0.35f, 0.35f * k);
             }
 
-            // icons over her head
-            int n = active.Count;
-            for (int i = 0; i < iconSrs.Length; i++) iconSrs[i].enabled = false;
-            float x0 = -(n - 1) * 0.9f;
-            for (int i = 0; i < n; i++)
+            // Full list in the panel. Leave the space immediately above the head for team tags.
+            int n = Mathf.Min(2, active.Count);
+            foreach (var icon in iconSrs) icon.enabled = false;
+            int shown = 0;
+            foreach (PowerKind kind in Priority)
             {
-                SpriteRenderer sr = iconSrs[(int)active[i]];
+                if (shown == n) break;
+                if (!Has(kind)) continue;
+                SpriteRenderer sr = iconSrs[(int)kind];
                 sr.enabled = true;
-                float bob = 0.2f * Mathf.Sin(time * 5f + i);
-                sr.transform.position = new Vector3(p.x + x0 + i * 1.8f, p.y + 3.7f + bob, 0f);
-                bool lowTime = Remaining(active[i]) < 2f && Mathf.Sin(time * 18f) < 0f;
-                sr.color = lowTime ? new Color(1f, 1f, 1f, 0.35f) : Color.white;
+                float y = p.y > 20f ? p.y - 5.6f : p.y + 5.6f;
+                sr.transform.position = new Vector3(p.x + (2 * shown - n + 1) * 0.92f, y, 0f);
+                shown++;
             }
         }
+
+        // Stable order on guests even when a snapshot reconstructs a different grant order.
+        private static readonly PowerKind[] Priority = {
+            PowerKind.FreezeCurse, PowerKind.ReverseCurse, PowerKind.WildArrowCurse,
+            PowerKind.Shield, PowerKind.CarBuster, PowerKind.SpreadShot, PowerKind.SpeedBoost,
+            PowerKind.Magnet, PowerKind.SlowMo
+        };
 
         private void ApplyPointerTint()
         {

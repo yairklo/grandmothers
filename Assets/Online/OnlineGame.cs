@@ -48,6 +48,8 @@ public sealed class OnlineGame : MonoBehaviour
     internal bool Advance { get; private set; }
     internal bool Hosting => room != null && room.IsHost;
     internal bool TeamHost => roster != null;
+    internal bool IsMine(Grandmother player) => !local && started &&
+        (teams.HasValue ? game.LocalTeammate == player : game.Players[bot.HasValue || Hosting ? 0 : 1] == player);
     internal int Seat => seat; // team rooms: this screen's slot
 
     internal void Init(GameController controller)
@@ -320,7 +322,7 @@ public sealed class OnlineGame : MonoBehaviour
             else if (a.phase == MatchPhase.Play) keys = guestInput.Poll();
             else if (a.phase == MatchPhase.Title)
             {
-                if (Input.anyKeyDown || action == "start") request = "Start";
+                if ((game.Rules == GameRules.Extended ? Input.GetKeyDown(KeyCode.Space) : Input.anyKeyDown) || action == "start") request = "Start";
             }
             else if (Input.GetKeyDown(KeyCode.Space) || action == "restart") request = "Restart";
             room.SendInput(keys, request);
@@ -340,12 +342,16 @@ public sealed class OnlineGame : MonoBehaviour
                 if (phase == MatchPhase.YellowWon) yellowWins++;
             }
             string view = phase == MatchPhase.Title ? "title" : phase == MatchPhase.Play ? "play" : "win";
-            if (local) Granny_Screen("local", view);
+            int won = phase == MatchPhase.PurpleWon ? 1 : phase == MatchPhase.YellowWon ? 2 : 0;
+            string extra = game.Rules == GameRules.Extended
+                ? ",extended," + won + "," + (bot.HasValue ? "bot" : teams.HasValue ? "team" : "duel")
+                : "";
+            if (local) Granny_Screen("local", view + extra);
             // vs Bot reuses the online views: P1's pad only, Leave, and the score.
             // A team player's pad is their side's; "0" shows none until they pick one.
             else Granny_Screen(view, (teams.HasValue ? seat == TeamRoster.Free ? "0" : TeamRoster.TeamOf(seat).ToString() :
                 bot.HasValue || room.IsHost ? "1" : "2") + "," + purpleWins + "," + yellowWins +
-                (room == null ? "" : "," + RulesName(game.Rules)));
+                (extra.Length != 0 ? extra : room == null ? "" : "," + RulesName(game.Rules)));
             teamInfo = null;
         }
         if (teams.HasValue)

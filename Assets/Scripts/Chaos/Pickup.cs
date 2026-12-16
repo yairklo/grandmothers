@@ -4,7 +4,7 @@ namespace GrannyChaos
 {
     /// <summary>
     /// A power-up lying on the road. No physics: ChaosDirector checks grab distance, so no scene or prefab changes are
-    /// needed. Visuals use the restyled pixel art (pickup_base + the power's badge from pickups_sheet + a blinking
+    /// needed. Visuals use the restyled pixel art (pickup_base + the power's badge from pickups_sheet + a corner
     /// sparkle); if any of those sprites is missing the old procedural disc/ring/icon is used instead.
     /// </summary>
     public class Pickup : MonoBehaviour
@@ -19,13 +19,17 @@ namespace GrannyChaos
         private SpriteRenderer glow, disc, ring, icon, sparkle;
         private bool pixelArt;
         private float phase;
+        private GameController board;
+        private SpriteRenderer leader, anchor;
+        private float offset;
 
-        public static Pickup Spawn(PowerKind kind, Vector3 position, float lifetime, byte id)
+        public static Pickup Spawn(PowerKind kind, Vector3 position, float lifetime, byte id, GameController game)
         {
             GameObject go = new GameObject("Pickup_" + kind);
             go.transform.position = new Vector3(position.x, position.y, 0f);
             Pickup p = go.AddComponent<Pickup>();
             p.Id = id;
+            p.board = game;
             p.Init(kind, lifetime);
             return p;
         }
@@ -83,20 +87,58 @@ namespace GrannyChaos
             return sr;
         }
 
-        // An online guest's copy. It ages by itself, so that it blinks evenly between snapshots.
+        // An online guest's copy. It ages by itself, to smooth the countdown between snapshots.
         internal void Follow(Vector3 position, float age)
         {
             transform.position = position;
             if (Mathf.Abs(Age - age) > 0.25f) Age = age;
         }
 
+        // Move only the artwork when a car passes underneath. The leader always
+        // points to the true pickup coordinate, including during magnet pulls.
+        private void LateUpdate()
+        {
+            Vector3 ground = transform.position;
+            bool covered = false;
+            foreach (Car car in board.Traffic)
+            {
+                if (car == null || !car.isActiveAndEnabled || car.IsExploded) continue;
+                Vector3 delta = car.transform.position - ground;
+                if (Mathf.Abs(delta.x) < 3.3f && Mathf.Abs(delta.y) < 5.8f)
+                {
+                    covered = true;
+                    break;
+                }
+            }
+            float target = covered ? (ground.x > 0 ? -4.1f : 4.1f) : 0f;
+            offset = JuiceLayer.Reduced ? target : Mathf.MoveTowards(offset, target, Time.unscaledDeltaTime * 32f);
+            Vector3 v = visual.localPosition;
+            v.x = offset;
+            visual.localPosition = v;
+            if (leader == null && offset == 0) return;
+            if (leader == null)
+            {
+                leader = Make("Leader", ProcArt.Square(), 8);
+                anchor = Make("Ground point", ProcArt.Square(), 9);
+                leader.transform.SetParent(transform, false);
+                anchor.transform.SetParent(transform, false);
+                leader.color = new Color(1, 1, 1, .75f);
+                anchor.color = Color.black;
+                anchor.transform.localScale = new Vector3(.45f,.45f,1);
+            }
+            leader.enabled = anchor.enabled = Mathf.Abs(offset) > 1.6f;
+            leader.transform.localPosition = v * .5f;
+            leader.transform.localScale = new Vector3(Mathf.Abs(offset), .12f, 1);
+        }
+
         private void Update()
         {
             Age += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
-            float t = Time.unscaledTime + phase;
+            bool reduced = JuiceLayer.Reduced;
+            float t = reduced ? 0f : Age + phase;
 
             // pop-in with a little overshoot
-            float pop = Mathf.Clamp01(Age / 0.35f);
+            float pop = reduced ? 1f : Mathf.Clamp01(Age / 0.35f);
             float scale = pop < 1f ? 1f + 0.35f * Mathf.Sin(pop * Mathf.PI) * (1f - pop) - (1f - pop) * 0.6f : 1f;
             visual.localScale = Vector3.one * Mathf.Max(0.05f, scale);
             visual.localPosition = new Vector3(0f, 0.35f * Mathf.Sin(t * 3f), 0f);
@@ -110,16 +152,14 @@ namespace GrannyChaos
             }
             if (sparkle != null)
             {
-                // twinkle: on/off blink (no fades, to stay pixel-art), alternating between two corners
-                float k = Mathf.Repeat(t * 0.9f, 2f);
-                sparkle.enabled = Mathf.Repeat(k, 1f) < 0.45f;
-                sparkle.transform.localPosition = k < 1f ? new Vector3(1.5f, 1.5f, 0f) : new Vector3(-1.4f, -1.2f, 0f);
+                sparkle.enabled = !reduced && TimeLeft > 3f;
+                sparkle.color = new Color(1f, 1f, 1f, 0.5f + 0.3f * Mathf.Sin(t * 3f));
             }
 
-            // blink in the last 3 seconds so players know it is about to vanish
-            bool vanishing = TimeLeft < 3f;
-            bool shown = !vanishing || Mathf.Sin(Age * (TimeLeft < 1.2f ? 30f : 16f)) > -0.3f;
-            visual.gameObject.SetActive(shown);
+            // Keep the silhouette readable until actual expiry. Never hide a live pickup.
+            float fade = Mathf.Clamp01(TimeLeft / 3f);
+            icon.color = new Color(1f, 1f, 1f, 0.65f + 0.35f * fade);
+            if (pixelArt) disc.color = Color.Lerp(new Color(1f, 0.65f, 0.35f), Color.white, fade);
         }
     }
 }

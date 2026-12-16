@@ -91,6 +91,9 @@ namespace GrannyChaos
 
                 // timer bar, vertically centred on the icon
                 Rect bar = new Rect(iconRect.xMax + Gap * u, ry + (RowH - BarH) * 0.5f * u, BarW * u, BarH * u);
+                bar.y += 8 * u;
+                GuiKit.Text(new Rect(bar.x, ry, bar.width, 26 * u), PowerInfo.Title(k), 14 * u,
+                    Color.white, TextAnchor.MiddleCenter);
                 if (timerBar != null) GuiKit.NineSlice(bar, timerBar, u, Color.white);
                 else
                 {

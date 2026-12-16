@@ -51,7 +51,7 @@ async function loadTemplate(t, touch, { isMobile = touch, userAgent, pointers } 
                 '\nwindow.showMenu = text => { LibraryManager.library.Granny_Screen("menu", text); LibraryManager.library.Granny_BotMenu(); };' +
                 '\nwindow.createUnityInstance = async () => showMenu("");'
         });
-        if (/^\/online\/(room\.(js|css)|manifest\.webmanifest|(apple-touch-icon|icon-192|icon-512)\.png)$/.test(path))
+        if (/^\/online\/(room\.(js|css)|manifest\.webmanifest|(apple-touch-icon|icon-192|icon-512|Controls|Cards)\.png)$/.test(path))
             return route.fulfill({ path: join(root, path.slice('/online/'.length)) });
         return route.abort();
     });
@@ -847,4 +847,91 @@ test('local play has Leave on every screen, clear of the pads, the drawing and t
         await screen('menu');
         assert.ok(!await page.isVisible('#leave'));
     }
+});
+
+test('Extended shows this round, independent of cumulative lead, and clears on replay', async t => {
+    const { page, screen } = await loadTemplate(t, true);
+    const result = page.locator('#outcome');
+    await screen('title', '1,0,0,extended,0,bot');
+    await page.locator('#motion').click();
+    assert.equal(await page.evaluate(() => GrannyUI.reducedMotion()), true);
+    for (const [view, detail, expected] of [
+        ['win', '1,4,1,extended,2,bot', 'You lost • Bot (Yellow) wins'],
+        ['win', '2,4,1,extended,2,duel', 'You won • Yellow wins'],
+        ['win', '1,4,1,extended,2,team', 'Your team lost • Yellow wins'],
+        ['win', '0,4,1,extended,1,team', 'Purple wins'],
+        ['local', 'win,extended,2,duel', 'Yellow wins']
+    ]) {
+        await screen(view, detail);
+        assert.equal(await result.textContent(), expected);
+        assert.equal(await result.isVisible(), true);
+        await screen('play', '1,4,1,extended,0,duel');
+        assert.equal(await result.isVisible(), false);
+    }
+    await screen('win', '1,4,1,classic');
+    assert.equal(await result.isVisible(), false);
+});
+
+test('Extended assets load, motion preference persists and team roles agree with the outcome', async t => {
+    const { page, screen } = await loadTemplate(t, true);
+    for (const name of ['Cards', 'Controls']) {
+        const file = name + '.png';
+        assert.deepEqual(readFileSync(join(root, file)), readFileSync(join(root, '../../Resources/Art/Crossing', file)));
+        await page.evaluate(async src => { const img = new Image(); img.src = src; await img.decode(); }, file);
+    }
+    await screen('title', '1,0,0,extended,0,bot');
+    await page.click('#motion');
+    await page.reload();
+    assert.equal(await page.evaluate(() => GrannyUI.reducedMotion()), true);
+    for (const you of [0, 1, 2, -1]) {
+        await screen('win', (you < 0 ? 0 : 1 + you % 2) + ',4,2,extended,1,team');
+        await page.evaluate(you => GrannyUI.team(JSON.stringify({
+            rules: 'extended', mode: 'random', mask: 7, you, host: you === 0, winner: 1, picks: []
+        })), you);
+        const result = await page.textContent('#outcome');
+        assert.equal(result, you < 0 ? 'Purple wins' : 'Your team ' + (you === 1 ? 'lost' : 'won') + ' • Purple wins');
+        assert.equal(await page.isVisible('#advance'), you === 0);
+        assert.match(await page.textContent('#teams h2'), /Purple 4 .* 2 Yellow/);
+    }
+    await screen('menu');
+    assert.equal(await page.isVisible('#round-card'), false);
+});
+
+test('Extended illustrated lobby keeps the live code, side picks and host start usable', async t => {
+    const { page, screen, action } = await loadTemplate(t, true);
+    for (const host of [false, true]) {
+        await screen('title', (host ? '1' : '0') + ',0,0,extended,0,team');
+        await page.evaluate(host => GrannyUI.team(JSON.stringify({
+            rules: 'extended', mode: 'choose', mask: host ? 255 : 31, you: host ? 0 : -1,
+            host, ready: true, winner: 0, picks: host ? [] : [2], code: 'HG7UE2'
+        })), host);
+        assert.equal(await page.textContent('#teams h2'), 'Room HG7UE2');
+        assert.equal(await page.locator('#teams li').count(), host ? 8 : 5);
+        await page.click(host ? '#advance' : '#teams button');
+        assert.equal(await action(), host ? 'start' : 'pick:2');
+    }
+});
+
+test('Current touch duel reserves the illustrated Start target and restores keyboard instructions', async t => {
+    const { page, screen } = await loadTemplate(t, true);
+    await screen('title', '2,0,0,extended,0,duel');
+    const board = await page.locator('#game.touch-card').boundingBox();
+    const start = await page.locator('#advance').boundingBox();
+    assert.ok(start.y > board.y + .75 * board.height && start.y + start.height <= board.y + board.height);
+    await page.click('#touch-toggle');
+    assert.equal(await page.locator('#game.touch-card').count(), 0);
+    assert.match(await page.innerText('#controls-help'), /arrows.*L to throw/i);
+    const tag = await page.locator('#room-rules').boundingBox();
+    const button = await page.locator('#advance').boundingBox();
+    assert.ok(tag.y >= button.y + button.height);
+});
+
+test('Extended pads show four different arrows, each on its own key', async t => {
+    const { page, screen } = await loadTemplate(t, true);
+    await screen('play', '1,0,0,extended,0,bot');
+    await page.waitForFunction(() => !document.getElementById('pad').hidden);
+    // Controls.png holds up, right, down and left in one row, 48 of its 256 pixels apart.
+    const cells = await page.$$eval('.controls[data-player="1"] .directions button', buttons => Object.fromEntries(
+        buttons.map(b => [b.dataset.key, Math.round(parseFloat(getComputedStyle(b).backgroundPositionX) / (48 / 208 * 100))])));
+    assert.deepEqual(cells, { 1: 0, 4: 1, 2: 2, 8: 3 });
 });

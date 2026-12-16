@@ -1,6 +1,10 @@
 mergeInto(LibraryManager.library, {
   // The vs Bot menu is part of the page (index.html, room.js). Unity calls this
   // each time the menu appears: drop a choice left over from an earlier menu.
+  Granny_ReducedMotion: function () {
+    return window.GrannyUI.reducedMotion() ? 1 : 0;
+  },
+
   Granny_BotMenu: function () {
     window.GrannyUI.bot();
   },

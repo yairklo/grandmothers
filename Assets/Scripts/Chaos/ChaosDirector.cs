@@ -43,6 +43,7 @@ namespace GrannyChaos
         private readonly List<int> laneOrder = new List<int>();
 
         public ChaosSettings Settings { get { return s; } }
+        internal bool IsMine(Grandmother granny) => game.IsMine(granny);
         public bool InMatch { get { return inMatch; } }
         /// <summary>How fast the world runs: less than 1 during Slow-Mo. Leaves out the brief hit-stops.</summary>
         public float SlowFactor { get { return slowFactor; } }
@@ -296,7 +297,7 @@ namespace GrannyChaos
             if (!PickKind(out kind)) return false;
             Vector3 pos;
             if (!FindSpawnPoint(out pos)) return false;
-            pickups.Add(Pickup.Spawn(kind, pos, s.pickupLifetime, nextPickupId++));
+            pickups.Add(Pickup.Spawn(kind, pos, s.pickupLifetime, nextPickupId++, game));
             Raise(RoundEventKind.PickupAppeared, kind, 0, pos);
             return true;
         }
@@ -390,12 +391,16 @@ namespace GrannyChaos
         private void Collect(Pickup p, int collector)
         {
             PowerKind kind = p.Kind;
-            Raise(RoundEventKind.PickupCollected, kind, 0, p.transform.position);
+
             Destroy(p.gameObject);
 
             // A curse hits the nearest granny of another side. With none in play it fizzles out.
             bool curse = PowerInfo.IsCurse(kind);
             Grandmother target = curse ? NearestOpponent(collector) : grannies[collector];
+            // One byte already reserved for collection feedback. Zero means no recipient.
+            int recipient = target == null ? 0 : 1 + System.Array.IndexOf(game.Everyone, target);
+            if (target != null && target.Powers.Has(kind)) recipient |= 16;
+            Raise(RoundEventKind.PickupCollected, kind, recipient, p.transform.position);
             if (target == null) return;
             target.Powers.Grant(kind, s.PickupFor(kind).duration);
             if (curse)

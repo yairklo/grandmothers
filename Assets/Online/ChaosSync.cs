@@ -27,6 +27,28 @@ namespace GrannyChaos
             Play(item);
         }
 
+        internal int Recipient(Grandmother granny) => 1 + System.Array.IndexOf(game.Everyone, granny);
+
+        private static readonly string[] PowerClips = {
+            "buster", "guard", "fan", "jump", "pull", "clock", "thaw", "wild", "flip"
+        };
+
+        private void Announce(RoundEvent item, PowerKind kind, string state)
+        {
+            int slot = (item.detail & 15) - 1;
+            if (slot < 0 || slot >= game.Everyone.Length) return;
+            string who = game.TeamSlots == null ? (slot == 0 ? "PURPLE" : "YELLOW") : TeamRoster.Name(slot);
+            if (game.TeamSlots != null && game.Everyone[slot] == game.LocalTeammate) who = "YOU";
+            Vector3 at = game.Everyone[slot].transform.position;
+            bool ending = item.kind == RoundEventKind.PowerExpired;
+            if (!ending && PowerInfo.IsCurse(kind))
+                JuiceLayer.Cue("transfer", new Vector3(item.position.x, item.position.y, 0), 3.2f, at);
+            JuiceLayer.Cue(ending ? "expire" : (item.detail & 16) != 0 ? "renew" : "start", at, 5f);
+            if (!ending) JuiceLayer.Cue(PowerClips[(int)kind], at + Vector3.up * 2f, 3f);
+            Juice.PopText(at, who + " " + PowerInfo.Title(kind) + state,
+                slot % 2 == 0 ? TeamLabels.Purple : TeamLabels.Yellow, 32);
+        }
+
         internal void Play(RoundEvent item)
         {
             PowerKind kind = (PowerKind)item.power;
@@ -42,6 +64,7 @@ namespace GrannyChaos
                     Juice.Sparkles(at, new Color(0.7f, 0.7f, 0.75f), 6, 6f);
                     break;
                 case RoundEventKind.PickupCollected:
+                    Announce(item, kind, (item.detail & 16) != 0 ? " REFRESHED" : "");
                     bool curse = PowerInfo.IsCurse(kind);
                     Juice.Ring(at, new Color(col.r, col.g, col.b, 0.9f), 1.5f, 9f, 0.4f);
                     Juice.Sparkles(at, col, 16, 20f);
@@ -56,20 +79,24 @@ namespace GrannyChaos
                     if (kind == PowerKind.ReverseCurse) everyone[item.detail].PlayConfused();
                     break;
                 case RoundEventKind.ShieldBlocked:
+                    JuiceLayer.Cue("guard", at, 6.4f);
                     Juice.Ring(at, new Color(0.5f, 0.8f, 1f, 0.95f), 4f, 11f, 0.35f);
                     Juice.Sparkles(at, new Color(0.5f, 0.8f, 1f), 12, 16f);
                     Juice.Play(Sfx.ShieldPop(), 0.9f);
                     Juice.Shake(0.3f);
                     break;
                 case RoundEventKind.PowerExpired:
+                    Announce(item, kind, " ENDED");
                     Juice.Play(Sfx.Expire(), 0.5f);
                     break;
                 case RoundEventKind.PoweredThrow:
+                    JuiceLayer.Cue(PowerClips[(int)kind], at, 3.4f);
                     Juice.Sparkles(at, kind == PowerKind.CarBuster ? new Color(1f, 0.55f, 0.1f) : new Color(0.4f, 0.95f, 0.4f),
                         item.detail > 1 ? 10 : 6, 12f);
                     if (item.detail > 1) Juice.Shake(0.12f);
                     break;
                 case RoundEventKind.CarExploded:
+                    JuiceLayer.Cue("blast", at, 5f);
                     Juice.Explosion(at, CarColor(GameController.CarsTypes[item.detail]), game.Cars[0].transform.localScale.x);
                     Juice.Play(s.explosionClip != null ? s.explosionClip : Sfx.Explosion(), 1f);
                     break;
@@ -139,7 +166,7 @@ namespace GrannyChaos
                 Pickup p = pickups.Find(other => other.Id == pickup.id);
                 if (p == null)
                 {
-                    p = Pickup.Spawn((PowerKind)pickup.power, Vector3.zero, s.pickupLifetime, pickup.id);
+                    p = Pickup.Spawn((PowerKind)pickup.power, Vector3.zero, s.pickupLifetime, pickup.id, game);
                     pickups.Add(p);
                 }
                 int index = next.pickups.FindIndex(other => other.id == pickup.id);

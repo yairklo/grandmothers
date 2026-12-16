@@ -57,6 +57,7 @@ public class GameController : MonoBehaviour
     private ChaosDirector director; // only while Rules is Extended
     internal ChaosDirector Director => director;
     // The granny this screen plays in a team room, or null.
+    internal bool IsMine(Grandmother player) => online != null && online.IsMine(player);
     internal Grandmother LocalTeammate => TeamSlots == null || online.Seat == TeamRoster.Free ? null : TeamSlots[online.Seat];
     // How fast the world runs during a Slow-Mo pickup, 1 otherwise.
     internal float WorldSpeed => director == null ? 1 : director.SlowFactor;
@@ -152,6 +153,10 @@ public class GameController : MonoBehaviour
     {
         if (isGameRunning || rules == Rules) return;
         Rules = rules;
+        // Both original sprites say YOU WIN. Keep their alpha in snapshots,
+        // but let the Extended WebGL page show the viewer-specific result.
+        if (online != null)
+            imagePlayer1Won.enabled = imagePlayer2Won.enabled = rules != GameRules.Extended;
         if (director != null) director.Shutdown();
         director = rules == GameRules.Extended ? ChaosDirector.Create(this, replay) : null;
     }
@@ -235,7 +240,7 @@ public class GameController : MonoBehaviour
         }
 
         // A team room's lobby starts only from the host's Start button.
-        bool anyKey = Input.anyKeyDown && (online == null || !online.TeamHost);
+        bool anyKey = (online != null && Rules == GameRules.Extended ? Input.GetKeyDown(KeyCode.Space) : Input.anyKeyDown) && (online == null || !online.TeamHost);
         if ((anyKey || advance) && !isGameRunning)
         {
             if (online == null) ChooseDesktopOpponent();

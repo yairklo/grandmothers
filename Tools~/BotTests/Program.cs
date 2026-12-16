@@ -250,6 +250,44 @@ Console.WriteLine("PASS simulated Extended rounds");
 // For information: the peak from the first second on, which the game only reaches after 6 minutes.
 PlayExtended("constant peak traffic", 6, 1.4f, null, null);
 
+// Paired 10-minute stress samples. Simulated peak traffic from launch isolates
+// movement effects. These schedules measure sensitivity, not pickup frequency.
+foreach (BotLevel level in new[] { BotLevel.Easy, BotLevel.Medium, BotLevel.Hard })
+foreach (int side in new[] { 1, 2 })
+foreach (bool combo in new[] { false, true })
+{
+    int wins = 0, bridges = 0, hits = 0;
+    float distance = 0;
+    const int samples = 4;
+    for (int seed = 0; seed < samples; seed++)
+    {
+        var sim = new FieldSim(side, 3109 + seed, 6) { TrafficSpeed = 1.4f };
+        var brain = new BotBrain(BotSettings.For(level), Map(side), seed + 7);
+        var view = new BotView();
+        float sign = side == 1 ? 1 : -1;
+        bool across = false;
+        while (!sim.Won && sim.Time < 600)
+        {
+            float phase = sim.Time % 60;
+            if (combo)
+            {
+                sim.Hop = phase < 8 ? 1.7f : 1f;
+                sim.WorldSpeed = phase < 5 ? .5f : 1f;
+                sim.Frozen = phase >= 30 && phase < 33;
+                sim.Reversed = phase >= 30 && phase < 36;
+            }
+            sim.Fill(view);
+            sim.Step(brain.Think(view, sim.Time, 1 / 60f), 1 / 60f);
+            if (!across && sign * sim.X >= 5) { bridges++; across = true; }
+            if (sign * sim.X <= -5) across = false;
+        }
+        hits += sim.Hits;
+        if (sim.Won) wins++;
+        else distance += Math.Abs(FieldSim.Goal(side) - sim.X);
+    }
+    Console.WriteLine($"PEAK {level} P{side} combo={combo} wins={wins}/{samples} crossings={bridges} hits={hits} remainingX={distance:0.0}");
+}
+
 // Play rounds on the model field with the human idle, as reported.
 int rounds = args.Length > 0 ? int.Parse(args[0]) : 60;
 var targets = new Dictionary<BotLevel, (float, float)> {
