@@ -43,7 +43,6 @@ namespace GrannyChaos
         private readonly List<int> laneOrder = new List<int>();
 
         public ChaosSettings Settings { get { return s; } }
-        internal bool IsMine(Grandmother granny) => game.IsMine(granny);
         public bool InMatch { get { return inMatch; } }
         /// <summary>How fast the world runs: less than 1 during Slow-Mo. Leaves out the brief hit-stops.</summary>
         public float SlowFactor { get { return slowFactor; } }
@@ -244,7 +243,7 @@ namespace GrannyChaos
                 return;
             }
 
-            level = ChaosMath.TrafficRamp(clock, s.trafficRampDelay, s.trafficRampSeconds);
+            level = ChaosMath.TrafficWave(clock, s.trafficRampDelay, s.trafficRampSeconds, s.trafficPeakSeconds, s.trafficFallSeconds, s.trafficCalmSeconds);
 
             // Speed: smooth ramp plus a slow, small random drift (faded in over the first 30 s of play).
             float speed = Mathf.Lerp(s.speedMultiplierStart, s.speedMultiplierPeak, level);
@@ -256,11 +255,14 @@ namespace GrannyChaos
             }
             game.SetTrafficSpeed(Mathf.Max(0.1f, speed));
 
-            // Density: an extra car joins when the ramp passes its threshold. It starts a random distance beyond
-            // the field edge, so it simply drives into view - nothing pops in on screen.
+            // Density: an extra car joins when the level passes its threshold. It starts a random distance beyond
+            // the field edge, so it simply drives into view - nothing pops in on screen. When the level falls
+            // below it again, the car drives off the road and stays away until the next build-up.
             for (int i = 0; i < extraThresholds.Count; i++)
             {
-                if (level < extraThresholds[i]) break;
+                bool wanted = level >= extraThresholds[i];
+                if (i < extras.Count) extras[i].Leaving = !wanted;
+                if (!wanted) continue;
                 if (i == extras.Count) extras.Add(game.SpawnExtraCar(NextLane(), ExtraCarWrapStagger));
                 Car car = extras[i];
                 if (car.gameObject.activeSelf) continue;
@@ -297,7 +299,7 @@ namespace GrannyChaos
             if (!PickKind(out kind)) return false;
             Vector3 pos;
             if (!FindSpawnPoint(out pos)) return false;
-            pickups.Add(Pickup.Spawn(kind, pos, s.pickupLifetime, nextPickupId++, game));
+            pickups.Add(Pickup.Spawn(kind, pos, s.pickupLifetime, nextPickupId++));
             Raise(RoundEventKind.PickupAppeared, kind, 0, pos);
             return true;
         }

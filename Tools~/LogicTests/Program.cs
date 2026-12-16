@@ -141,10 +141,21 @@ internal static class Program
 
         // --- car following --------------------------------------------------------------------------------
         Check(ChaosMath.FollowSpeed(17f, -3f, 12f) == 17f && ChaosMath.FollowSpeed(17f, 0f, 12f) == 17f, "follow: a car behind doesn't matter");
-        Check(ChaosMath.FollowSpeed(17f, 13f, 12f) == 17f, "follow: nor one far ahead");
-        Check(ChaosMath.FollowSpeed(17f, 11f, 12f) == 12f, "follow: matches the car ahead");
+        Check(ChaosMath.FollowSpeed(17f, 16f, 12f) == 17f, "follow: nor one far ahead");
+        Check(ChaosMath.FollowSpeed(17f, 13f, 12f) == 12f, "follow: matches the car ahead");
         Check(Near(ChaosMath.FollowSpeed(17f, 5f, 12f), 9.6), "follow: drops back when too close");
-        Check(ChaosMath.FollowSpeed(8f, 11f, 12f) == 8f, "follow: never speeds up");
+        Check(ChaosMath.FollowSpeed(8f, 13f, 12f) == 8f, "follow: never speeds up");
+        Check(ChaosMath.EntryDistance(0f, -40f) == 0f && ChaosMath.EntryDistance(3f, 0f) == 10.5f && ChaosMath.EntryDistance(0f, 12f) == 22.5f,
+            "entry: never on top of a car that just drove in or waits outside");
+
+        // --- traffic in waves ---------------------------------------------------------------------------------
+        Func<float, float> wave = t => ChaosMath.TrafficWave(t, 20f, 140f, 8f, 40f, 42f);
+        Check(wave(-3f) == 0f && wave(20f) == 0f && Near(wave(90f), 0.25) && wave(160f) == 1f && wave(167f) == 1f, "wave: up to the peak");
+        Check(Near(wave(188f), 0.25) && wave(208.5f) == 0f && wave(249f) == 0f, "wave: down again and calm");
+        Check(Near(wave(320f), 0.25) && Near(wave(395f), 1) && Near(wave(470f), 0, 1e-3), "wave: again and again");
+        bool gentle = true;
+        for (float t = 0; t < 1200; t += 1f / 60f) if (Math.Abs(wave(t + 1f / 60f) - wave(t)) > 0.0015f) gentle = false;
+        Check(gentle, "wave: no steps anywhere, also between two waves");
 
         // --- rules: the "+x" suffix -------------------------------------------------------------------------
         CheckRules("local", "local", GameRules.Classic);

@@ -29,6 +29,7 @@ public class Car : MonoBehaviour
     private bool exploded;
     private float driveInAfter;
     internal float WrapStagger { get; set; } // extra cars: random extra distance before they come back
+    internal bool Leaving { get; set; } // extra cars: traffic is calming down, so drive off and don't come back
 
     // Start is called before the first frame update
     void Start()
@@ -62,21 +63,28 @@ public class Car : MonoBehaviour
             if (driveInAfter <= 0) Restore();
             return;
         }
-        currentSpeed = FollowSpeed(speed);
-        t.position += direction * (currentSpeed * game.CarSpeedFactor * Time.deltaTime);
+        currentSpeed = FollowSpeed(speed, out float room);
+        t.position += direction * Mathf.Min(currentSpeed * game.CarSpeedFactor * Time.deltaTime, room);
         // Only past the edge it drives towards: it may come in from beyond the other one.
         if (direction.y > 0 ? t.position.y > fieldLimit : t.position.y < -fieldLimit)
         {
-            t.position = WrapStagger > 0 ? EntryPosition(Random.value * WrapStagger) : startPosition;
+            if (Leaving)
+            {
+                gameObject.SetActive(false);
+                return;
+            }
+            t.position = game.Traffic.Count > WorldSnapshot.Lanes ? EntryPosition(Random.value * WrapStagger) : startPosition;
             speed = !controlSpeed ? id is 0 or 9 ? Random.Range(7, 12) : Random.Range(12, 18) : speed;
             spriteRenderer.sprite = GameController.CarsTypes[Random.Range(0, GameController.NumCarsTypes)];
-            currentSpeed = FollowSpeed(speed);
+            currentSpeed = FollowSpeed(speed, out _);
         }
     }
 
-    // Never drive through a car ahead in the same lane. The original ten have a lane each.
-    private float FollowSpeed(float own)
+    // Never drive into a car ahead in the same lane: match its speed, and never move closer than
+    // a car's length and some air (room). The original ten have a lane each.
+    private float FollowSpeed(float own, out float room)
     {
+        room = float.PositiveInfinity;
         var traffic = game.Traffic;
         if (traffic.Count <= WorldSnapshot.Lanes) return own;
         float result = own;
@@ -85,14 +93,30 @@ public class Car : MonoBehaviour
             if (other == this || other.id != id || other.exploded || other.t == null || !other.isActiveAndEnabled) continue;
             float gap = Vector3.Dot(other.t.position - t.position, direction);
             result = Mathf.Min(result, GrannyChaos.ChaosMath.FollowSpeed(own, gap, other.RoadSpeed));
+            if (gap > 0) room = Mathf.Min(room, Mathf.Max(0, gap - GrannyChaos.ChaosMath.CarSpacing));
         }
         return result;
     }
 
     private float RoadSpeed => currentSpeed > 0 ? currentSpeed : speed;
 
-    private Vector3 EntryPosition(float beyondEdge) =>
-        new Vector3(startPosition.x, direction.y > 0 ? -fieldLimit - beyondEdge : fieldLimit + beyondEdge, startPosition.z);
+    private Vector3 EntryPosition(float beyondEdge)
+    {
+        beyondEdge = BehindTheLast(beyondEdge, fieldLimit);
+        return new Vector3(startPosition.x, direction.y > 0 ? -fieldLimit - beyondEdge : fieldLimit + beyondEdge, startPosition.z);
+    }
+
+    // Where to wait so as not to appear on top of a car that has just driven in, or that waits there too.
+    private float BehindTheLast(float beyondEdge, float limit)
+    {
+        foreach (Car other in GetComponentInParent<GameController>().Traffic)
+        {
+            if (other == this || other == null || other.id != id || other.exploded || !other.gameObject.activeSelf) continue;
+            float beyond = -limit - Vector3.Dot(other.transform.position, direction);
+            beyondEdge = GrannyChaos.ChaosMath.EntryDistance(beyondEdge, beyond);
+        }
+        return beyondEdge;
+    }
 
     public void EndGame()
     {
@@ -135,6 +159,7 @@ public class Car : MonoBehaviour
     // Wait this far beyond the edge it comes in from. Also before its Start.
     internal void PlaceBeyondEdge(float distance, float limit)
     {
+        distance = BehindTheLast(distance, limit);
         Vector3 position = transform.position;
         position.y = direction.y > 0 ? -limit - distance : limit + distance;
         transform.position = position;
@@ -152,6 +177,12 @@ public class Car : MonoBehaviour
     internal void Restore()
     {
         if (!exploded) return;
+        if (Leaving)
+        {
+            SetExploded(false);
+            gameObject.SetActive(false);
+            return;
+        }
         t.position = EntryPosition(Random.value * 6);
         spriteRenderer.sprite = GameController.CarsTypes[Random.Range(0, GameController.NumCarsTypes)];
         SetExploded(false);

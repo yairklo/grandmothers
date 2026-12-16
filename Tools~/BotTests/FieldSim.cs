@@ -1,4 +1,5 @@
 using System;
+using GrannyChaos;
 using System.Collections.Generic;
 
 // A model of SampleScene's field, taken from the scene and prefab files:
@@ -36,6 +37,7 @@ internal sealed class FieldSim
     private readonly Random random;
     private readonly float[] carY, carSpeed, carNow; // position, own speed, speed behind a slower car
     private readonly int[] lane;
+    private int wanted = int.MaxValue;
     private int cars; // on the road now: the ten and the first few extra ones
     public readonly int Id;
     public float X, Y;               // granny transform
@@ -79,31 +81,56 @@ internal sealed class FieldSim
         }
     }
 
-    // The build-up as in ChaosDirector.TickTraffic with ChaosSettings.asset:
-    // 20 s as in Classic, then over 360 s up to 1.4x and all the extra cars.
+    // The waves of traffic as in ChaosDirector.TickTraffic with ChaosSettings.asset, up to 1.4x and all the
+    // extra cars. An extra one that isn't wanted any more leaves once it reaches the end of the road.
+    public static float Rise = 140, Hold = 8, Fall = 40, Calm = 42;
+    public static float Level(float time) => ChaosMath.TrafficWave(time - 3.75f, 20, Rise, Hold, Fall, Calm);
+
     public void BuildUp()
     {
-        float x = Math.Clamp((Time - 3.75f - 20) / 360, 0, 1), level = x * x * (3 - 2 * x);
+        float level = Level(Time);
         int extra = carY.Length - 10;
         TrafficSpeed = 1 + 0.4f * level;
-        cars = 10 + Math.Min(extra, (int)(level * extra + 0.5f));
+        wanted = 10 + Math.Min(extra, (int)(level * extra + 0.5f));
+        while (cars < wanted)
+        {
+            carY[cars] = Entry(cars, 4 + (float)random.NextDouble() * 16);
+            cars++;
+        }
     }
 
-    private float Entry(int i, float beyond) => LaneUp[lane[i]] ? -FieldLimit - beyond : FieldLimit + beyond;
+    private float Entry(int i, float beyond)
+    {
+        int way = LaneUp[lane[i]] ? 1 : -1;
+        for (int j = 0; j < cars; j++)
+            if (j != i && lane[j] == lane[i] && Time >= goneUntil[j]) beyond = ChaosMath.EntryDistance(beyond, -FieldLimit - way * carY[j]);
+        return -way * (FieldLimit + beyond);
+    }
+
+    // The smallest distance between two cars of a lane.
+    public float Closest()
+    {
+        float closest = float.PositiveInfinity;
+        for (int i = 0; i < cars; i++)
+            for (int j = 0; j < i; j++)
+                if (lane[i] == lane[j] && Time >= goneUntil[i] && Time >= goneUntil[j]) closest = Math.Min(closest, Math.Abs(carY[i] - carY[j]));
+        return closest;
+    }
 
     // A Car Buster hit: off the road for a while.
     public void Explode(int car) { goneUntil[car] = Time + 2.5f; }
 
-    private float Follow(int i)
+    private float Follow(int i, out float room)
     {
+        room = float.PositiveInfinity;
         float result = carSpeed[i];
         if (cars == 10) return result;
         for (int j = 0; j < cars; j++)
         {
             if (j == i || lane[j] != lane[i] || Time < goneUntil[j]) continue;
             float gap = (carY[j] - carY[i]) * (LaneUp[lane[i]] ? 1 : -1);
-            if (gap <= 0 || gap > 12) continue;
-            result = Math.Min(result, gap < 8.4f ? carNow[j] * 0.8f : carNow[j]);
+            result = Math.Min(result, ChaosMath.FollowSpeed(carSpeed[i], gap, carNow[j]));
+            if (gap > 0) room = Math.Min(room, Math.Max(0, gap - ChaosMath.CarSpacing));
         }
         return result;
     }
@@ -175,13 +202,14 @@ internal sealed class FieldSim
                 carY[i] = Entry(i, (float)random.NextDouble() * 6);
             }
             bool up = LaneUp[lane[i]];
-            carNow[i] = Follow(i);
-            carY[i] += (up ? 1 : -1) * carNow[i] * TrafficSpeed * WorldSpeed * dt;
+            carNow[i] = Follow(i, out float room);
+            carY[i] += (up ? 1 : -1) * Math.Min(carNow[i] * TrafficSpeed * WorldSpeed * dt, room);
             if (up ? carY[i] > FieldLimit : carY[i] < -FieldLimit)
             {
+                if (i >= wanted && i == cars - 1) { cars--; continue; }
                 carY[i] = Entry(i, i < 10 ? 0 : (float)random.NextDouble() * 10);
                 carSpeed[i] = Speed(lane[i]);
-                carNow[i] = Follow(i);
+                carNow[i] = Follow(i, out _);
             }
             if (Time < recoverUntil || !CarBox(i).Overlaps(BodyBox)) continue;
             Hits++;
