@@ -167,11 +167,11 @@ Average frame time in headless Chromium with software rendering, 1280 x 720, the
 16 cars at deep night: 114-119 ms. With the cheaper path: 101 ms.
 
 ## 9. Measured contrast (WCAG ratio, paint against the road within 1 unit)
-**Real frames of the WebGL build at deep night** (`tools/real_contrast.py`), five pictures with 49 cars in all:
+**Real frames of the WebGL build at deep night** (`tools/real_contrast.py`), eight pictures of two builds with 77 cars in all:
 
 | | blue | green | pink | yellow |
 |---|---|---|---|---|
-| lowest | 2.24 | 2.41 | 5.24 | 5.89 |
+| lowest | 2.22 | 2.41 | 5.24 | 5.76 |
 
 **Mock-up**, the same cars in a fixed place. "Tailgated" = another car's headlights on it, and one passing in the next lane:
 
