@@ -246,6 +246,48 @@ PlayExtended("a curse every 30 s", 6, 1, sim =>
     sim.Reversed = phase >= 45 && phase < 51;
 }, 200);
 PlayExtended("car buster", 6, 1, sim => { sim.BuildUp(); if (sim.Time % 3 < 1 / 60f) sim.Explode((int)(sim.Time / 3) % 10); }, 120);
+{
+    // Forty minutes of traffic waves with cars blown up now and then: no car ever on top of another.
+    float closest = float.PositiveInfinity;
+    for (int seed = 0; seed < 4; seed++)
+    {
+        var sim = new FieldSim(1, 900 + seed, 6);
+        while (sim.Time < 600)
+        {
+            sim.BuildUp();
+            if (sim.Time % 7 < 1 / 60f) sim.Explode((int)(sim.Time / 7) % 10);
+            sim.Step(GrannyButtons.None, 1 / 60f);
+            closest = Math.Min(closest, sim.Closest());
+        }
+    }
+    Console.WriteLine($"traffic waves: cars of one lane are never closer than {closest:0.00} from middle to middle");
+    Check(closest >= 9.2f, "cars never overlap");
+}
+// How hard the road is over one whole wave: crossings that begin at every half minute.
+foreach (BotLevel level in new[] { BotLevel.Medium, BotLevel.Hard })
+{
+    string line = $"crossing time by start of the crossing, {level}:";
+    for (int start = 0; start < 280; start += 40)
+    {
+        var took = new List<float>();
+        for (int round = 0; round < 20; round++)
+        {
+            var sim = new FieldSim(round % 2 + 1, 7000 + round, 6);
+            var brain = new BotBrain(BotSettings.For(level), Map(sim.Id), round + 5);
+            var view = new BotView();
+            while (!sim.Won && sim.Time < start + 400)
+            {
+                sim.BuildUp();
+                sim.Fill(view);
+                sim.Step(sim.Time < start + 4 ? GrannyButtons.None : brain.Think(view, sim.Time, 1 / 60f), 1 / 60f);
+            }
+            took.Add(sim.Time - start - 4);
+        }
+        took.Sort();
+        line += $"  {start}s (level {FieldSim.Level(start + 4):0.0}): {took[10]:0}s/{took[18]:0}s";
+    }
+    Console.WriteLine(line + "  (median/worst tenth)");
+}
 Console.WriteLine("PASS simulated Extended rounds");
 // For information: the peak from the first second on, which the game only reaches after 6 minutes.
 PlayExtended("constant peak traffic", 6, 1.4f, null, null);

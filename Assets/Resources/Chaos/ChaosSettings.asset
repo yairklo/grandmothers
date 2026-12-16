@@ -16,7 +16,10 @@ MonoBehaviour:
   dayNightEnabled: 1
   trafficRampEnabled: 1
   trafficRampDelay: 20
-  trafficRampSeconds: 360
+  trafficRampSeconds: 180
+  trafficPeakSeconds: 20
+  trafficFallSeconds: 60
+  trafficCalmSeconds: 20
   speedMultiplierStart: 1
   speedMultiplierPeak: 1.4
   extraCarsStart: 0
