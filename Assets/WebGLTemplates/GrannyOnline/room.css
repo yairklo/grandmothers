@@ -435,3 +435,5 @@ input {
   #game.lobby-card #team-picker small { display: none; }
 }
 @media (max-height: 300px) { #game > .picker { --arrow: 32px; } }
+/* A long name with "(you)" must stay inside its card. */
+.lobby-card #teams li { letter-spacing: -.05em; }

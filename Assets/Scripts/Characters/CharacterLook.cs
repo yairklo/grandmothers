@@ -43,9 +43,9 @@ internal sealed class CharacterLook : MonoBehaviour
         sign.enabled = mark != null;
         if (mark == null) return;
         sign.sprite = mark;
-        // Behind her back, where neither her bag nor the arrow's usual targets are.
-        float back = granny.Id == 1 ? -1 : 1;
-        sign.transform.position = transform.position + new Vector3(back * 2.9f, 1.5f, 0);
+        // In front of her and up, on the side of the road: behind her it would leave the screen at her start.
+        float front = granny.Id == 1 ? 1 : -1;
+        sign.transform.position = transform.position + new Vector3(front * 2.4f, 2.9f, 0);
     }
 
     private SpriteRenderer Make(string part)
