@@ -10,7 +10,7 @@ const vm = require('node:vm');
 const source = readFileSync(join(__dirname, '../Assets/Plugins/WebGL/GrannyPeer.jslib'), 'utf8');
 
 class Channel extends EventEmitter {
-    constructor(options = { label: 'granny-v1', serialization: 'raw' }) {
+    constructor(options = { label: 'granny-v2', serialization: 'raw' }) {
         super();
         Object.assign(this, options);
     }
@@ -56,7 +56,7 @@ test('host advertises after registration and reserves one slot during negotiatio
     const peer = app.open();
     const room = app.receive();
     assert.match(room, /^room:[A-HJ-NP-Z2-9]{6}$/);
-    assert.equal(peer.id, 'granny-crossing-v2-' + room.slice(5));
+    assert.equal(peer.id, 'granny-crossing-v3-' + room.slice(5));
     const guest = new Channel(), extra = new Channel();
     peer.emit('connection', guest);
     peer.emit('connection', extra);
@@ -77,11 +77,21 @@ test('host advertises after registration and reserves one slot during negotiatio
 test('guest connects by code and a full room never delivers game state', () => {
     const app = browser();
     const peer = app.open('HG7UE2');
-    assert.equal(peer.target, 'granny-crossing-v2-HG7UE2');
+    assert.equal(peer.target, 'granny-crossing-v3-HG7UE2');
     assert.equal(peer.channel.reliable, true);
     peer.channel.start();
     peer.channel.emit('data', 'full');
     assert.match(app.receive(), /^error:.*full/);
+    assert.equal(app.Granny_Receive(), 0);
+});
+
+test('a page with another snapshot format never gets into a room', () => {
+    const app = browser();
+    const peer = app.open();
+    app.receive();
+    const old = new Channel({ label: 'granny-v1', serialization: 'raw' });
+    peer.emit('connection', old);
+    assert.equal(old.open, false);
     assert.equal(app.Granny_Receive(), 0);
 });
 

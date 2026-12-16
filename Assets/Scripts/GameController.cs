@@ -55,6 +55,9 @@ public class GameController : MonoBehaviour
     internal float CarSpeedFactor { get; private set; } = 1;
     internal GameRules Rules { get; private set; }
     private ChaosDirector director; // only while Rules is Extended
+    internal ChaosDirector Director => director;
+    // The granny this screen plays in a team room, or null.
+    internal Grandmother LocalTeammate => TeamSlots == null || online.Seat == TeamRoster.Free ? null : TeamSlots[online.Seat];
     // How fast the world runs during a Slow-Mo pickup, 1 otherwise.
     internal float WorldSpeed => director == null ? 1 : director.SlowFactor;
     internal bool ShowRulesHint => online == null && !isGameRunning; // no HTML menu: X switches the rules
@@ -144,12 +147,13 @@ public class GameController : MonoBehaviour
     // Choose the rules on the title screen, before a round. Everything Extended
     // adds belongs to its director and this scene: leaving to the menu reloads
     // the scene, and switching back to Classic takes it all away again.
-    internal void SetRules(GameRules rules)
+    // replay: an online guest, who only shows the host's round.
+    internal void SetRules(GameRules rules, bool replay = false)
     {
         if (isGameRunning || rules == Rules) return;
         Rules = rules;
         if (director != null) director.Shutdown();
-        director = rules == GameRules.Extended ? ChaosDirector.Create(this) : null;
+        director = rules == GameRules.Extended ? ChaosDirector.Create(this, replay) : null;
     }
 
     internal float LaneX(int lane) => carsPos[lane];
