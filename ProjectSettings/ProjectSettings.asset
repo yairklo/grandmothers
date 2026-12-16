@@ -562,7 +562,7 @@ PlayerSettings:
   webGLNameFilesAsHashes: 0
   webGLDataCaching: 1
   webGLDebugSymbols: 0
-  webGLEmscriptenArgs: 
+  webGLEmscriptenArgs: -Oz
   webGLModulesDirectory: 
   webGLTemplate: PROJECT:GrannyOnline
   webGLAnalyzeBuildSize: 0
