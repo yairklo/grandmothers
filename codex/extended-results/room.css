@@ -292,9 +292,9 @@ input {
   background: url(Controls.png) 0 50% / 533.3333% 533.3333%;
 }
 #game.extended-play .directions button::after { content: none; }
-#game.extended-play [data-key="4"] { background-position-x: 23.076923%; }
-#game.extended-play [data-key="2"] { background-position-x: 46.153846%; }
-#game.extended-play [data-key="8"] { background-position-x: 69.230769%; }
+#game.extended-play .directions [data-key="4"] { background-position-x: 23.076923%; }
+#game.extended-play .directions [data-key="2"] { background-position-x: 46.153846%; }
+#game.extended-play .directions [data-key="8"] { background-position-x: 69.230769%; }
 #game.extended-play #pad .fire { border-radius: 0; }
 
 /* The upper two atlas cells contain no sample scores, codes or player IDs. */
