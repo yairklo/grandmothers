@@ -127,6 +127,7 @@ def fx():
     if j<2:d.ellipse((9,9,23,23),'#ffdf53');spark(16,16,'white')
    if r==15:
     for x,dx in [(3,1),(28,-1)]:stroke([(x+dx*5,22),(x,22),(x,27),(x+dx*5,27)],paper,2)
+    left=p.crop((2,0,9,32));p.paste((0,0,0,0),(16,0,32,32));p.paste(left.transpose(Image.Transpose.FLIP_LEFT_RIGHT),(23,0)) # both brackets match
    a.paste(p.resize((64,64),0),(64*j,64*r));rects.append((f'{name}_{j}',64*j,64*r,64,64))
  atlas('Cues',a,rects)
 def rect(d,x,y,w,h,c,r=3):
