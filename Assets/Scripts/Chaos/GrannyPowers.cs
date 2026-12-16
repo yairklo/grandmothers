@@ -290,6 +290,7 @@ namespace GrannyChaos
             ApplyPointerTint();
         }
 
+        private SpriteRenderer self;
         private float pitchTime;
         private bool wasShooting;
 
@@ -312,6 +313,18 @@ namespace GrannyChaos
             Vector3 p = transform.position;
             DrawPitch();
             float time = JuiceLayer.Reduced ? 0.6f : Time.unscaledTime;
+
+            bool mine = director.InMatch && director.IsMine(granny);
+            if (mine && self == null)
+            {
+                self = MakeSr("Local feet", ArtKit.Frame("self", 0), 9);
+                self.transform.localScale = Vector3.one * 1.3125f;
+            }
+            if (self != null)
+            {
+                self.enabled = mine;
+                self.transform.position = p + Vector3.up * 0.5f;
+            }
 
             // shield bubble
             bool shield = Has(PowerKind.Shield);
@@ -361,7 +374,7 @@ namespace GrannyChaos
                 if (!Has(kind)) continue;
                 SpriteRenderer sr = iconSrs[(int)kind];
                 sr.enabled = true;
-                float y = p.y > 20f ? p.y - 4f : p.y + 5.6f;
+                float y = p.y > 20f ? p.y - 5.6f : p.y + 5.6f;
                 sr.transform.position = new Vector3(p.x + (2 * shown - n + 1) * 0.92f, y, 0f);
                 shown++;
             }

@@ -66,10 +66,16 @@ internal sealed class TeamLabels
                     tags[slot].color = Color.black;
                 }
                 plates[slot].sprite = GrannyChaos.ArtKit.Get(slot == local ? "tag_me" : slot % 2 == 0 ? "tag_P" : "tag_Y");
-                tags[slot].text = slot == local ? "" : TeamRoster.Name(slot);
+                if (slot == local) tags[slot].text = "";
             }
             Bounds body = bodies[slot].bounds;
-            tags[slot].transform.position = new Vector3(body.center.x, body.max.y + 0.2f, 0);
+            float y = body.max.y + 0.2f;
+            if (plates[slot] != null)
+            {
+                float center = players[slot].transform.position.y;
+                y = center + (center > 20f ? -3.2f : 3.2f) - 0.9f;
+            }
+            tags[slot].transform.position = new Vector3(body.center.x, y, 0);
         }
     }
 }

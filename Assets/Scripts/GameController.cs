@@ -57,6 +57,7 @@ public class GameController : MonoBehaviour
     private ChaosDirector director; // only while Rules is Extended
     internal ChaosDirector Director => director;
     // The granny this screen plays in a team room, or null.
+    internal bool IsMine(Grandmother player) => online != null && online.IsMine(player);
     internal Grandmother LocalTeammate => TeamSlots == null || online.Seat == TeamRoster.Free ? null : TeamSlots[online.Seat];
     // How fast the world runs during a Slow-Mo pickup, 1 otherwise.
     internal float WorldSpeed => director == null ? 1 : director.SlowFactor;

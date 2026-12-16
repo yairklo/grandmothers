@@ -20,3 +20,11 @@ Baseline only: [preview](https://github.com/yairklo/grandmothers/actions/runs/49
 - Merged art 268390a into candidate, resolving DayNightCycle to Astra's implementation of Position/Show. Hooked Pitch, Cues, tag plates, bag buttons, result cards and Restyle replacements. Team results keep live HTML roster. Cards and Controls in template mirror the Resources PNGs. Recopy if art changes.
 - Baseline 4f9d6fa Chromium desktop, mobile emulation (844x390 Hard bot, 42s wall time, no captured exceptions), two and three browser clients with QA's local.js transport. Reached Extended play on all five clients. Observed FS.syncfs concurrent save warnings. This is not proof of deterministic parity or WebRTC connectivity.
 - Pending combined build, long-session diagnostics, full QA evidence and post-merge next. Review script-only motion reduction and score contrast on small devices.
+
+## 16 December · integration pass
+
+- [#14](https://github.com/yairklo/grandmothers/pull/14) merged at e641b7b. [#16](https://github.com/yairklo/grandmothers/pull/16) retargeted after #14 and merged at e210525.
+- [QA #19](https://github.com/yairklo/grandmothers/pull/19) reviewed. The supplied report covers local transport, join/leave, a full day, SpreadShot, extra car, controlled disconnect and Classic rematch. One timeout under load remains unexplained. PeerJS signaling was unavailable.
+- [CI](https://github.com/yairklo/grandmothers/actions/runs/49650608148) and [preview](https://github.com/yairklo/grandmothers/actions/runs/49650650421) green for 2aef682. Two clients reached play in that build. New candidate incorporates Astra 17e60a2, synchronizes reflection phase, marks local player and connects curse origin to recipient. Needs fresh checks.
+- Paired peak model compares simultaneous Turbo/Slow and Freeze/Reverse schedules with no powers on both sides. Diagnostic only. No balance changes.
+- Build next from the approved branch by starting the merge commit subject with `[build-next] ` after the build queue is clear. Other pushes skip the job. Manual next restricted to the same branch. Preview label path unchanged.

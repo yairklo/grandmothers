@@ -43,6 +43,7 @@ namespace GrannyChaos
         private readonly List<int> laneOrder = new List<int>();
 
         public ChaosSettings Settings { get { return s; } }
+        internal bool IsMine(Grandmother granny) => game.IsMine(granny);
         public bool InMatch { get { return inMatch; } }
         /// <summary>How fast the world runs: less than 1 during Slow-Mo. Leaves out the brief hit-stops.</summary>
         public float SlowFactor { get { return slowFactor; } }

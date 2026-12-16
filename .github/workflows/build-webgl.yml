@@ -2,6 +2,8 @@ name: Build & Deploy WebGL
 
 # Manual builds and maintainer-approved, same-repository PR previews.
 on:
+  push:
+    branches: [astra/online-multiplayer-v2]
   pull_request:
     types: [labeled]
   workflow_dispatch:
@@ -15,11 +17,11 @@ on:
 permissions: {}
 
 # Unrelated labels and fork events must not evict an existing pending WebGL build.
-concurrency: ${{ (github.event_name == 'workflow_dispatch' || (github.event.label.name == 'build-preview' && github.event.pull_request.head.repo.full_name == github.repository)) && 'build-webgl' || format('ignored-webgl-{0}', github.run_id) }}
+concurrency: ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[build-next] ')) || (github.event.label.name == 'build-preview' && github.event.pull_request.head.repo.full_name == github.repository)) && 'build-webgl' || format('ignored-webgl-{0}', github.run_id) }}
 
 jobs:
   admit:
-    if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'build-preview' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[build-next] ')) || (github.event.label.name == 'build-preview' && github.event.pull_request.head.repo.full_name == github.repository)
     permissions:
       contents: read
       pull-requests: write
@@ -41,7 +43,12 @@ jobs:
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT" == workflow_dispatch ]]; then
+          if [[ "$EVENT" == push ]]; then
+            [[ "$GITHUB_REF" == refs/heads/astra/online-multiplayer-v2 ]]
+            TARGET=next
+          fi
+          if [[ "$EVENT" == workflow_dispatch || "$EVENT" == push ]]; then
+            [[ "$TARGET" != next || "$GITHUB_REF" == refs/heads/astra/online-multiplayer-v2 ]]
             [[ "$TARGET" == next || "$TARGET" == preview ]]
             printf 'ref=%s\nsha=%s\nfolder=%s\n' "$GITHUB_REF_NAME" "$GITHUB_SHA" "$TARGET" >> "$GITHUB_OUTPUT"
             exit
@@ -151,7 +158,7 @@ jobs:
           path: webgl-output
 
       - name: Publish to /next/ on the live site
-        if: github.event_name == 'workflow_dispatch' && needs.admit.outputs.folder == 'next'
+        if: (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.admit.outputs.folder == 'next' && needs.admit.outputs.ref == 'astra/online-multiplayer-v2'
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           branch: gh-pages

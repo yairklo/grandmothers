@@ -89,7 +89,7 @@ namespace GrannyChaos
         private bool reduced;
         internal static bool Reduced => Instance != null && Instance.reduced;
 
-        internal static void Cue(string clip, Vector3 position, float width)
+        internal static void Cue(string clip, Vector3 position, float width, Vector3? destination = null)
         {
             if (Instance == null || Reduced) return;
             Sprite first = ArtKit.Frame(clip, 0);
@@ -97,7 +97,14 @@ namespace GrannyChaos
             Fx f = Instance.Make(first, position, 21);
             f.clip = clip;
             f.grow0 = f.grow1 = width / first.bounds.size.x;
-            f.life = f.maxLife = 0.36f;
+            f.life = f.maxLife = 0.24f;
+            if (destination.HasValue)
+            {
+                Vector3 path = destination.Value - position;
+                f.t.position = position + path * 0.15f;
+                f.vel = path * (0.7f / f.life);
+                f.t.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(path.y, path.x) * Mathf.Rad2Deg);
+            }
             f.useUnscaled = true;
         }
 
@@ -203,8 +210,8 @@ namespace GrannyChaos
             Fx flash = MakeArt(ArtKit.FxLantern, ProcArt.SoftCircle(), pos, 23);
             flash.life = flash.maxLife = 0.22f;
             flash.grow0 = 6f * size;
-            flash.grow1 = 16f * size;
-            flash.c0 = new Color(1f, 0.97f, 0.8f, 1f);
+            flash.grow1 = 8f * size;
+            flash.c0 = new Color(1f, 0.97f, 0.8f, reduced ? 0f : 0.35f);
             flash.c1 = new Color(1f, 0.6f, 0.2f, 0f);
 
             // 2. shockwave
