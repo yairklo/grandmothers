@@ -154,7 +154,8 @@ class Light:
     def beam(self, x, y, d, length, w0, w1, colour, k):
         """Headlights: w0, w1 half widths at the bumper and at the far end; d = +1 up, -1 down."""
         s = self.box(x - w1 - .5, x + w1 + .5, min(y, y + d * length), max(y, y + d * length))
-        u = np.clip((LY[s[0]][:, None] - y) * d / length, 0, 1)
+        u = (LY[s[0]][:, None] - y) * d / length
+        u = np.clip(u + .018 * (LX[s[1]][None] - x) ** 2 * u, 0, 1)          # a rounded far end
         along = (1 - u) ** 1.35 * smooth(0, .03, u)
         total = 0
         for lamp in (-1, 1):                              # one cone per lamp: apart at the bumper, one beam further out
@@ -285,7 +286,7 @@ def render(look, st, time=0., river=1, want=False):
     # --- water
     if look['wet_k'] > 0: wet(img, look, st, time)
     if look['moon_k'] > 0: reflection(img, MOON, look['moon_y'], look['moon_k'], C(206, 224, 255), time)
-    if look['sun_k'] > 0: reflection(img, SUN, look['moon_y'], look['sun_k'], look['sun_glint'], time, 20)
+    if look['sun_k'] > 0: reflection(img, SUN, look['sun_y'], look['sun_k'], look['sun_glint'], time, 20)
     if nk > 0 and look['lamp_pool_k'] > 0:
         for i, (x, y) in enumerate(LAMPS):
             if abs(x) > 10: continue
@@ -382,8 +383,8 @@ def wet(img, look, st, time):
         streak(x, y, look['lamp'], 10, .0)
 
 BASE = dict(night=0, shadow=(0, 0, 0), shadow_tint=C(120, 110, 170), contact=0, water=C(40, 90, 190), water_k=0, beam_len=10.5, beam_w=2.75, beam=C(255, 222, 160), beam_k=.5,
-            tail=C(255, 40, 40), tail_k=.35, lamp=C(255, 176, 84), lamp_pool_k=.75, lamp_rx=5.2, lamp_ry=7.6, flag_k=.5, granny_r=5., granny_k=.45, team_tint=.5, pickup_k=.3,
-            cap=.8, levels=7, haze=np.zeros(3), wet_k=0, moon_k=0, sun_k=0, moon_y=14., sun_glint=C(255, 214, 120), bridge_k=.3, lift=np.zeros(3), air=.0, bush=np.ones(3), lamp_water=C(255, 190, 96), lamps_up=0, car_gets=.45, granny_light=np.array([.98, .95, 1.]),
+            tail=C(255, 40, 40), tail_k=.35, lamp=C(255, 176, 84), lamp_pool_k=.75, lamp_rx=5.2, lamp_ry=7.6, flag_k=.5, granny_r=5., granny_k=.45, team_tint=.5, pickup_k=.5,
+            cap=.8, levels=7, haze=np.zeros(3), wet_k=0, moon_k=0, sun_k=0, moon_y=14., sun_y=14., sun_glint=C(255, 214, 120), bridge_k=.3, lift=np.zeros(3), air=.0, bush=np.ones(3), lamp_water=C(255, 190, 96), lamps_up=0, car_gets=.45, granny_light=np.array([.98, .95, 1.]),
             halo_k=.3, moths=0, fireflies=0, window=C(255, 206, 120), window_k=0, lamp_k=0, rim=C(150, 190, 255), rim_k=0, rim_dir=(-1, 1),
             ground_w=np.ones(3), ground_e=np.ones(3), actor_w=np.ones(3), actor_e=np.ones(3))
 def look(**k): d = dict(BASE); d.update(k); return d
@@ -448,25 +449,26 @@ def car_contrast(img, st, index, ground=None):
     ys, xs = np.where(me); box = (slice(max(0, ys.min() - 24), ys.max() + 24), slice(max(0, xs.min() - 24), xs.max() + 24))
     ring = np.zeros_like(me); ring[box] = binary_dilation(me[box], iterations=20)
     ring &= ~other & (np.abs(GROUND[1][0] - ROAD).max(-1) < .02)
-    gl = lum((LAST['ground'] if ground is None else ground)[ring])
+    gl = lum((LAST['ground'] if ground is None else ground)[ring]); gl = gl[~np.isnan(gl)]
     return contrast(car, gl.mean()), contrast(car, np.sort(gl)[-max(1, len(gl) // 10):].mean())
 
 # ---------------------------------------------------------------- the whole day: key looks over t, smoothstep in between
 def key(**k): d = dict(FINAL); d.update(night=0, lamps_up=0, moon_k=0, sun_k=0, window_k=0, lamp_k=0, rim_k=0, contact=0, water_k=0, lift=np.zeros(3), haze=np.zeros(3),
                                         shadow=(0, 0, 0), shadow_tint=V(.60, .52, .80), bush=np.ones(3)); d.update(k); return d
-K_DAY = key(ground_w=V(1, 1, 1), ground_e=V(1, 1, 1), actor_w=V(1, 1, 1), actor_e=V(1, 1, 1), shadow=(1.0, -.2, 0))
+K_DAY = key(ground_w=V(1, 1, 1), ground_e=V(1, 1, 1), actor_w=V(1, 1, 1), actor_e=V(1, 1, 1), shadow=(1.0, -.2, 0), sun_y=-5.)
+K_DAY2 = dict(K_DAY, sun_y=8., shadow=(-1.0, -.2, 0))
 K_GOLD = key(ground_w=V(1.13, .95, .90), ground_e=V(.98, .82, .92), actor_w=V(1.14, 1., .88), actor_e=V(1.02, .92, .95), haze=V(.035, .005, .01), shadow=(1.7, -.3, .8), shadow_tint=V(.62, .55, .86),
-             sun_k=1, moon_y=-13., sun_glint=C(255, 216, 120))
+             sun_k=1, sun_y=-13., sun_glint=C(255, 216, 120))
 K_ROSE = key(ground_w=V(.98, .73, .84), ground_e=V(.62, .50, .80), actor_w=V(1.1, .86, .88), actor_e=V(.96, .80, .98), haze=V(.05, .005, .04), shadow=(2.6, -.4, .55), shadow_tint=V(.56, .50, .86), night=.3, lamps_up=.75,
-             sun_k=1, moon_y=-21., sun_glint=C(255, 150, 130), window_k=.6, lamp_k=.6, rim_k=.2, rim=C(255, 170, 160), contact=.2, lift=V(.02, .04, .04))
-K_DUSK = key(ground_w=V(.56, .44, .68), ground_e=V(.32, .29, .56), actor_w=V(1.0, .80, .96), actor_e=V(.90, .78, 1.02), haze=V(.035, .0, .04), shadow=(2.8, -.4, 0), night=.75, lamps_up=1, sun_k=0, moon_y=-24, sun_glint=C(255, 130, 140),
+             sun_k=1, sun_y=-21., sun_glint=C(255, 150, 130), window_k=.6, lamp_k=.6, rim_k=.2, rim=C(255, 170, 160), contact=.2, lift=V(.04, .08, .08))
+K_DUSK = key(ground_w=V(.56, .44, .68), ground_e=V(.32, .29, .56), actor_w=V(1.0, .80, .96), actor_e=V(.90, .78, 1.02), haze=V(.035, .0, .04), shadow=(2.8, -.4, 0), night=.75, lamps_up=1, sun_k=0, sun_y=-26., moon_y=24., sun_glint=C(255, 130, 140),
              window_k=.95, lamp_k=1, rim_k=.6, rim=C(240, 150, 200), contact=.35, lift=V(.04, .08, .08), water_k=.1, water=C(150, 60, 140))
 K_NIGHT0 = dict(FINAL, moon_y=21., rim=FINAL['rim']); K_NIGHT1 = dict(FINAL, moon_y=-19.)
 K_PRE = key(ground_w=V(.36, .38, .62), ground_e=V(.62, .48, .68), actor_w=V(.88, .82, 1.04), actor_e=V(1., .86, .98), haze=V(.02, .015, .045), night=.6, lamps_up=1, window_k=.8, lamp_k=1, rim_k=.6, rim=C(255, 170, 190),
-            contact=.3, lift=V(.03, .06, .06), moon_k=0, moon_y=-25., water_k=.1, water=C(90, 80, 170), shadow=(-2.6, -.4, 0), sun_glint=C(255, 180, 170))
+            contact=.3, lift=V(.04, .09, .09), moon_k=0, moon_y=-22., sun_y=22., water_k=.1, water=C(90, 80, 170), shadow=(-2.6, -.4, 0), sun_glint=C(255, 180, 170))
 K_DAWN = key(ground_w=V(.76, .74, .96), ground_e=V(1.10, .86, .84), actor_w=V(.94, .90, 1.04), actor_e=V(1.10, .96, .92), haze=V(.04, .025, .045), night=.12, lamps_up=.6, shadow=(-1.9, -.3, .6), shadow_tint=V(.62, .62, .92),
-             sun_k=1, moon_y=15., sun_glint=C(255, 206, 170), window_k=.3, lamp_k=.3)
-KEYS = [(0., K_DAY), (.13, K_DAY), (.22, K_GOLD), (.29, K_ROSE), (.35, K_DUSK), (.42, K_NIGHT0), (.74, K_NIGHT1), (.80, K_PRE), (.87, K_DAWN), (.95, K_DAY), (1., K_DAY)]
+             sun_k=1, sun_y=15., sun_glint=C(255, 206, 170), window_k=.3, lamp_k=.3, lift=V(.03, .07, .07))
+KEYS = [(0., K_DAY), (.13, K_DAY), (.22, K_GOLD), (.29, K_ROSE), (.35, K_DUSK), (.42, K_NIGHT0), (.74, K_NIGHT1), (.80, K_PRE), (.87, K_DAWN), (.95, K_DAY2), (1., K_DAY2)]
 def at(t):
     t %= 1.
     for (t0, a), (t1, b) in zip(KEYS, KEYS[1:]):

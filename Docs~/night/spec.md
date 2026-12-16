@@ -55,7 +55,7 @@ Resulting colours on screen (road 6d6e72, grass 8dc73f, river 1576c5 by day):
 | .87 | 625a77 / 7d636d | 779b48 / a3b141 | 1e65bd |
 
 Car paint extras (all 0 by day, night value first, then rose / dusk / before dawn / dawn):
-- `lift` .05,.10,.10 / .02,.04,.04 / .04,.08,.08 / .03,.06,.06 / 0. Before the multiply: `c += max(c.r,c.g,c.b) * lift`. Black outlines stay black.
+- `lift` .05,.10,.10 / .04,.08,.08 / .04,.08,.08 / .04,.09,.09 / .03,.07,.07. Before the multiply: `c += max(c.r,c.g,c.b) * lift`. Black outlines stay black.
 - `window_k` .95 / .6 / .95 / .8 / .3, colour ffc45c, shine fff0be
 - `lamp_k` 1 / .6 / 1 / 1 / .3, front fffad6, rear ff3028
 - `rim_k` .85 / .2 / .6 / .6 / 0, colour 8cb0ff / ffaaa0 / f096c8 / ffaabe
@@ -72,10 +72,11 @@ Positions below are relative to the object; `x` of a car's body is `car.x - 0.46
 | bridge | ellipse 6.6 x 6.0 at (-.45, -1.3) | ffb268 | .55 | same |
 | flag | circle 4.2 | team | .60 | same |
 | granny | ellipse 5.2 x 4.5, .6 below | half lamp, half team | .60 | same |
-| pickup | circle 4.2 | dce6ff | .30 | same |
+| pickup | circle 4.2 | dce6ff | .50 | same |
+| throw | circle 4.0 | dce6ff | .40 | same |
 | river | band x = -.7 +- 3.2, soft to 4.2 | 285abe | .16 | not scaled by `night` |
 
-Team colours: purple c4aaff, yellow ffba5c. Throws get no light: they are drawn in full colour.
+Team colours: purple c4aaff, yellow ffba5c..
 
 Lamp feet: (-29.9, 14.2) (-29.9, -1.2) (-29.9, -18.6) (29.9, 19.0) (29.9, -6.2) (29.9, -21.0) (-6.5, 3.4) (5.6, 3.4) (-6.5, -15.5) (5.6, 17.5).
 
@@ -110,53 +111,75 @@ Contact shadow at night: box around the car, x -2.75..+2.2 and y +-4.5, soft .5.
 
 ## 6. Layer order
 1. orders -1..1: the scene as it is, original material
-2. order 1, render queue 3010: **ground quad** (multiply, then add)
-3. order 1, queue 3020: moon, sun, glitter, lamp reflections
-4. order 2, queue 2990: street lamps; then bushes, cars, grannies, flags with the actor material, in their original orders (flags move from 1 to 2)
-5. order 3: bridge rail (actor material, half ground half actor ambient)
-6. order 7: lamp halo, moths, fireflies
-7. 8 and up: throws, pickups and effects, as today
-Grannies no longer need `GrannyNightOrder`: they keep their original order, so car/granny overlap is the same by day and night.
+2. order 1, render queue 3010: **ground quad** (multiply); 3011: the same quad adding light in the air and haze
+3. order 1, queue 3020: one mesh with sun, moon, glitter, lamp light in the water, street lamps, halos
+4. order 2 with the actor material: flags (moved from 1), bushes, cars, grannies. Queues 2994 to 3001 keep that order among them
+5. order 3: bridge rail, as by day
+6. order 5: moths and fireflies (one mesh)
+7. 7 to 9: throw trails, throws, shield, ice, feet marker, arrows (moved from 2 to 9 at night)
+8. 9 to 23: pickups, badges, effects. 99, 100: name tags. The HUD panels are IMGUI on top
+Grannies keep their original order by day and by night.
 
-## 7. Unity technique (2021.3, built-in pipeline, gamma, WebGL)
-Files: `Assets/Resources/Night/NightLight.shader`, `NightGround.shader`, `NightActor.shader`, loaded with `Resources.Load<Shader>` (anything in Resources is in the build, no change to Always Included Shaders).
-- **Light map**: `RenderTexture(480, 270, 0, ARGB32)`, point, clamp. RGB = lights (stored / 2), A = shadow. No second camera and no layers: one dynamic `Mesh` of quads, rebuilt in `LateUpdate`, drawn with `material.SetPass` + `Graphics.DrawMeshNow` into the RT.
-  Pass 0 shadows: `BlendOp Min`, alpha only. Pass 1 lights: `Blend One One`, RGB only. uv2 chooses the shape (ellipse, headlights, capsule, box); the falloff is computed in the fragment shader, so no textures.
-  Restore `RenderTexture.active`. If `!rt.IsCreated()` (lost WebGL context) create it again.
-- **NightGround**: quad the size of the camera. Pass 0 `Blend DstColor SrcColor` with output multiplier / 2 (allows up to 2x). Pass 1 `Blend One One` for `L * .20 + haze`.
-- **NightActor**: sprite shader (premultiplied alpha, vertex colour, as Sprites/Default) that samples the RT by screen position. Keyword `NIGHT_CAR` adds the palette keys and the rim: window b5deff, shine (all channels > .97), lamps fcf91b, tolerance .03. Front lamps are always the bottom half of the texture (`uv.y < .5`), for both driving directions.
-  Rim: a black texel whose neighbour 1 art pixel up-left on screen is transparent. Up-driving cars are turned 180 degrees about X, so flip the y offset by `sign(unity_ObjectToWorld._m11)`.
-  Car colours are compared exactly: if the import compresses car textures, set WebGL to uncompressed for the four cars or widen the tolerance; check in a real build.
-- Ambient, caps and factors are global shader values set once per frame from a plain C# `NightLook.At(t)` (no UnityEngine types needed beyond floats, so it can be tested in `Tools~`).
-- **Full day** (`t < .13` or `> .95`): quad off, original materials and orders back on every renderer, no RT work. The picture is the original one, bit for bit (measured in the mock-up: difference 0).
-- Everything is a function of `Position`, cars and grannies. Water, moths and fireflies use `Time.time`: cosmetic, so two screens may differ in them.
-- `RestoreOrders()` (Classic) also restores materials and releases RT and mesh.
+## 7. As built
+| File | What it does |
+|---|---|
+| `Assets/Resources/Night/NightLight.shader` | draws the light map: pass 0 shadows into alpha, pass 1 lights into colour |
+| `NightGround.shader` | the quad over the ground, as 2x multiply and as add |
+| `NightActor.shader` | sprites with their own light, car windows, lamps and moon rim |
+| `NightSprite.shader` | lamps, moon, water and insects from one atlas |
+| `NightCommon.cginc` | reads the light map: shoulder, eight steps, checkerboard |
+| `Assets/Scripts/Chaos/DayNightCycle.cs` | clock, what is lit, switching on and off |
+| `Night/NightLook.cs` | the table of colours over t. No Unity, tested in `Tools~/LogicTests`. Generated: `python3 gen_look.py` |
+| `Night/NightCanvas.cs` | render texture and light shapes, one mesh each for shadows and lights |
+| `Night/NightScene.cs` | materials, orders and colours of existing renderers, and giving them back |
+| `Night/NightProps.cs`, `NightArt.cs` | what the night adds, and its generated atlas |
+| `Night/NightPace.cs` | asks for the cheaper path |
+| `Night/NightFallback.cs` | lights without shaders |
 
-### Fallback (a shader is missing, unsupported, or the RT fails)
-No custom shader: set `SpriteRenderer.color` = ground ambient on ground sprites, actor ambient (clamped to 1) on actors, plus `fx_lantern` tinted ffb268 under the cars (order 1) at the lamps at alpha .25 and `fx_headlight` (order 1) at alpha .2. Contrast still passes: blue 2.7 before any headlight (calculated from the colours, not drawn).
+- The render texture is filled in `LateUpdate` with `DrawMeshNow`. No second camera, no layers, no new project settings. It is released by day.
+- The light map and the dither are fixed to the world, so a camera shake does not make them crawl.
+- The fragment shader finds windows and lamps by the exact colours of the car art. The car textures must stay uncompressed on WebGL, as they are now.
+- Full day (`t <= .13` or `>= .95`): everything off, original materials back.
+- Water, moths and fireflies run on the shared clock (`Position * cycleSeconds`), so all players see the same. With reduced motion they stand still and the insects are gone.
+- A granny who blinks after a hit keeps her full lantern glow, and throws carry a small light, so both stay easy to find.
 
-## 8. Budget (estimate, not measured on a phone)
+**Fallback.** If a shader or the render texture is missing: sprite colours carry the same palette, with faint lamp and headlight sprites under the cars. Not seen on a real device.
+
+**Cheaper path.** If the night runs under 40 frames per second for 4 seconds and is over 20% slower than the day was, the second full-screen layer and the insects go away for the rest of the session.
+
+## 8. Cost
 | | cost |
 |---|---|
-| memory | 1 RT 480 x 270 x 4 bytes = 0.5 MB |
-| light map | 2 draw calls; about 75 quads with 16 cars and 8 grannies, about 1.2 times the RT area in total |
-| ground quad | 2 passes over 1920 x 1080 = 4.1 M simple fragments, 1 texture read each. Today: 1 pass plus large overlapping beams |
-| actors | same sprites as today; 1 more read, cars 2 more; small area |
-| extra sprites | 10 lamps + 10 halos, 1 disc, water and insects in one mesh: about 5 draw calls |
-| removed | 64 light sprites of today (4 per car) |
-CPU: one mesh of about 300 vertices per frame, no allocations (fixed arrays).
-If a phone is slow: drop pass 1 of the ground quad (haze and air), which halves the full-screen work.
+| memory | 1 render texture 480 x 270 x 4 bytes = 0.5 MB, released by day |
+| light map | 2 draw calls. About 76 quads with 16 cars and 8 grannies, about 1.2 times the texture's area in total |
+| ground | 2 layers over 1920 x 1080 = 4.1 M simple fragments, 1 texture read each |
+| actors | same sprites, 1 more read, cars 2 more |
+| props | 2 draw calls |
+CPU: five small meshes per frame in reused lists.
 
-## 9. Measured contrast (mock-up, WCAG ratio, paint against the road within 1 unit)
-"tailgated" = another car's headlights on the car, and one passing in the next lane.
+Average frame time in headless Chromium with software rendering, 1280 x 720, the same seconds of a round. Only good for comparing:
 
-| deep night | blue | green | pink | yellow |
+| build | day | golden | dusk | night | night |
+|---|---|---|---|---|---|
+| previous night (/next/, dc54e81) | 81 ms | 99 | 125 | 94 | 102 |
+| this night | 79 ms | 96 | 107 | 97 | 95 |
+
+16 cars at deep night: 114-119 ms. With the cheaper path: 101 ms.
+
+## 9. Measured contrast (WCAG ratio, paint against the road within 1 unit)
+**Real frames of the WebGL build at deep night** (`tools/real_contrast.py`), five pictures with 49 cars in all:
+
+| | blue | green | pink | yellow |
+|---|---|---|---|---|
+| lowest | 2.24 | 2.41 | 5.24 | 5.89 |
+
+**Mock-up**, the same cars in a fixed place. "Tailgated" = another car's headlights on it, and one passing in the next lane:
+
+| | blue | green | pink | yellow |
 |---|---|---|---|---|
 | alone | 2.58 | 2.75 | 6.19 | 6.53 |
 | tailgated | 2.22 | 2.47 | 5.30 | 6.06 |
-| today, without its beams | 1.2-1.6 | 1.3-1.4 | 2.0-2.7 | 1.9-2.2 |
 
-- 16 cars + 8 grannies: the lowest car is 2.28.
-- Not perfect: against only the brightest tenth of the road next to it (the spot right at a bumper) a car can drop to 1.06. The black outline, moon rim and lit windows separate it there.
-- Purple granny 2.48, yellow granny 4.75, flags 6.0 and 6.4, pickup disc 6.8, bridge against river 1.84.
-- Other hours (blue, the hardest): day 1.07 (the original art), golden 1.23, rose 1.57, dusk 2.29, before dawn 2.05, dawn 1.17. Never below the day.
+- Not perfect: against only the brightest tenth of the road next to it (the spot at a bumper) a blue or green car can drop to 1.0. The black outline, moon rim and lit windows separate it there.
+- Purple granny 2.48, yellow granny 4.75, flags 6.0 and 6.4, bridge against river 1.84 (mock-up).
+- Other hours in the mock-up, blue car (the hardest): day 1.07 (the original art), golden 1.23, rose 1.53, dusk 2.06, before dawn 1.96, dawn 1.24. Never below the day.

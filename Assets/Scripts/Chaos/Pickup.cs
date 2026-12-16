@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace GrannyChaos
@@ -14,6 +15,9 @@ namespace GrannyChaos
         public float Age { get; private set; }
         public float Lifetime { get; private set; }
         public float TimeLeft { get { return Lifetime - Age; } }
+
+        /// <summary>Every pickup lying around, on the host and on guests.</summary>
+        internal static readonly List<Pickup> OnBoard = new List<Pickup>();
 
         private Transform visual;
         private SpriteRenderer glow, disc, ring, icon, sparkle;
@@ -33,6 +37,10 @@ namespace GrannyChaos
             p.Init(kind, lifetime);
             return p;
         }
+
+        private void OnEnable() { OnBoard.Add(this); }
+
+        private void OnDisable() { OnBoard.Remove(this); }
 
         private void Init(PowerKind kind, float lifetime)
         {

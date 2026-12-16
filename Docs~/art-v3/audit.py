@@ -7,7 +7,7 @@ D=Path(__file__).parent
 root=Path('Assets/Resources')
 R=root/'Art/Restyle'
 names=['pickups_sheet','pickup_base','pickup_sparkle','hud_sheet']
-paths=[R/(n+'.png') for n in names]+sorted((root/'Art/Crossing').glob('*.png'))+[root/'Night/Dusk.png']
+paths=[R/(n+'.png') for n in names]+sorted((root/'Art/Crossing').glob('*.png'))
 seen=set()
 m={}
 for path in paths:
@@ -32,10 +32,6 @@ for path in paths:
   if path.stem=='Pitch' and s['name'].endswith('_0'):
    team=s['name'].split('_')[0]
    assert f.tobytes()==Image.open(f'Assets/Sprites/grandma/grandma {team} throw HD.psd').convert('RGBA').tobytes()
- if path.stem=='Dusk':
-  cells={'pole':[0,174,26,82],'pool':[32,128,128,128],'beam':[160,128,128,128],'shadow':[288,128,128,128],'west':[0,5,96,3],'east':[0,2,96,3],'fill':[102,3,4,4]}
-  cells.update({f'water{i}':[i*64,12,64,116] for i in range(4)})
-  cells.update({f'rim{i}':[256+90*i,38,90,90] for i in range(2)})
  if path.stem=='Letters':
   from screens import glyphs
   cells={k:[j*6,0,6,8] for j,k in enumerate(glyphs)}
