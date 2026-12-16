@@ -58,8 +58,13 @@ namespace GrannyChaos
             if (spent && !Character.Ready) ShowCane();
         }
 
+        // The words come once a round. After that the small effect is enough: some powers fire every few seconds.
+        private bool announced;
+
         private void Callout(string message)
         {
+            if (announced) return;
+            announced = true;
             Juice.PopText(transform.position, message, granny.Id == 1 ? TeamLabels.Purple : TeamLabels.Yellow, 32);
         }
 
@@ -92,7 +97,7 @@ namespace GrannyChaos
         {
             if (!director.InMatch)
             {
-                sawReady = wasDown = false;
+                sawReady = wasDown = announced = false;
                 return;
             }
             bool down = granny.IsRecovering;
@@ -243,7 +248,7 @@ namespace GrannyChaos
             active.Clear();
             shieldHitsLeft = 0;
             if (granny != null) Character.Reset(granny.Character); // a round begins or ends
-            sawReady = wasDown = false;
+            sawReady = wasDown = announced = false;
             ApplyPointerTint();
         }
 
@@ -502,7 +507,11 @@ namespace GrannyChaos
             if (slow)
             {
                 c = new Color(0.15f, 1f, 1f);
-                if (!slowed) JuiceLayer.Cue("clock", granny.Pointer.position, 2.5f);
+                if (!slowed && !announced)
+                {
+                    JuiceLayer.Cue("clock", granny.Pointer.position, 2.5f);
+                    Callout("ROSA  SLOW AIM");
+                }
             }
             slowed = slow;
             sr.color = c;
