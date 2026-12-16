@@ -268,12 +268,14 @@
   const menu = byId('menu');
   const modes = {
     local: { title: 'Local 2P', hint: 'Two players, one device', focus: () => byId('local') },
-    bot: { title: 'vs Bot', hint: 'Pick a level to start', focus: () => menu.querySelector(`[data-bot="${botLevel}"]`) },
+    bot: { title: 'vs Bot', hint: 'Pick your side, then a level to start', focus: () => menu.querySelector(`[data-bot="${botLevel}"]`) },
     online: { title: 'Online', hint: 'Create a room or join one', focus: () => byId('create') },
     teams: { title: 'Teams', hint: 'Open a team room or join one', focus: () => byId('team-random') }
   };
   const rules = [...document.getElementsByName('rules')];
   let ruleset = recall('rules', ['classic', 'extended'], 'classic');
+  const botSides = [...document.getElementsByName('bot-side')];
+  let botSide = recall('bot-side', ['purple', 'yellow'], 'purple');
   let botLevel = recall('bot-level', ['easy', 'medium', 'hard'], 'medium');
 
   function recall(key, allowed, fallback) {
@@ -302,6 +304,7 @@
     byId('menu-mode').textContent = mode.title;
     byId('menu-hint').textContent = mode.hint;
     for (const rule of rules) rule.checked = rule.value === ruleset;
+    for (const side of botSides) side.checked = side.value === botSide;
     for (const level of menu.querySelectorAll('[data-bot]'))
       level.classList.toggle('yellow', level.dataset.bot === botLevel);
   }
@@ -319,9 +322,10 @@
     modes[button.dataset.mode].focus().focus({ preventScroll: true });
   };
   for (const rule of rules) rule.onchange = () => remember('rules', ruleset = rule.value);
+  for (const side of botSides) side.onchange = () => remember('bot-side', botSide = side.value);
   for (const level of menu.querySelectorAll('[data-bot]')) level.onclick = () => {
     remember('bot-level', botLevel = level.dataset.bot);
-    request(withRules('bot:' + botLevel));
+    request(withRules('bot:' + botLevel + (botSide === 'yellow' ? ':2' : '')));
   };
   byId('menu-back').onclick = back;
   byId('local').onclick = () => request(withRules('local'));
@@ -589,12 +593,12 @@
       const result = byId('outcome');
       result.textContent = '';
       if (card && phase === 'title') {
-        result.textContent = mode === 'bot' ? 'You: Purple • Bot: Yellow' : 'Reach the far flag first';
+        result.textContent = mode === 'bot' ? `You: ${sideName(Number(player))} • Bot: ${sideName(3 - player)}` : 'Reach the far flag first';
       } else if (card && (winner === '1' || winner === '2')) {
         const side = sideName(Number(winner));
         result.textContent = local || player === '0' ? side + ' wins'
           : (mode === 'team' ? 'Your team' : 'You') + (player === winner ? ' won' : ' lost') +
-            ' • ' + (mode === 'bot' && winner === '2' ? 'Bot (Yellow)' : side) + ' wins';
+            ' • ' + (mode === 'bot' && player !== winner ? `Bot (${side})` : side) + ' wins';
       }
       const online = view === 'play' || view === 'title' || view === 'win';
       clearPads();

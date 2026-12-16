@@ -50,7 +50,7 @@
 
       <div class="band top" data-steps="local bot online teams">
         <button type="button" id="menu-back"><span aria-hidden="true">&lt; </span>Back</button>
-        <fieldset id="rules">
+        <fieldset id="rules" class="pair">
           <legend>Rules</legend>
           <label>
             <input type="radio" name="rules" value="classic" checked>
@@ -69,6 +69,17 @@
       </div>
 
       <div class="band bottom">
+        <fieldset id="bot-side" class="pair" data-steps="bot">
+          <legend>Your side</legend>
+          <label>
+            <input type="radio" name="bot-side" value="purple" checked>
+            <span class="purple">Purple<small>Left side</small></span>
+          </label>
+          <label>
+            <input type="radio" name="bot-side" value="yellow">
+            <span class="yellow">Yellow<small>Right side</small></span>
+          </label>
+        </fieldset>
         <div class="choices" role="group" aria-labelledby="menu-mode" data-steps="local">
           <button type="button" id="local" class="yellow">Play</button>
         </div>

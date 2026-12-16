@@ -611,13 +611,13 @@ test('start menu: touch sizes, no overlaps and room for the title and grannies',
                     texts: shown('#join-form label').map(rect),
                     title: shown('#menu-title > *').map(rect),
                     tools: shown('#page-tools button').map(rect),
-                    spills: shown('#menu button, #menu input, #rules label > span, .band')
+                    spills: shown('#menu button, #menu input, #rules label > span, #bot-side label > span, .band')
                         .filter(e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)
                         .map(e => e.id || e.className || e.textContent.trim())
                 };
             });
             assert.deepEqual(spills, [], 'text must fit: ' + where);
-            assert.equal(targets.length, { home: 6, local: 4, bot: 6, online: 6, teams: 7 }[mode], where);
+            assert.equal(targets.length, { home: 6, local: 4, bot: 8, online: 6, teams: 7 }[mode], where);
             const y = part => board.top + board.height * part;
             const x = part => board.left + board.width * part;
             for (const [index, target] of targets.entries()) {
@@ -659,6 +659,9 @@ test('start menu: keyboard only, with Escape and Back returning to the chosen mo
     const ring = selector => page.evaluate(s => getComputedStyle(document.querySelector(s)).outlineStyle, selector);
     assert.equal(await ring('[data-bot="medium"]'), 'solid', 'the focus is visible');
     await press('Shift+Tab', 'Shift+Tab');
+    assert.equal(await focused(), 'purple');
+    assert.equal(await ring('#bot-side input:checked + span'), 'solid');
+    await press('Shift+Tab');
     assert.equal(await focused(), 'classic');
     assert.equal(await ring('#rules input:checked + span'), 'solid');
     await press('ArrowRight');
@@ -726,6 +729,51 @@ test('start menu: remembers the ruleset and bot level, and ignores unknown value
     await open(page, 'bot');
     await checkRules(page, 'classic');
     assert.equal(await level(), 'medium');
+});
+
+test('vs Bot: either side can be yours, and the screens follow it', async t => {
+    const { page, screen, action, bot, pad } = await loadTemplate(t, true);
+    const side = name => page.locator('#bot-side label', { has: page.locator(`[value="${name}"]`) }).tap();
+    const chosen = () => page.locator('#bot-side input:checked').inputValue();
+    await open(page, 'bot');
+    assert.equal(await chosen(), 'purple');
+    await side('yellow');
+    assert.equal(await bot(), null, 'picking a side starts nothing');
+    for (const [ruleset, suffix] of [['classic', ''], ['extended', '+x']]) for (const level of ['easy', 'medium', 'hard']) {
+        await pickRules(page, ruleset);
+        await page.tap(`[data-bot="${level}"]`);
+        assert.equal(await bot(), 'bot:' + level + ':2' + suffix);
+        assert.equal(await action(), null);
+    }
+    await page.reload();
+    await open(page, 'bot');
+    assert.equal(await chosen(), 'yellow', 'remembered');
+    await side('purple');
+    await page.tap('[data-bot="easy"]');
+    assert.equal(await bot(), 'bot:easy+x');
+    await page.evaluate(() => localStorage.setItem('granny-crossing.bot-side', 'green'));
+    await page.reload();
+    await open(page, 'bot');
+    assert.equal(await chosen(), 'purple');
+    await page.getByRole('group', { name: 'Your side' }).getByRole('radio', { name: /Yellow/ }).waitFor();
+
+    const outcome = () => page.textContent('#outcome');
+    for (const [you, mine, its, keys] of [['1', 'Purple', 'Yellow', /WASD.*G to throw/], ['2', 'Yellow', 'Purple', /Arrows.*L to throw/]]) {
+        const other = String(3 - you);
+        await screen('title', you + ',0,0,extended,0,bot');
+        assert.equal(await outcome(), `You: ${mine} • Bot: ${its}`);
+        await page.tap('#touch-toggle');
+        assert.match(await page.textContent('#controls-help'), keys);
+        await page.tap('#touch-toggle');
+        await screen('play', you + ',0,0,extended,0,bot');
+        await checkGutters(page, false);
+        await page.tap('.controls:visible .fire');
+        assert.deepEqual([await pad(you), await pad(other)], [16, 0]);
+        await screen('win', `${you},1,0,extended,${you},bot`);
+        assert.equal(await outcome(), `You won • ${mine} wins`);
+        await screen('win', `${you},1,0,extended,${other},bot`);
+        assert.equal(await outcome(), `You lost • Bot (${its}) wins`);
+    }
 });
 
 test('start menu: choices last for the page when storage is blocked', async t => {
@@ -948,12 +996,13 @@ const setTeam = (page, info) => page.evaluate(i => LibraryManager.library.Granny
 const thumb = (page, who) => page.locator('#team-picker button').nth(who);
 // The title screen of every mode, as OnlineGame sends it.
 const titles = {
-    classic: { local: ['local', 'title'], bot: ['title', '1,0,0'], host: ['title', '1,0,0,classic'], guest: ['title', '2,0,0,classic'] },
+    classic: { local: ['local', 'title'], bot: ['title', '1,0,0'], bot2: ['title', '2,0,0'], host: ['title', '1,0,0,classic'], guest: ['title', '2,0,0,classic'] },
     extended: {
-        local: ['local', 'title,extended,0,duel'], bot: ['title', '1,0,0,extended,0,bot'],
+        local: ['local', 'title,extended,0,duel'], bot: ['title', '1,0,0,extended,0,bot'], bot2: ['title', '2,0,0,extended,0,bot'],
         host: ['title', '1,0,0,extended,0,duel'], guest: ['title', '2,0,0,extended,0,duel']
     }
 };
+const onRight = mode => mode === 'guest' || mode === 'bot2'; // this device's player is yellow
 // Everything that reaches the page as Unity would hear it: loaded after room.js, on the window.
 const listen = page => page.evaluate(() => {
     window.heard = [];
@@ -1024,10 +1073,10 @@ test('pickers: on the title of every mode, on the right side, and nowhere else',
             await screen('menu');
             deepEqual(await shown(), ['', ''], 'the start menu has no pickers');
             await screen(...title);
-            const before = { local: ['pick Shoshana', 'pick Shoshana'], guest: ['', 'pick Shoshana'] }[mode] || ['pick Shoshana', ''];
+            const before = mode === 'local' ? ['pick Shoshana', 'pick Shoshana'] : onRight(mode) ? ['', 'pick Shoshana'] : ['pick Shoshana', ''];
             deepEqual(await shown(), before, mode + ' before Unity answers');
-            await plays(page, ...(mode === 'guest' ? [3, 0] : mode === 'local' ? [0, 0] : [0, 2]));
-            const after = { local: before, bot: ['pick Shoshana', 'Bot: Rosa'],
+            await plays(page, ...(onRight(mode) ? [3, 0] : mode === 'local' ? [0, 0] : [0, 2]));
+            const after = { local: before, bot: ['pick Shoshana', 'Bot: Rosa'], bot2: ['Bot: Pnina', 'pick Shoshana'],
                 host: ['pick Shoshana', 'Rival: Rosa'], guest: ['Rival: Pnina', 'pick Shoshana'] }[mode];
             deepEqual(await shown(), after, mode);
             deepEqual(await powers(), extended ? Array(mode === 'local' ? 2 : 1).fill('Pickups last 25% longer') : [],
@@ -1128,7 +1177,7 @@ test('pickers: a press or a key in them never reaches the game', async t => {
             await plays(page, 2, 3);
             await page.evaluate(() => document.getElementById('unity-canvas').focus());
             await listen(page);
-            const side = mode === 'guest' ? 2 : 1;
+            const side = onRight(mode) ? 2 : 1;
             const first = await wish(page, 0);
             // The whole box: the arrows, the portrait, the name, and the opponent's label.
             for (const part of [`[data-side="${side}"] [data-step="1"]`, `[data-side="${side}"] .portrait`,
@@ -1186,7 +1235,7 @@ test('pickers: touch sizes, and nothing overlaps at any size', async t => {
         const { page, screen } = await loadTemplate(t, touch);
         for (const [width, height] of sizes) {
             await page.setViewportSize({ width, height });
-            for (const rules of ['classic', 'extended']) for (const mode of ['local', 'bot', 'host', 'guest', 'team']) {
+            for (const rules of ['classic', 'extended']) for (const mode of ['local', 'bot', 'bot2', 'host', 'guest', 'team']) {
                 await screen('menu');
                 if (mode === 'team') {
                     await screen('title', '1,0,0' + (rules === 'extended' ? ',extended,0,team' : ',classic'));
@@ -1196,7 +1245,7 @@ test('pickers: touch sizes, and nothing overlaps at any size', async t => {
                     await screen(...titles[rules][mode]);
                     await plays(page, 3, 3);
                     // Pnina has the longest power.
-                    while (await wish(page, 0) !== 3) await arrow(page, mode === 'guest' ? 2 : 1, 1).click();
+                    while (await wish(page, 0) !== 3) await arrow(page, onRight(mode) ? 2 : 1, 1).click();
                 }
                 const where = `${rules} ${mode} at ${width}x${height}, ${touch ? 'touch' : 'keyboard'}`;
                 const { board, buttons, others } = await page.evaluate(() => {

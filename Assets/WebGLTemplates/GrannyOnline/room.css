@@ -249,17 +249,22 @@ input {
 #local { width: 14em; font-size: 1.15em; }
 
 /* Classic | Extended: two halves of one box, the chosen one is inverted. */
-#rules { display: flex; min-width: 0; margin: 0; padding: 0; border: 0; }
-#rules legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#rules label { position: relative; display: flex; cursor: pointer; }
-#rules input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-#rules label > span {
+.pair { display: flex; min-width: 0; margin: 0; padding: 0; border: 0; }
+.pair legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.pair label { position: relative; display: flex; cursor: pointer; }
+.pair input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.pair label > span {
   display: flex; flex-direction: column; justify-content: center; padding: 0 .85em;
   border: var(--line) solid #000; text-align: center; line-height: 1.2; white-space: nowrap;
 }
-#rules label + label > span { border-left: 0; }
-#rules input:checked + span { background: black; color: white; }
-#rules input:focus-visible + span { outline: 3px solid #5146b3; outline-offset: -6px; }
+.pair label + label > span { border-left: 0; }
+.pair input:checked + span { background: black; color: white; }
+/* Purple | Yellow against the bot: the chosen side keeps its colour. */
+#bot-side input:not(:checked) + span { background: white; }
+#bot-side input:checked + span { color: black; box-shadow: inset 0 0 0 var(--line) #000; }
+#bot-side .purple { background: var(--purple); }
+#bot-side .yellow { background: var(--yellow); }
+.pair input:focus-visible + span { outline: 3px solid #5146b3; outline-offset: -6px; }
 #rules input:checked:focus-visible + span { outline-color: var(--yellow); }
 
 #menu-title {
