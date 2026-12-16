@@ -26,15 +26,16 @@ namespace GrannyChaos
         /// <summary>
         /// Traffic level 0..1 of a round that has been running <paramref name="t"/> seconds, in waves: original traffic
         /// for <paramref name="delay"/> seconds, then up to the peak, a moment there, down again faster than it came, a calm
-        /// stretch, and so on for as long as the round lasts. Both slopes are smoothsteps, so nothing changes at once.
+        /// stretch, and so on for as long as the round lasts. Squared smoothsteps: nothing changes at once, and only a short part
+        /// of a wave is near the peak, where there is hardly a way across (measured with the bots in Tools~/BotTests).
         /// </summary>
         public static float TrafficWave(float t, float delay, float rise, float hold, float fall, float calm)
         {
             float x = t - (delay > 0f ? delay : 0f), period = rise + hold + fall + calm;
             if (x <= 0f) return 0f;
             if (period > 0.01f) x -= period * (float)Math.Floor(x / period);
-            if (x < rise + hold) return TrafficRamp(x, 0f, rise);
-            return 1f - TrafficRamp(x - rise - hold, 0f, fall);
+            float level = x < rise + hold ? TrafficRamp(x, 0f, rise) : 1f - TrafficRamp(x - rise - hold, 0f, fall);
+            return level * level;
         }
 
         /// <summary>

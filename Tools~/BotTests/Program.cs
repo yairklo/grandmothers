@@ -233,13 +233,11 @@ void PlayExtended(string name, int extraCars, float traffic, Action<FieldSim> ea
         Check(times[10] < slowest, $"{name}: {level} median below {slowest}s");
     }
 }
-// TEMP
-foreach (float rise in new[] { 180f, 240f, 300f }) { FieldSim.Rise = rise; Console.WriteLine("RISE " + rise);
 // How hard the road is over one whole wave: crossings that begin at every half minute.
 foreach (BotLevel level in new[] { BotLevel.Medium, BotLevel.Hard })
 {
     string line = $"crossing time by start of the crossing, {level}:";
-    for (int start = 0; start < 20 + FieldSim.Rise + FieldSim.Hold + FieldSim.Fall; start += 40)
+    for (int start = 0; start < 240; start += 30)
     {
         var took = new List<float>();
         for (int round = 0; round < 20; round++)
@@ -260,9 +258,6 @@ foreach (BotLevel level in new[] { BotLevel.Medium, BotLevel.Hard })
     }
     Console.WriteLine(line + "  (median/worst tenth)");
 }
-}
-FieldSim.Rise = 180;
-// END
 PlayExtended("no powers", 0, 1, null, 120);
 PlayExtended("traffic build-up", 6, 1, sim => sim.BuildUp(), 120);
 PlayExtended("turbo hops", 6, 1, sim => { sim.BuildUp(); sim.Hop = sim.Time % 20 < 8 ? 1.7f : 1; }, 100);

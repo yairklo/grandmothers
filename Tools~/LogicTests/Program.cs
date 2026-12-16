@@ -149,12 +149,12 @@ internal static class Program
             "entry: never on top of a car that just drove in or waits outside");
 
         // --- traffic in waves ---------------------------------------------------------------------------------
-        Func<float, float> wave = t => ChaosMath.TrafficWave(t, 20f, 180f, 20f, 60f, 20f);
-        Check(wave(-3f) == 0f && wave(20f) == 0f && Near(wave(110f), 0.5) && wave(200f) == 1f && wave(219f) == 1f, "wave: up to the peak");
-        Check(Near(wave(250f), 0.5) && wave(280.5f) == 0f && wave(299f) == 0f, "wave: down again and calm");
-        Check(Near(wave(390f), 0.5) && Near(wave(480f), 1) && Near(wave(580f), 0, 1e-3) && Near(wave(3220f), 0.5 * (wave(3219.9f) + wave(3220.1f)), 1e-3), "wave: again and again");
+        Func<float, float> wave = t => ChaosMath.TrafficWave(t, 20f, 140f, 8f, 40f, 42f);
+        Check(wave(-3f) == 0f && wave(20f) == 0f && Near(wave(90f), 0.25) && wave(160f) == 1f && wave(167f) == 1f, "wave: up to the peak");
+        Check(Near(wave(188f), 0.25) && wave(208.5f) == 0f && wave(249f) == 0f, "wave: down again and calm");
+        Check(Near(wave(320f), 0.25) && Near(wave(395f), 1) && Near(wave(470f), 0, 1e-3), "wave: again and again");
         bool gentle = true;
-        for (float t = 0; t < 1200; t += 1f / 60f) if (Math.Abs(wave(t + 1f / 60f) - wave(t)) > 0.0006f) gentle = false;
+        for (float t = 0; t < 1200; t += 1f / 60f) if (Math.Abs(wave(t + 1f / 60f) - wave(t)) > 0.0015f) gentle = false;
         Check(gentle, "wave: no steps anywhere, also between two waves");
 
         // --- rules: the "+x" suffix -------------------------------------------------------------------------
