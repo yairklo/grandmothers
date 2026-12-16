@@ -302,8 +302,10 @@ namespace GrannyChaos
             if (shooting && !wasShooting) pitchTime = Time.time;
             wasShooting = shooting;
             if (!shooting || JuiceLayer.Reduced || granny.IsRecovering) return;
-            Sprite pose = ArtKit.Frame(granny.Id == 1 ? "purple_throw" : "yellow_throw",
-                (int)((Time.time - pitchTime) * 12f));
+            float age = Time.time - pitchTime;
+            int frame = age < .05f ? 0 : age < .11f ? 1 : age < .185f ? 2 :
+                age < .275f ? 3 : age < .385f ? 4 : 5;
+            Sprite pose = ArtKit.Frame(granny.Id == 1 ? "purple_throw" : "yellow_throw", frame);
             if (pose != null) granny.Body.sprite = pose;
         }
 

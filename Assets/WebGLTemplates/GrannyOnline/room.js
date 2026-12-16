@@ -64,6 +64,8 @@
     // A team player without a side yet has no pad.
     const show = enabled && landscape.matches && phase === 'play' && game.dataset.player !== '0';
     const side = game.dataset.player;
+    game.classList.toggle('touch-card', enabled && phase === 'title' &&
+      game.classList.contains('extended-card') && game.dataset.match !== 'team');
     byId('controls-help').textContent = enabled
       ? 'Tap arrows to hop • Tap the bag to throw'
       : side === '1' ? 'WASD to hop • G to throw'
@@ -337,6 +339,8 @@
     byId('room-rules').textContent = rulesName(roomTag);
     byId('room-rules').hidden = shown || !roomTag; // the team panel names them itself
     game.classList.toggle('teams', shown);
+    game.classList.toggle('lobby-card', shown && team.rules === 'extended' &&
+      view === 'title' && game.dataset.match === 'team');
     teams.hidden = !shown;
     teams.replaceChildren();
     if (!shown) return;
@@ -346,6 +350,7 @@
     const you = team.you >= 0 ? slotName(team.you) + ' ' + sideName(team.you % 2 ? 2 : 1) : 'no side yet';
     const hud = view === 'play' && team.you >= 0;
     teams.className = hud ? 'hud' : 'panel';
+    teams.classList.toggle('guest', !team.host && game.classList.contains('lobby-card'));
     if (hud) {
       teams.append(element('span', sideName(1) + ' ' + sides[1].length, 'side-1'), element('span', 'You: ' + you),
         element('span', sides[2].length + ' ' + sideName(2), 'side-2'));
@@ -377,12 +382,17 @@
     teams.append(columns);
     let status = '';
     if (team.you < 0) status = 'Pick a side to join';
+    else if (!team.host && game.classList.contains('lobby-card')) status = 'Waiting for host';
     else if (!team.host) status = view === 'win' ? 'Waiting for the host to continue' : 'Waiting for the host to start';
     else if (view === 'title' && !team.ready) status = 'Waiting for players on both teams';
     if (status) teams.append(element('p', status));
     const button = byId('advance');
     button.disabled = team.host && view === 'title' && !team.ready;
     if (team.host && view === 'title') button.textContent = 'Start  /  You: ' + you;
+    if (game.classList.contains('lobby-card')) {
+      teams.querySelector('h2').textContent = 'Room ' + team.code;
+      if (team.host) button.textContent = 'Start room';
+    }
     if (team.host && view === 'win') {
       const [, p1, p2] = (game.dataset.score || '').split(',');
       button.textContent = sideName(1) + ' ' + p1 + ' - ' + p2 + ' ' + sideName(2) + '  /  Continue';
@@ -401,6 +411,7 @@
       const phase = local ? player : view;
       const [rules, winner, mode] = detail.split(',').slice(local ? 1 : 3);
       const card = rules === 'extended' && (phase === 'title' || phase === 'win');
+      game.dataset.match = card ? mode || '' : '';
       game.classList.toggle('extended-card', card);
       game.classList.toggle('extended-play', phase === 'play' && rules === 'extended');
       const illustrated = card && phase === 'win' && (winner === '1' || winner === '2') && mode !== 'team';

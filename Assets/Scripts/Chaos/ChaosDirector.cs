@@ -297,7 +297,7 @@ namespace GrannyChaos
             if (!PickKind(out kind)) return false;
             Vector3 pos;
             if (!FindSpawnPoint(out pos)) return false;
-            pickups.Add(Pickup.Spawn(kind, pos, s.pickupLifetime, nextPickupId++));
+            pickups.Add(Pickup.Spawn(kind, pos, s.pickupLifetime, nextPickupId++, game));
             Raise(RoundEventKind.PickupAppeared, kind, 0, pos);
             return true;
         }

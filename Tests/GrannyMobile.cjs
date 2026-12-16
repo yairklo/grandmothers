@@ -896,3 +896,18 @@ test('Extended assets load, motion preference persists and team roles agree with
     await screen('menu');
     assert.equal(await page.isVisible('#round-card'), false);
 });
+
+test('Extended illustrated lobby keeps the live code, side picks and host start usable', async t => {
+    const { page, screen, action } = await loadTemplate(t, true);
+    for (const host of [false, true]) {
+        await screen('title', (host ? '1' : '0') + ',0,0,extended,0,team');
+        await page.evaluate(host => GrannyUI.team(JSON.stringify({
+            rules: 'extended', mode: 'choose', mask: host ? 255 : 31, you: host ? 0 : -1,
+            host, ready: true, winner: 0, picks: host ? [] : [2], code: 'HG7UE2'
+        })), host);
+        assert.equal(await page.textContent('#teams h2'), 'Room HG7UE2');
+        assert.equal(await page.locator('#teams li').count(), host ? 8 : 5);
+        await page.click(host ? '#advance' : '#teams button');
+        assert.equal(await action(), host ? 'start' : 'pick:2');
+    }
+});

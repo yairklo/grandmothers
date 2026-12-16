@@ -68,7 +68,7 @@ input {
 .extended-card.teams #motion { top: 1%; left: 1%; transform: none; font-size: .7em; height: 7%; }
 .extended-card #teams.panel { max-height: 55%; overflow-y: auto; touch-action: pan-y; }
 #game.extended-card[data-view="win"] #teams.panel { max-height: 50%; }
-#game.extended-card[data-view="win"] #outcome { margin-top: 6%; }
+#game.extended-card:not(.illustrated)[data-view="win"] #outcome { margin-top: 6%; }
 /* Cards are keyed by the winning colour, independent of this viewer's side. */
 #game.illustrated #round-card {
   padding: 0; border: none; background: #fff9ea url(Cards.png) left bottom / 200% 200%;
@@ -296,3 +296,40 @@ input {
 #game.extended-play [data-key="2"] { background-position-x: 46.153846%; }
 #game.extended-play [data-key="8"] { background-position-x: 69.230769%; }
 #game.extended-play #pad .fire { border-radius: 0; }
+
+/* The upper two atlas cells contain no sample scores, codes or player IDs. */
+#game:is(.touch-card,.lobby-card) #round-card {
+  padding: 0; border: none; image-rendering: pixelated;
+  background: #fff9ea url(Cards.png) left top / 200% 200%;
+}
+#game.lobby-card #round-card { background-position: right top; }
+#game:is(.touch-card,.lobby-card) #motion {
+  top: 5.6%; left: 1%; transform: none; height: 10%; font-size: .78em;
+}
+#game:is(.touch-card,.lobby-card) #advance {
+  left: 30.2%; top: 77.8%; width: 39.6%; height: 12.2%; padding: 0;
+  background: transparent; border: none; box-shadow: none;
+}
+#game:is(.touch-card,.lobby-card) :is(#outcome,#power-help,#controls-help,#room-rules) {
+  position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden;
+}
+#game.touch-card #outcome {
+  clip-path: none; width: 100%; height: auto; top: 27%; left: 0; font-size: .95em;
+}
+#game.lobby-card #teams.panel {
+  top: 17%; width: 100%; max-height: none; padding: 0; border: none;
+  overflow: visible; background: transparent; pointer-events: none; font-size: .9em;
+}
+#game.lobby-card #teams h2 { margin: 0; }
+#game.lobby-card #teams :is(.rules,strong) { display: none; }
+#game.lobby-card #teams .sides { position: absolute; top: 7.3em; width: 100%; }
+#game.lobby-card #teams .side { position: absolute; width: 22%; background: none; border: none; padding: 0; }
+#game.lobby-card #teams .side-1 { left: 25.5%; }
+#game.lobby-card #teams .side-2 { left: 69.6%; }
+#game.lobby-card #teams ol { margin: 0; line-height: 1.35; min-height: 0; }
+#game.lobby-card #teams button { pointer-events: auto; height: 2.4em; font-size: .9em; }
+#game.lobby-card #teams p:not(.rules) { margin: .1em 0 0; }
+#game.lobby-card #teams .side button { min-height: 3em; margin-top: .25em; }
+#game.lobby-card #teams.guest p:not(.rules) {
+  position: absolute; top: 21.2em; left: 30.2%; width: 39.6%; font-size: .9em;
+}

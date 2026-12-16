@@ -166,7 +166,7 @@ namespace GrannyChaos
                 Pickup p = pickups.Find(other => other.Id == pickup.id);
                 if (p == null)
                 {
-                    p = Pickup.Spawn((PowerKind)pickup.power, Vector3.zero, s.pickupLifetime, pickup.id);
+                    p = Pickup.Spawn((PowerKind)pickup.power, Vector3.zero, s.pickupLifetime, pickup.id, game);
                     pickups.Add(p);
                 }
                 int index = next.pickups.FindIndex(other => other.id == pickup.id);
