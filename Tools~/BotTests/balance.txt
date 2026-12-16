@@ -1,4 +1,2 @@
-60
+200
 as is
-s/RosaWindow = 45f/RosaWindow = 70f/
-s/RosaArrow = 0.75f, RosaWindow = 45f/RosaArrow = 0.6f, RosaWindow = 70f/

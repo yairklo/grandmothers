@@ -123,12 +123,12 @@
 
   // Choosing a granny. Same order as GrannyCharacter in Unity and the columns of Grannies.png.
   const grannies = [
-    { name: 'Shoshana', power: 'Pickups last 25% longer' },
+    { name: 'Shoshana', power: 'Good pickups last 50% longer' },
     { name: 'Zelda', power: 'A double hop every 8 seconds' },
-    { name: 'Rosa', power: 'Aim arrow turns 25% slower' },
+    { name: 'Rosa', power: 'Aim arrow slows near a rival' },
     { name: 'Pnina', power: 'Every third throw is a pair, slower reload' },
     { name: 'Mazal', power: 'Helmet blocks one car per round' },
-    { name: 'Tzipora', power: 'Recovers in half the time' }
+    { name: 'Tzipora', power: 'Back on her feet 40% sooner' }
   ];
   // What this device asks for: its player, and the second player of a local game.
   const wishes = [1, 2].map(player =>

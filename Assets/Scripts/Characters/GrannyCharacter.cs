@@ -12,7 +12,7 @@ internal sealed class CharacterPower
 
     public const float ShoshanaPickups = 1.5f;  // good pickups last longer
     public const float ZeldaEvery = 8f, ZeldaHop = 2f; // every so many seconds, the next hop is this long
-    public const float RosaArrow = 0.75f, RosaWindow = 45f; // her aim arrow slows down within so many degrees of a rival
+    public const float RosaArrow = 0.75f, RosaWindow = 70f; // her aim arrow slows down within so many degrees of a rival
     public const int PninaEvery = 3;             // every third throw is a pair
     public const float PninaSpread = 14f;        // degrees between the two: 7 to each side of the aim
     public const float PninaCooldown = 1.15f;

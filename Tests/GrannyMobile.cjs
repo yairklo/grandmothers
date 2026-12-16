@@ -1079,7 +1079,7 @@ test('pickers: on the title of every mode, on the right side, and nowhere else',
             const after = { local: before, bot: ['pick Shoshana', 'Bot: Rosa'], bot2: ['Bot: Pnina', 'pick Shoshana'],
                 host: ['pick Shoshana', 'Rival: Rosa'], guest: ['Rival: Pnina', 'pick Shoshana'] }[mode];
             deepEqual(await shown(), after, mode);
-            deepEqual(await powers(), extended ? Array(mode === 'local' ? 2 : 1).fill('Pickups last 25% longer') : [],
+            deepEqual(await powers(), extended ? Array(mode === 'local' ? 2 : 1).fill('Good pickups last 50% longer') : [],
                 'Classic characters are only looks');
             // The round, its end, and back to the title with the same choices.
             for (const view of ['play', 'win']) {
