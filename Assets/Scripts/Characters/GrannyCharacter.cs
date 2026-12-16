@@ -36,6 +36,9 @@ internal sealed class CharacterPower
 
     public void Tick(float seconds) { if (caneIn > 0) caneIn -= seconds; }
 
+    // A throw or a car got through and sent her back: Mazal gets up with a new helmet.
+    public void Knocked() { helmet = Who == GrannyCharacter.Mazal; }
+
     public float PickupFactor => Who == GrannyCharacter.Shoshana ? ShoshanaPickups : 1;
     public float ArrowFactor(float degreesOff) => Who == GrannyCharacter.Rosa && degreesOff <= RosaWindow ? RosaArrow : 1;
     public float RecoveryFactor => Who == GrannyCharacter.Tzipora ? TziporaRecovery : 1;
@@ -58,7 +61,7 @@ internal sealed class CharacterPower
 
     public void Threw(int pickup) { if (pickup <= 1) throws++; }
 
-    // A car hit her and no shield took it. True once a round, for the helmet.
+    // A car hit her and no shield took it. True while the helmet is good, and that breaks it.
     public bool TryHelmet()
     {
         if (!helmet) return false;

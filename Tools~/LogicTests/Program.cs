@@ -231,9 +231,14 @@ internal static class Program
 
             var mazal = new CharacterPower(GrannyCharacter.Mazal);
             Check(mazal.TryHelmet() && !mazal.Ready && !mazal.TryHelmet(), "helmet: one car");
+            mazal.Knocked();
+            Check(mazal.Ready && mazal.TryHelmet() && !mazal.TryHelmet(), "helmet: a new one after she was sent back");
             mazal.Reset(GrannyCharacter.Mazal);
             Check(mazal.TryHelmet(), "helmet: new every round");
             Check(!new CharacterPower(GrannyCharacter.Rosa).TryHelmet(), "nobody else has a helmet");
+            var rosa = new CharacterPower(GrannyCharacter.Rosa);
+            rosa.Knocked();
+            Check(!rosa.Ready && !rosa.TryHelmet(), "nor gets one by falling");
 
             GrannyCharacter S = GrannyCharacter.Shoshana, Z = GrannyCharacter.Zelda, R = GrannyCharacter.Rosa;
             var cast = new GrannyCharacter[8];

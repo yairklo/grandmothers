@@ -223,8 +223,10 @@ internal sealed class FieldSim
                 carNow[i] = Follow(i, out _);
             }
             if (Time < recoverUntil || Time < passUntil[i] || !CarBox(i).Overlaps(BodyBox)) continue;
-            if (Shield != null && Shield() || Power != null && Power.TryHelmet())
+            bool shield = Shield != null && Shield();
+            if (shield || Power != null && Power.TryHelmet())
             {
+                if (!shield) HelmetBlocks++;
                 passUntil[i] = Time + 1.2f;
                 continue;
             }
@@ -232,8 +234,11 @@ internal sealed class FieldSim
             if (Trace) Console.WriteLine($"  hit t={Time:0.0} car {i} at x={X:0.0} y={Y:0.0} carY={carY[i]:0.0} v={carSpeed[i]}");
             ReturnLastIsland(lane[i]);
             recoverUntil = Time + Recovery;
+            Power?.Knocked();
         }
     }
+
+    public int HelmetBlocks { get; private set; }
 
     private float Recovery => 2 * (Power == null ? 1 : Power.RecoveryFactor);
 
@@ -243,6 +248,7 @@ internal sealed class FieldSim
         X = startX;
         Y = startY;
         recoverUntil = Time + Recovery;
+        Power?.Knocked();
     }
 
     public bool Touches(float x, float y, float radius) => BodyBox.Overlaps(Box.Around(x, y, radius, radius));
