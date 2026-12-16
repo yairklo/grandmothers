@@ -72,10 +72,11 @@ Positions below are relative to the object; `x` of a car's body is `car.x - 0.46
 | bridge | ellipse 6.6 x 6.0 at (-.45, -1.3) | ffb268 | .55 | same |
 | flag | circle 4.2 | team | .60 | same |
 | granny | ellipse 5.2 x 4.5, .6 below | half lamp, half team | .60 | same |
-| pickup | circle 4.2 | dce6ff | .30 | same |
+| pickup | circle 4.2 | dce6ff | .50 | same |
+| throw | circle 4.0 | dce6ff | .40 | same |
 | river | band x = -.7 +- 3.2, soft to 4.2 | 285abe | .16 | not scaled by `night` |
 
-Team colours: purple c4aaff, yellow ffba5c. Throws get no light: they are drawn in full colour.
+Team colours: purple c4aaff, yellow ffba5c..
 
 Lamp feet: (-29.9, 14.2) (-29.9, -1.2) (-29.9, -18.6) (29.9, 19.0) (29.9, -6.2) (29.9, -21.0) (-6.5, 3.4) (5.6, 3.4) (-6.5, -15.5) (5.6, 17.5).
 

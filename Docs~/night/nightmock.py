@@ -383,7 +383,7 @@ def wet(img, look, st, time):
         streak(x, y, look['lamp'], 10, .0)
 
 BASE = dict(night=0, shadow=(0, 0, 0), shadow_tint=C(120, 110, 170), contact=0, water=C(40, 90, 190), water_k=0, beam_len=10.5, beam_w=2.75, beam=C(255, 222, 160), beam_k=.5,
-            tail=C(255, 40, 40), tail_k=.35, lamp=C(255, 176, 84), lamp_pool_k=.75, lamp_rx=5.2, lamp_ry=7.6, flag_k=.5, granny_r=5., granny_k=.45, team_tint=.5, pickup_k=.3,
+            tail=C(255, 40, 40), tail_k=.35, lamp=C(255, 176, 84), lamp_pool_k=.75, lamp_rx=5.2, lamp_ry=7.6, flag_k=.5, granny_r=5., granny_k=.45, team_tint=.5, pickup_k=.5,
             cap=.8, levels=7, haze=np.zeros(3), wet_k=0, moon_k=0, sun_k=0, moon_y=14., sun_y=14., sun_glint=C(255, 214, 120), bridge_k=.3, lift=np.zeros(3), air=.0, bush=np.ones(3), lamp_water=C(255, 190, 96), lamps_up=0, car_gets=.45, granny_light=np.array([.98, .95, 1.]),
             halo_k=.3, moths=0, fireflies=0, window=C(255, 206, 120), window_k=0, lamp_k=0, rim=C(150, 190, 255), rim_k=0, rim_dir=(-1, 1),
             ground_w=np.ones(3), ground_e=np.ones(3), actor_w=np.ones(3), actor_e=np.ones(3))

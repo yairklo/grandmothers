@@ -23,7 +23,7 @@ namespace GrannyChaos
         private GameObject root, airLayer;
         private Mesh board;
         private Material ground, air;
-        private bool on;
+        private bool on, plain;
 
         public string PhaseLabel { get; private set; } = "DAY";
         internal void Init(GameController controller, ChaosSettings settings)
@@ -71,9 +71,13 @@ namespace GrannyChaos
         [UnityEngine.Scripting.Preserve]
         private void HoldDay(float position) { held = position; }
 
-        /// <summary>For tests: 1 forces the cheaper path, 0 the full one, -1 lets the frame time decide.</summary>
+        /// <summary>For tests: 1 forces the cheaper path, 0 the full one, -1 lets the frame time decide. 2, before the first dusk: no shaders.</summary>
         [UnityEngine.Scripting.Preserve]
-        private void HoldQuality(float cheap) { pace.Hold(cheap); }
+        private void HoldQuality(float path)
+        {
+            plain = path > 1.5f;
+            pace.Hold(path);
+        }
 
         /// <summary>Throws in the air this frame, on the host and on guests. Emptied every frame.</summary>
         internal static readonly List<Vector3> Throws = new List<Vector3>();
@@ -98,7 +102,7 @@ namespace GrannyChaos
             root = new GameObject("Night");
             root.transform.SetParent(transform, false);
             Shader light = Usable("NightLight"), floor = Usable("NightGround"), actor = Usable("NightActor"), sprite = Usable("NightSprite");
-            if (light != null && floor != null && actor != null && sprite != null && SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGB32))
+            if (!plain && light != null && floor != null && actor != null && sprite != null && SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGB32))
             {
                 canvas = new NightCanvas(light);
                 if (!canvas.Ready) { canvas.Destroy(); canvas = null; }
@@ -211,7 +215,7 @@ namespace GrannyChaos
             foreach (Pickup pickup in Pickup.OnBoard)
             {
                 Vector3 p = pickup.transform.position;
-                canvas.Glow(p.x, p.y, 4.2f, 4.2f, PickupGlow, 0.3f * k);
+                canvas.Glow(p.x, p.y, 4.2f, 4.2f, PickupGlow, 0.5f * k);
             }
             foreach (Vector3 p in Throws) canvas.Glow(p.x, p.y, 4f, 4f, PickupGlow, 0.4f * k);
             for (int i = 0; i < NightProps.Lamps.Length; i++) canvas.Glow(NightProps.Lamps[i].x, NightProps.Lamps[i].y + 0.3f, 5f, 7.4f, Lamp, 1.2f * k);
