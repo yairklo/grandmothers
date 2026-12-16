@@ -35,6 +35,7 @@ internal sealed class Duel
 
     private readonly Random random;
     private readonly Side[] sides = new Side[2];
+    private readonly BotView seen = new BotView(); // where the opponent is
     private readonly List<Item> items = new List<Item>();
     private float nextItem = 4;
     public float Time { get; private set; }
@@ -105,8 +106,8 @@ internal sealed class Duel
         s.field.Fill(v);
         v.AimDegrees = s.aim > 180 ? s.aim - 360 : s.aim;
         v.CanFire = ready && s.cooldown <= 0 && s.shots.Any(shot => shot == null);
-        other.field.Fill(other.view);
-        v.Targets[0] = new BotTarget { X = other.view.X, Y = other.view.Y, Recovering = other.field.Down };
+        other.field.Fill(seen);
+        v.Targets[0] = new BotTarget { X = seen.X, Y = seen.Y, Recovering = other.field.Down };
         v.TargetCount = 1;
         v.ShotCount = 0;
         for (int i = 0; i < Pool; i++)
