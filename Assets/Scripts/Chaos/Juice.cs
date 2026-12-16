@@ -63,7 +63,8 @@ namespace GrannyChaos
             public float life, maxLife, rot, drag, grow0, grow1, gravity;
             public float unit; // scale per world unit of visible art (1 for procedural sprites)
             public Color c0, c1;
-            public bool useUnscaled;
+            public bool useUnscaled, ambient;
+            public float aspect;
             public string clip;
         }
 
@@ -86,6 +87,15 @@ namespace GrannyChaos
         [System.Runtime.InteropServices.DllImport("__Internal")]
         private static extern int Granny_ReducedMotion();
 #endif
+        private ChaosDirector director;
+        private struct Footstep
+        {
+            public Vector3 position;
+            public bool recovering;
+            public int frame;
+        }
+        private readonly Dictionary<Grandmother, Footstep> previous = new Dictionary<Grandmother, Footstep>();
+        private readonly WorldSnapshot hit = new WorldSnapshot();
         private bool reduced;
         internal static bool Reduced => Instance != null && Instance.reduced;
 
@@ -128,6 +138,7 @@ namespace GrannyChaos
         private void Awake()
         {
             Instance = this;
+            director = GetComponent<ChaosDirector>();
             root = new GameObject("FX").transform;
             root.SetParent(transform, false);
             audioSrc = gameObject.AddComponent<AudioSource>();
@@ -186,6 +197,11 @@ namespace GrannyChaos
 
         public void SpawnSparkles(Vector3 pos, Color color, int count, float speed)
         {
+            // Gentle arrivals gather at the badge. Strong bursts fan out and lift on collection.
+            // Reuse the existing random draws so the gameplay random stream is unchanged.
+            // These two profiles are supplied by ChaosSync.Play.
+            bool arrival = count == 8 && speed == 10f;
+            bool collection = count == 16 && speed == 20f;
             for (int i = 0; i < count; i++)
             {
                 Fx f = MakeArt(ArtKit.SparkleSmall, ProcArt.Square(), pos, 21);
@@ -194,7 +210,21 @@ namespace GrannyChaos
                 float sp = speed * (0.4f + Random.value * 0.9f);
                 f.vel = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * sp;
                 f.life = f.maxLife = 0.45f + Random.value * 0.4f;
-                f.drag = 2.5f;
+                if (!reduced && arrival)
+                {
+                    Vector3 offset = f.vel * 0.32f;
+                    f.t.position += offset;
+                    f.vel = -offset / f.life;
+                }
+                else
+                {
+                    f.drag = 2.5f;
+                    if (!reduced && collection)
+                    {
+                        f.vel.y += 8f;
+                        f.gravity = 18f;
+                    }
+                }
                 f.rot = art ? 0f : (Random.value - 0.5f) * 720f; // pixel-art sparkles stay upright
                 f.grow0 = art ? 1f + Random.value * 0.6f : 0.5f + Random.value * 0.5f;
                 f.grow1 = art ? 0.4f : 0.1f;
@@ -311,6 +341,8 @@ namespace GrannyChaos
                 f.t = go.transform;
                 f.sr = go.AddComponent<SpriteRenderer>();
             }
+            // A late spawn must not draw a frame with the previous pool user's scale and tint.
+            f.sr.color = Color.clear;
             f.t.gameObject.SetActive(true);
             f.t.position = new Vector3(pos.x, pos.y, 0f);
             f.t.rotation = Quaternion.identity;
@@ -324,7 +356,8 @@ namespace GrannyChaos
             f.unit = 1f;
             f.c0 = f.c1 = Color.white;
             f.clip = null;
-            f.useUnscaled = false;
+            f.useUnscaled = f.ambient = false;
+            f.aspect = 1f;
             live.Add(f);
             return f;
         }
@@ -340,7 +373,7 @@ namespace GrannyChaos
                 Fx f = live[i];
                 float dt = f.useUnscaled ? Time.unscaledDeltaTime : dtScaled;
                 f.life -= dt;
-                if (f.life <= 0f)
+                if (f.life <= 0f || (f.ambient && (reduced || !director.InMatch)))
                 {
                     f.t.gameObject.SetActive(false);
                     pool.Push(f);
@@ -349,12 +382,14 @@ namespace GrannyChaos
                 }
                 float k = 1f - f.life / f.maxLife;
                 if (f.clip != null) f.sr.sprite = ArtKit.Frame(f.clip, (int)(k * 4));
+                f.vel.y -= f.gravity * dt;
                 f.t.position += f.vel * dt;
                 if (f.drag > 0f) f.vel *= Mathf.Max(0f, 1f - f.drag * dt);
                 if (f.rot != 0f) f.t.Rotate(0f, 0f, f.rot * dt);
                 float s = Mathf.Lerp(f.grow0, f.grow1, k) * f.unit;
-                f.t.localScale = new Vector3(s, s, 1f);
+                f.t.localScale = new Vector3(s * f.aspect, s, 1f);
                 Color tint = Color.Lerp(f.c0, f.c1, k);
+                if (f.ambient) tint.a *= Mathf.Sin(k * Mathf.PI);
                 if (reduced) tint.a *= 0.32f;
                 f.sr.color = tint;
             }
@@ -366,8 +401,110 @@ namespace GrannyChaos
             }
         }
 
+        // Read the last rendered position before a recovery teleport. Guest playback does
+        // not retain bombHit on the granny, so never infer the cause on a remote client.
+        private void ObserveHops()
+        {
+            if (reduced || director == null || director.Replaying || !director.InMatch)
+            {
+                previous.Clear();
+                return;
+            }
+            foreach (Grandmother granny in director.Grannies)
+            {
+                if (granny == null || !granny.Ready || granny.IsHeld) continue;
+                Vector3 pos = granny.transform.position;
+                if (previous.TryGetValue(granny, out Footstep last) && last.frame == Time.frameCount - 1 && !last.recovering)
+                {
+                    if (granny.IsRecovering)
+                    {
+                        // Capture only on the recovery edge, into a private reusable buffer.
+                        granny.Capture(hit, 0);
+                        Impact(last.position, hit.players[0].bombHit);
+                    }
+                    else
+                    {
+                        Vector3 step = pos - last.position;
+                        if (step.sqrMagnitude > 0.5f && step.magnitude <= granny.StepDistance + 0.01f)
+                            KickDust(last.position, step.normalized);
+                    }
+                }
+                previous[granny] = new Footstep { position = pos, recovering = granny.IsRecovering, frame = Time.frameCount };
+            }
+        }
+
+        private void Impact(Vector3 at, bool thrown)
+        {
+            // Short amber skid chips versus a cool spray of tumbling stars. Nothing
+            // follows the player back to the island or changes the camera or clock.
+            for (int i = 0; i < 7; i++)
+            {
+                Fx f = thrown ? MakeArt(ArtKit.SparkleSmall, ProcArt.Square(), at, 21)
+                              : Make(ProcArt.Square(), at, 21);
+                float side = i - 3;
+                f.vel = new Vector3(side * (thrown ? 2.4f : 3.8f), 5f + i * 5 % 7, 0f);
+                f.gravity = thrown ? 31f : 46f;
+                f.drag = 1.3f;
+                f.life = f.maxLife = 0.32f + (i % 3) * 0.07f;
+                f.grow0 = thrown ? 1.35f : 0.68f;
+                f.grow1 = 0.14f;
+                f.c0 = i % 3 == 0 ? Color.white : thrown ? new Color32(145, 229, 255, 255) : new Color32(255, 180, 53, 255);
+                f.c1 = new Color(f.c0.r, f.c0.g, f.c0.b, 0f);
+            }
+        }
+
+        private void KickDust(Vector3 at, Vector3 step)
+        {
+            // Only on the two inner grass verges. Leave a little soil behind a hop.
+            if (Mathf.Abs(Mathf.Abs(at.x) - 30.5f) > 1.6f) return;
+            for (int i = -1; i <= 1; i += 2)
+            {
+                Fx f = Make(ProcArt.Square(), at + Vector3.down * 1.8f, 2);
+                f.vel = -step * 3f + new Vector3(i * 1.5f, 2f, 0f);
+                f.life = f.maxLife = 0.29f;
+                f.grow0 = 0.38f;
+                f.grow1 = 0.1f;
+                f.c0 = new Color32(235, 205, 133, 165);
+                f.c1 = new Color32(203, 167, 111, 0);
+            }
+        }
+
+        private float nextDrift;
+        private int ripple;
+
+        // Keep short, stepped highlights outside the bridge deck. Use the existing pool,
+        // including at midday when the lighting meshes are intentionally switched off.
+        private void Drift()
+        {
+            if (Time.time < nextDrift) return;
+            nextDrift = Time.time + 0.38f;
+            int i = ripple++ % 120;
+            float x = NightProps.RiverX + (i * 7 % 11 - 5) * 0.51f;
+            float y = i % 2 == 0 ? 6f + i * 7 % 20 : -6.5f - i * 3 % 18;
+            Fx water = Make(ProcArt.Square(), new Vector3(x, y, 0f), 2);
+            water.ambient = true;
+            water.vel = Vector3.down * 1.4f;
+            water.aspect = 4f + i % 4;
+            water.life = water.maxLife = 1.65f;
+            water.grow0 = water.grow1 = 0.15f;
+            water.c0 = water.c1 = new Color32(155, 226, 248, 135);
+
+            // Two sparse drifts of pollen along the outer grass, away from the flags.
+            if (i % 3 != 0) return;
+            float side = i % 2 == 0 ? -1f : 1f;
+            Fx pollen = Make(ProcArt.Square(), new Vector3(side * 44f, i * 7 % 41 - 20f, 0f), 2);
+            pollen.ambient = true;
+            pollen.vel = new Vector3(side * 0.6f, 1.2f, 0f);
+            pollen.life = pollen.maxLife = 2.1f;
+            pollen.grow0 = 0.32f;
+            pollen.grow1 = 0.18f;
+            pollen.c0 = pollen.c1 = new Color32(255, 244, 166, 190);
+        }
+
         private void LateUpdate()
         {
+            ObserveHops();
+            if (!reduced && director != null && director.InMatch) Drift();
             if (cam == null) { cam = Camera.main; if (cam == null) return; camBase = cam.transform.position; }
             if (shake > 0.001f)
             {
