@@ -75,6 +75,9 @@ namespace GrannyChaos
         [UnityEngine.Scripting.Preserve]
         private void HoldQuality(float cheap) { pace.Hold(cheap); }
 
+        /// <summary>Throws in the air this frame, on the host and on guests. Emptied every frame.</summary>
+        internal static readonly List<Vector3> Throws = new List<Vector3>();
+
         private readonly NightPace pace = new NightPace();
         private static readonly Color Lamp = new Color32(255, 178, 104, 255), Beam = new Color32(255, 212, 116, 255), Tail = new Color32(255, 40, 40, 255),
             PurpleGlow = new Color32(196, 170, 255, 255), YellowGlow = new Color32(255, 186, 92, 255), PickupGlow = new Color32(220, 230, 255, 255);
@@ -128,6 +131,12 @@ namespace GrannyChaos
 
         // After cars and grannies have moved, on the host and on guests.
         private void LateUpdate()
+        {
+            Draw();
+            Throws.Clear();
+        }
+
+        private void Draw()
         {
             if (s == null || game == null || game.Everyone == null) return;
             bool night = s.dayNightEnabled && !NightLook.IsDay(Position);
@@ -197,13 +206,14 @@ namespace GrannyChaos
                 Vector3 p = granny.transform.position;
                 float seen = granny.Body.color.a;
                 canvas.Shadow(p.x, p.y - 1.9f, sun * 3.6f, 0.85f, shade * seen);
-                canvas.Glow(p.x, p.y - 0.6f, 5.2f, 4.47f, Color.Lerp(Lamp, granny.Id == 1 ? PurpleGlow : YellowGlow, 0.5f), 0.6f * k * seen);
+                canvas.Glow(p.x, p.y - 0.6f, 5.2f, 4.47f, Color.Lerp(Lamp, granny.Id == 1 ? PurpleGlow : YellowGlow, 0.5f), 0.6f * k);
             }
             foreach (Pickup pickup in Pickup.OnBoard)
             {
                 Vector3 p = pickup.transform.position;
                 canvas.Glow(p.x, p.y, 4.2f, 4.2f, PickupGlow, 0.3f * k);
             }
+            foreach (Vector3 p in Throws) canvas.Glow(p.x, p.y, 4f, 4f, PickupGlow, 0.4f * k);
             for (int i = 0; i < NightProps.Lamps.Length; i++) canvas.Glow(NightProps.Lamps[i].x, NightProps.Lamps[i].y + 0.3f, 5f, 7.4f, Lamp, 1.2f * k);
             canvas.Glow(-0.45f, -1.3f, 6.6f, 6f, Lamp, 0.55f * k);
             canvas.River(NightProps.RiverX, look.Rgb(NightLook.Water));

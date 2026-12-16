@@ -67,7 +67,7 @@ Shader "Hidden/Granny/NightLight"
                 }
                 else if (i.local.z < 1.5)
                 {
-                    float u = saturate(p.y);
+                    float u = saturate(p.y + 0.018 * p.x * p.x * p.y); // a rounded far end
                     float off = 1.35 * (1.0 - 0.75 * u);
                     float wide = 0.5 + 2.3 * pow(u + 0.0001, 0.8);
                     float a = (p.x - off) / wide, b = (p.x + off) / wide;

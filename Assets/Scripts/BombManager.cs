@@ -29,6 +29,7 @@ public class BombManager : MonoBehaviour
             trail.sortingOrder = NightSortingOrder - 1;
         }
         trail.enabled = true;
+        GrannyChaos.DayNightCycle.Throws.Add(shot.position); // it lights the road a little at night
         trail.sprite = GrannyChaos.ArtKit.Frame("trail", GrannyChaos.JuiceLayer.Reduced ? 0 : (int)(Time.time * 12) % 4);
         if (velocity.sqrMagnitude < 0.0001f) return;
         trail.transform.SetPositionAndRotation(shot.position - velocity.normalized * 1.7f,

@@ -110,30 +110,41 @@ Contact shadow at night: box around the car, x -2.75..+2.2 and y +-4.5, soft .5.
 
 ## 6. Layer order
 1. orders -1..1: the scene as it is, original material
-2. order 1, render queue 3010: **ground quad** (multiply, then add)
-3. order 1, queue 3020: moon, sun, glitter, lamp reflections
-4. order 2, queue 2990: street lamps; then bushes, cars, grannies, flags with the actor material, in their original orders (flags move from 1 to 2)
-5. order 3: bridge rail (actor material, half ground half actor ambient)
-6. order 7: lamp halo, moths, fireflies
-7. 8 and up: throws, pickups and effects, as today
-Grannies no longer need `GrannyNightOrder`: they keep their original order, so car/granny overlap is the same by day and night.
+2. order 1, render queue 3010: **ground quad** (multiply); 3011: the same quad adding light in the air and haze
+3. order 1, queue 3020: one mesh with sun, moon, glitter, lamp light in the water, street lamps, halos
+4. order 2 with the actor material: flags (moved from 1), bushes, cars, grannies. Queues 2994 to 3001 keep that order among them
+5. order 3: bridge rail, as by day
+6. order 5: moths and fireflies (one mesh)
+7. 7 to 9: throw trails, throws, shield, ice, feet marker, arrows (moved from 2 to 9 at night)
+8. 9 to 23: pickups, badges, effects. 99, 100: name tags. The HUD panels are IMGUI on top
+Grannies keep their original order by day and by night.
 
-## 7. Unity technique (2021.3, built-in pipeline, gamma, WebGL)
-Files: `Assets/Resources/Night/NightLight.shader`, `NightGround.shader`, `NightActor.shader`, loaded with `Resources.Load<Shader>` (anything in Resources is in the build, no change to Always Included Shaders).
-- **Light map**: `RenderTexture(480, 270, 0, ARGB32)`, point, clamp. RGB = lights (stored / 2), A = shadow. No second camera and no layers: one dynamic `Mesh` of quads, rebuilt in `LateUpdate`, drawn with `material.SetPass` + `Graphics.DrawMeshNow` into the RT.
-  Pass 0 shadows: `BlendOp Min`, alpha only. Pass 1 lights: `Blend One One`, RGB only. uv2 chooses the shape (ellipse, headlights, capsule, box); the falloff is computed in the fragment shader, so no textures.
-  Restore `RenderTexture.active`. If `!rt.IsCreated()` (lost WebGL context) create it again.
-- **NightGround**: quad the size of the camera. Pass 0 `Blend DstColor SrcColor` with output multiplier / 2 (allows up to 2x). Pass 1 `Blend One One` for `L * .20 + haze`.
-- **NightActor**: sprite shader (premultiplied alpha, vertex colour, as Sprites/Default) that samples the RT by screen position. Keyword `NIGHT_CAR` adds the palette keys and the rim: window b5deff, shine (all channels > .97), lamps fcf91b, tolerance .03. Front lamps are always the bottom half of the texture (`uv.y < .5`), for both driving directions.
-  Rim: a black texel whose neighbour 1 art pixel up-left on screen is transparent. Up-driving cars are turned 180 degrees about X, so flip the y offset by `sign(unity_ObjectToWorld._m11)`.
-  Car colours are compared exactly: if the import compresses car textures, set WebGL to uncompressed for the four cars or widen the tolerance; check in a real build.
-- Ambient, caps and factors are global shader values set once per frame from a plain C# `NightLook.At(t)` (no UnityEngine types needed beyond floats, so it can be tested in `Tools~`).
-- **Full day** (`t < .13` or `> .95`): quad off, original materials and orders back on every renderer, no RT work. The picture is the original one, bit for bit (measured in the mock-up: difference 0).
-- Everything is a function of `Position`, cars and grannies. Water, moths and fireflies use `Time.time`: cosmetic, so two screens may differ in them.
-- `RestoreOrders()` (Classic) also restores materials and releases RT and mesh.
+## 7. As built
+| File | What it does |
+|---|---|
+| `Assets/Resources/Night/NightLight.shader` | draws the light map: pass 0 shadows into alpha, pass 1 lights into colour |
+| `NightGround.shader` | the quad over the ground, as 2x multiply and as add |
+| `NightActor.shader` | sprites with their own light, car windows, lamps and moon rim |
+| `NightSprite.shader` | lamps, moon, water and insects from one atlas |
+| `NightCommon.cginc` | reads the light map: shoulder, eight steps, checkerboard |
+| `Assets/Scripts/Chaos/DayNightCycle.cs` | clock, what is lit, switching on and off |
+| `Night/NightLook.cs` | the table of colours over t. No Unity, tested in `Tools~/LogicTests`. Generated: `python3 gen_look.py` |
+| `Night/NightCanvas.cs` | render texture and light shapes, one mesh each for shadows and lights |
+| `Night/NightScene.cs` | materials, orders and colours of existing renderers, and giving them back |
+| `Night/NightProps.cs`, `NightArt.cs` | what the night adds, and its generated atlas |
+| `Night/NightPace.cs` | asks for the cheaper path |
+| `Night/NightFallback.cs` | lights without shaders |
 
-### Fallback (a shader is missing, unsupported, or the RT fails)
-No custom shader: set `SpriteRenderer.color` = ground ambient on ground sprites, actor ambient (clamped to 1) on actors, plus `fx_lantern` tinted ffb268 under the cars (order 1) at the lamps at alpha .25 and `fx_headlight` (order 1) at alpha .2. Contrast still passes: blue 2.7 before any headlight (calculated from the colours, not drawn).
+- The render texture is filled in `LateUpdate` with `DrawMeshNow`. No second camera, no layers, no new project settings. It is released by day.
+- The light map and the dither are fixed to the world, so a camera shake does not make them crawl.
+- The fragment shader finds windows and lamps by the exact colours of the car art. The car textures must stay uncompressed on WebGL, as they are now.
+- Full day (`t <= .13` or `>= .95`): everything off, original materials back.
+- Water, moths and fireflies run on the shared clock (`Position * cycleSeconds`), so all players see the same. With reduced motion they stand still and the insects are gone.
+- A granny who blinks after a hit keeps her full lantern glow, and throws carry a small light, so both stay easy to find.
+
+**Fallback.** If a shader or the render texture is missing: sprite colours carry the same palette, with faint lamp and headlight sprites under the cars. Not seen on a real device.
+
+**Cheaper path.** If the night runs under 40 frames per second for 4 seconds and is over 20% slower than the day was, the second full-screen layer and the insects go away for the rest of the session.
 
 ## 8. Budget (estimate, not measured on a phone)
 | | cost |

@@ -154,7 +154,8 @@ class Light:
     def beam(self, x, y, d, length, w0, w1, colour, k):
         """Headlights: w0, w1 half widths at the bumper and at the far end; d = +1 up, -1 down."""
         s = self.box(x - w1 - .5, x + w1 + .5, min(y, y + d * length), max(y, y + d * length))
-        u = np.clip((LY[s[0]][:, None] - y) * d / length, 0, 1)
+        u = (LY[s[0]][:, None] - y) * d / length
+        u = np.clip(u + .018 * (LX[s[1]][None] - x) ** 2 * u, 0, 1)          # a rounded far end
         along = (1 - u) ** 1.35 * smooth(0, .03, u)
         total = 0
         for lamp in (-1, 1):                              # one cone per lamp: apart at the bumper, one beam further out
@@ -448,7 +449,7 @@ def car_contrast(img, st, index, ground=None):
     ys, xs = np.where(me); box = (slice(max(0, ys.min() - 24), ys.max() + 24), slice(max(0, xs.min() - 24), xs.max() + 24))
     ring = np.zeros_like(me); ring[box] = binary_dilation(me[box], iterations=20)
     ring &= ~other & (np.abs(GROUND[1][0] - ROAD).max(-1) < .02)
-    gl = lum((LAST['ground'] if ground is None else ground)[ring])
+    gl = lum((LAST['ground'] if ground is None else ground)[ring]); gl = gl[~np.isnan(gl)]
     return contrast(car, gl.mean()), contrast(car, np.sort(gl)[-max(1, len(gl) // 10):].mean())
 
 # ---------------------------------------------------------------- the whole day: key looks over t, smoothstep in between
