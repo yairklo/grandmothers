@@ -325,7 +325,7 @@ namespace GrannyChaos
             if (self != null)
             {
                 self.enabled = mine;
-                self.transform.position = p + Vector3.up * 0.5f;
+                self.transform.position = p + Vector3.down * 1.2f; // the brackets sit low in the art, so this puts them round her feet
             }
 
             // shield bubble
