@@ -147,28 +147,39 @@ Grannies keep their original order by day and by night.
 
 **Cheaper path.** If the night runs under 40 frames per second for 4 seconds and is over 20% slower than the day was, the second full-screen layer and the insects go away for the rest of the session.
 
-## 8. Budget (estimate, not measured on a phone)
+## 8. Cost
 | | cost |
 |---|---|
-| memory | 1 RT 480 x 270 x 4 bytes = 0.5 MB |
-| light map | 2 draw calls; about 75 quads with 16 cars and 8 grannies, about 1.2 times the RT area in total |
-| ground quad | 2 passes over 1920 x 1080 = 4.1 M simple fragments, 1 texture read each. Today: 1 pass plus large overlapping beams |
-| actors | same sprites as today; 1 more read, cars 2 more; small area |
-| extra sprites | 10 lamps + 10 halos, 1 disc, water and insects in one mesh: about 5 draw calls |
-| removed | 64 light sprites of today (4 per car) |
-CPU: one mesh of about 300 vertices per frame, no allocations (fixed arrays).
-If a phone is slow: drop pass 1 of the ground quad (haze and air), which halves the full-screen work.
+| memory | 1 render texture 480 x 270 x 4 bytes = 0.5 MB, released by day |
+| light map | 2 draw calls. About 76 quads with 16 cars and 8 grannies, about 1.2 times the texture's area in total |
+| ground | 2 layers over 1920 x 1080 = 4.1 M simple fragments, 1 texture read each |
+| actors | same sprites, 1 more read, cars 2 more |
+| props | 2 draw calls |
+CPU: five small meshes per frame in reused lists.
 
-## 9. Measured contrast (mock-up, WCAG ratio, paint against the road within 1 unit)
-"tailgated" = another car's headlights on the car, and one passing in the next lane.
+Average frame time in headless Chromium with software rendering, 1280 x 720, the same seconds of a round. Only good for comparing:
 
-| deep night | blue | green | pink | yellow |
+| build | day | golden | dusk | night | night |
+|---|---|---|---|---|---|
+| previous night (/next/, dc54e81) | 81 ms | 99 | 125 | 94 | 102 |
+| this night | 79 ms | 96 | 107 | 97 | 95 |
+
+16 cars at deep night: 114-119 ms. With the cheaper path: 101 ms.
+
+## 9. Measured contrast (WCAG ratio, paint against the road within 1 unit)
+**Real frames of the WebGL build at deep night** (`tools/real_contrast.py`), five pictures with 49 cars in all:
+
+| | blue | green | pink | yellow |
+|---|---|---|---|---|
+| lowest | 2.24 | 2.41 | 5.24 | 5.89 |
+
+**Mock-up**, the same cars in a fixed place. "Tailgated" = another car's headlights on it, and one passing in the next lane:
+
+| | blue | green | pink | yellow |
 |---|---|---|---|---|
 | alone | 2.58 | 2.75 | 6.19 | 6.53 |
 | tailgated | 2.22 | 2.47 | 5.30 | 6.06 |
-| today, without its beams | 1.2-1.6 | 1.3-1.4 | 2.0-2.7 | 1.9-2.2 |
 
-- 16 cars + 8 grannies: the lowest car is 2.28.
-- Not perfect: against only the brightest tenth of the road next to it (the spot right at a bumper) a car can drop to 1.06. The black outline, moon rim and lit windows separate it there.
-- Purple granny 2.48, yellow granny 4.75, flags 6.0 and 6.4, pickup disc 6.8, bridge against river 1.84.
-- Other hours (blue, the hardest): day 1.07 (the original art), golden 1.23, rose 1.57, dusk 2.29, before dawn 2.05, dawn 1.17. Never below the day.
+- Not perfect: against only the brightest tenth of the road next to it (the spot at a bumper) a blue or green car can drop to 1.0. The black outline, moon rim and lit windows separate it there.
+- Purple granny 2.48, yellow granny 4.75, flags 6.0 and 6.4, bridge against river 1.84 (mock-up).
+- Other hours in the mock-up, blue car (the hardest): day 1.07 (the original art), golden 1.23, rose 1.53, dusk 2.06, before dawn 1.96, dawn 1.24. Never below the day.

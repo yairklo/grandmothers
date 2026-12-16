@@ -474,6 +474,8 @@ public class Grandmother : MonoBehaviour
                 yield return null;
             }
         }
+        // Extended: on slow frames the last step stops short and would leave her see-through, or gone, in the dark.
+        if (powers != null && !isBeaten) RecoverFading();
     }
     
     private void OnCollisionEnter2D(Collision2D collision)
