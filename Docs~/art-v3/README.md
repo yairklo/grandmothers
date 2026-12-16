@@ -64,7 +64,7 @@ Use the existing 120-second clock. The two directional envelopes cover .13–.42
 |transfer • curse|Between actual collector and selected rival, 3.2, 13|240 ms pink directional chevrons. Interpolate 15% to 85% along the line, finish with the victim cue. Resolve target from game state. No effect if absent.|
 |trail • thrown objects|Behind projectile 1.65 units, width 3, 7|Loop 160 ms at .78, align +X to velocity. Hide if resting, pooled, exploded or off-screen. No change to the prop or hitbox.|
 |blast • exploded car|Impact centre, 5×5, 13|Four frames in 240 ms. Fade to zero over final 80 ms. Replace secondary fire clouds, ring and full-field flash. Preserve hit-stop, sound and respawn.|
-|self • local player|Feet +.5y, 4.2, 9|Static first frame. Ivory outlined brackets. Shared keyboard uses team tags instead.|
+|self • local player|Body centre −1.2y (round the feet), 4.2, 9|Static first frame. Ivory outlined brackets. Shared keyboard uses team tags instead.|
 
 Trigger on actual grants, blocks, hits and removals. A grant while already active is a refresh. Replay guest events once by their existing number. Never infer a new pickup from every interpolated snapshot. No global freeze, shake, input delay or extra time scale. With reduced motion, show the final stable glyph and timer only. While active, replace Pickup.Update's expiry toggle with a continuous .75–1 opacity ramp in the last 3 seconds, then despawn normally.
 
