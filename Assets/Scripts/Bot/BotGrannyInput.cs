@@ -73,7 +73,8 @@ internal sealed class BotGrannyInput : IGrannyInput
         view.OriginY = pivot.y;
         Vector3 aim = self.AimDirection;
         view.AimDegrees = Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg;
-        view.StepDistance = Mathf.Max(0.01f, self.StepDistance);
+        view.StepDistance = Mathf.Max(0.01f, self.SteadyStepDistance);
+        view.NextHop = self.StepDistance;
         view.StepTime = self.StepTime;
         view.WorldSpeed = game.WorldSpeed;
         view.Frozen = self.Powers != null && self.Powers.IsFrozen;

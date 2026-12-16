@@ -20,6 +20,9 @@ namespace GrannyChaos
         private readonly List<PowerKind> active = new List<PowerKind>();
         private readonly List<PowerKind> expiredScratch = new List<PowerKind>();
 
+        // Her character's own power, next to whatever she picks up.
+        internal readonly CharacterPower Character = new CharacterPower(GrannyCharacter.Shoshana);
+
         private SpriteRenderer pointerSr;
         private Color pointerBaseColor = Color.white;
         private int shieldHitsLeft;
@@ -46,7 +49,11 @@ namespace GrannyChaos
         public bool ShieldActive { get { return Has(PowerKind.Shield); } }
         public bool MagnetActive { get { return Has(PowerKind.Magnet); } }
 
-        public float HopMultiplier
+        public float HopMultiplier { get { return Character.Hop(PickupHop); } }
+
+        internal void Hopped() { Character.Hopped(PickupHop); }
+
+        internal float PickupHop
         {
             get { return Has(PowerKind.SpeedBoost) ? director.Settings.speedBoostHopMultiplier : 1f; }
         }
@@ -56,9 +63,30 @@ namespace GrannyChaos
             get { return Has(PowerKind.SpreadShot) ? Mathf.Max(1, director.Settings.spreadCount) : 1; }
         }
 
+        /// <summary>How many things her next throw sends off: a fan from the pickup, or her character's pair.</summary>
+        internal int ThrowCount { get { return Character.Throws(SpreadCount); } }
+
+        internal float ThrowAngle(int n, int count)
+        {
+            return SpreadCount > 1 || count <= 1 ? SpreadAngleFor(n, count) : (n - (count - 1) * 0.5f) * CharacterPower.PninaSpread;
+        }
+
+        // How far her arrow is from pointing at the closest match among the other side's grannies.
+        private float DegreesOffRival()
+        {
+            float least = 180f;
+            Vector3 aim = granny.AimDirection;
+            foreach (Grandmother other in director.Grannies)
+                if (other.Id != granny.Id && !other.IsRecovering)
+                    least = Mathf.Min(least, Vector2.Angle(aim, other.transform.position - transform.position));
+            return least;
+        }
+
+        internal bool SignReady { get { return !director.Replaying && director.InMatch && Character.Ready; } }
+
         public float PointerSpeedFactor
         {
-            get { return Has(PowerKind.WildArrowCurse) ? wildSign * director.Settings.wildArrowSpeedFactor : 1f; }
+            get { return Has(PowerKind.WildArrowCurse) ? wildSign * director.Settings.wildArrowSpeedFactor : Character.Who == GrannyCharacter.Rosa ? Character.ArrowFactor(DegreesOffRival()) : 1f; }
         }
 
         /// <summary>Angle (degrees) of throw <paramref name="n"/> in a burst of <paramref name="count"/>, centred on the aim.</summary>
@@ -108,12 +136,20 @@ namespace GrannyChaos
             granny = owner;
             director = rules;
             bodyCollider = GetComponent<Collider2D>();
+            Character.Reset(owner.Character);
             BuildVisuals();
         }
 
         // ------------------------------------------------------------------------------------------------
         // Granting / removing
         // ------------------------------------------------------------------------------------------------
+
+        /// <summary>How long a pickup of this kind lasts for her. A curse is no longer for anyone.</summary>
+        internal float DurationOf(PowerKind kind)
+        {
+            float seconds = director.Settings.PickupFor(kind).duration;
+            return PowerInfo.IsCurse(kind) ? seconds : seconds * Character.PickupFactor;
+        }
 
         public void Grant(PowerKind kind, float duration)
         {
@@ -146,6 +182,7 @@ namespace GrannyChaos
             total.Clear();
             active.Clear();
             shieldHitsLeft = 0;
+            if (granny != null) Character.Reset(granny.Character); // a round begins or ends
             ApplyPointerTint();
         }
 
@@ -155,13 +192,16 @@ namespace GrannyChaos
 
         public bool TryAbsorbCarHit(Collider2D carCollider)
         {
-            if (!Has(PowerKind.Shield)) return false;
+            // The shield goes first and saves the helmet.
+            bool shield = Has(PowerKind.Shield);
+            if (!shield && !Character.TryHelmet()) return false;
             if (bodyCollider != null && carCollider != null)
             {
                 Physics2D.IgnoreCollision(bodyCollider, carCollider, true);
                 passing.Add(new PassingCar { collider = carCollider, until = Time.time + 1.2f });
             }
-            ShieldBlocked();
+            if (shield) ShieldBlocked();
+            else director.Raise(RoundEventKind.ShieldBlocked, PowerKind.Shield, 0, transform.position);
             return true;
         }
 
@@ -172,7 +212,7 @@ namespace GrannyChaos
             return true;
         }
 
-        // Cars the shield let her walk through, solid for her again after a moment or when she leaves play.
+        // Cars the shield or the helmet let her walk through, solid for her again after a moment or when she leaves play.
         private struct PassingCar { public Collider2D collider; public float until; }
         private readonly List<PassingCar> passing = new List<PassingCar>();
 
@@ -210,6 +250,7 @@ namespace GrannyChaos
         /// <summary>Called by Grandmother right after a throw. Gives powered-up throws a little kick.</summary>
         public void OnFired(int count)
         {
+            if (count > 0) Character.Threw(SpreadCount);
             if (!Has(PowerKind.CarBuster) && count <= 1) return;
             Transform ptr = granny.Pointer;
             Vector3 at = ptr != null ? ptr.position : transform.position;
@@ -240,7 +281,7 @@ namespace GrannyChaos
                 }
                 if (then > 0f && then < left) left = Mathf.Lerp(left, then, blend); // it only goes up with a new pickup
                 if (!active.Contains(power)) active.Add(power);
-                total[power] = director.Settings.PickupFor(power).duration;
+                total[power] = DurationOf(power);
                 remaining[power] = left * total[power];
             }
             shieldHitsLeft = now.shieldHits[slot];
@@ -259,6 +300,7 @@ namespace GrannyChaos
             }
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             EndPassing(false);
+            if (director.InMatch && !granny.IsHeld) Character.Tick(dt);
 
             if (active.Count > 0)
             {

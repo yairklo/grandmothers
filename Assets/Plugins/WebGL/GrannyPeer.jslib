@@ -17,6 +17,16 @@ mergeInto(LibraryManager.library, {
     window.GrannyUI.screen(UTF8ToString(mode), UTF8ToString(text));
   },
 
+  // Who a player on this device wants to be: seat 0, or 1 for the second one in local play.
+  Granny_Character: function (seat) {
+    return window.GrannyUI.character ? window.GrannyUI.character(seat) | 0 : 0;
+  },
+
+  // Who every snapshot slot really plays, -1 for an empty one.
+  Granny_Characters: function (list) {
+    if (window.GrannyUI.characters) window.GrannyUI.characters(UTF8ToString(list));
+  },
+
   // Team rooms: roster, sides and winner for the lobby, HUD and end screen.
   Granny_Team: function (info) {
     window.GrannyUI.team(UTF8ToString(info));

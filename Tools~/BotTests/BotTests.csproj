@@ -8,7 +8,9 @@
   <ItemGroup>
     <!-- BotGrannyInput is the only bot file that touches UnityEngine. -->
     <Compile Include="../../Assets/Scripts/Bot/*.cs" Exclude="../../Assets/Scripts/Bot/BotGrannyInput.cs" />
+    <Compile Include="../../Assets/Scripts/Chaos/PowerKind.cs" />
     <Compile Include="../../Assets/Scripts/Chaos/ChaosMath.cs" />
     <Compile Include="../../Assets/Online/GuestInput.cs" />
+    <Compile Include="../../Assets/Scripts/Characters/GrannyCharacter.cs" />
   </ItemGroup>
 </Project>

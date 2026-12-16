@@ -81,6 +81,13 @@ map.Block(10.5f, -0.7f);
 Check(!map.Passable(10.5f, -0.7f) && map.Distance(11.5f, -0.7f) < BotNavField.Unreachable, "re-routes around a bump");
 Console.WriteLine($"PASS walking map: {route.Count} steps from start to flag via the bridge");
 
+if (args.Length > 0 && args[0] == "balance")
+{
+    foreach (BotLevel level in args.Length > 1 ? new[] { Enum.Parse<BotLevel>(args[1]) } : new[] { BotLevel.Easy, BotLevel.Medium, BotLevel.Hard })
+        Duel.Balance(level, args.Length > 2 ? int.Parse(args[2]) : 100, Map);
+    return;
+}
+
 BotSettings easy = BotSettings.For(BotLevel.Easy), medium = BotSettings.For(BotLevel.Medium),
     hard = BotSettings.For(BotLevel.Hard);
 Check(easy.ReactionDelay > medium.ReactionDelay && medium.ReactionDelay > hard.ReactionDelay, "reaction");
@@ -369,3 +376,16 @@ foreach (BotLevel level in (Environment.GetEnvironmentVariable("BOT_LEVEL") is s
     Check(hits > 0, $"{level} gets hit now and then");
 }
 Console.WriteLine("PASS simulated rounds");
+
+// The charged cane: a plan whose next move covers two spots.
+{
+    var kerb = new[] { Car(-9.3f, 15, 9) };
+    BotMove one = BotPlanner.PlanAlong(kerb, 1, body, 5.4f, 1, 1, .2f, 0, true, allOpen, 10, 1f, out int far1, out _);
+    BotMove two = BotPlanner.PlanAlong(new LaneCar[0], 0, body, 5.4f, 1, 1, .2f, 0, true, allOpen, 10, 1f, out int far2, out _, 2);
+    BotPlanner.PlanAlong(new LaneCar[0], 0, body, 5.4f, 1, 1, .2f, 0, true, allOpen, 10, 1f, out int plain, out _);
+    Check(two == BotMove.Forward && far2 == plain + 1, $"a long first hop gets one spot further: {far2} and {plain}");
+    Check(one != BotMove.Back || far1 <= 0, "plans stay consistent");
+}
+// A few duels between characters. The full table: -- balance
+Duel.Balance(BotLevel.Medium, 4, Map);
+Console.WriteLine("PASS duels between characters");

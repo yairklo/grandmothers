@@ -193,6 +193,68 @@ internal static class Program
         Check(ReversedKeys.Flip(GrannyButtons.Up | GrannyButtons.Left | GrannyButtons.Fire) ==
               (GrannyButtons.Down | GrannyButtons.Right | GrannyButtons.Fire), "reversed: directions flip, throws don't");
 
+        // --- characters -----------------------------------------------------------------------------------
+        {
+            foreach (GrannyCharacter who in Enum.GetValues(typeof(GrannyCharacter)))
+            {
+                var p = new CharacterPower(who);
+                Check(p.PickupFactor == (who == GrannyCharacter.Shoshana ? CharacterPower.ShoshanaPickups : 1f) &&
+                      p.ArrowFactor(5f) == (who == GrannyCharacter.Rosa ? CharacterPower.RosaArrow : 1f) && p.ArrowFactor(90f) == 1f &&
+                      p.RecoveryFactor == (who == GrannyCharacter.Tzipora ? CharacterPower.TziporaRecovery : 1f) &&
+                      p.CooldownFactor == (who == GrannyCharacter.Pnina ? CharacterPower.PninaCooldown : 1f), who + " has only her own power");
+                Check(p.Ready == (who == GrannyCharacter.Mazal), who + ": only the helmet is ready from the start");
+                Check(CharacterByte.Who(CharacterByte.Pack(who, true)) == who && CharacterByte.Ready(CharacterByte.Pack(who, true)) &&
+                      CharacterByte.Who(CharacterByte.Pack(who, false)) == who && !CharacterByte.Ready(CharacterByte.Pack(who, false)), who + " fits her byte");
+            }
+            Check(Enum.GetValues(typeof(GrannyCharacter)).Length == CharacterPower.Count, "character count");
+            Check(CharacterByte.Valid(-1) == GrannyCharacter.Shoshana && CharacterByte.Valid(6) == GrannyCharacter.Shoshana &&
+                  CharacterByte.Who(7) == GrannyCharacter.Shoshana, "unknown characters are the original granny");
+
+            var zelda = new CharacterPower(GrannyCharacter.Zelda);
+            zelda.Tick(7.9f);
+            Check(zelda.Hop(1f) == 1f, "cane: not before 8 seconds");
+            zelda.Tick(0.2f);
+            Check(zelda.Ready && zelda.Hop(1f) == 2f && zelda.Hop(1.7f) == 2f && zelda.Hop(3f) == 3f, "cane: the longer hop counts, never both");
+            zelda.Hopped(3f);
+            Check(zelda.Ready, "cane: kept when the pickup did the work");
+            zelda.Hopped(1f);
+            Check(!zelda.Ready && zelda.Hop(1f) == 1f, "cane: one hop only");
+            zelda.Tick(8f);
+            Check(zelda.Ready, "cane: again after 8 seconds");
+            zelda.Reset(GrannyCharacter.Zelda);
+            Check(!zelda.Ready, "cane: starts over with the round");
+
+            var pnina = new CharacterPower(GrannyCharacter.Pnina);
+            string thrown = "";
+            foreach (int pickup in new[] { 1, 1, 5, 1, 1, 1, 1 }) { thrown += pnina.Throws(pickup); pnina.Threw(pickup); }
+            Check(thrown == "1152112", "bag: every third throw is a pair, a fan stays a fan: " + thrown);
+
+            var mazal = new CharacterPower(GrannyCharacter.Mazal);
+            Check(mazal.TryHelmet() && !mazal.Ready && !mazal.TryHelmet(), "helmet: one car");
+            mazal.Reset(GrannyCharacter.Mazal);
+            Check(mazal.TryHelmet(), "helmet: new every round");
+            Check(!new CharacterPower(GrannyCharacter.Rosa).TryHelmet(), "nobody else has a helmet");
+
+            GrannyCharacter S = GrannyCharacter.Shoshana, Z = GrannyCharacter.Zelda, R = GrannyCharacter.Rosa;
+            var cast = new GrannyCharacter[8];
+            cast[1] = Z;
+            Check(CharacterPicks.Resolve(0, Z, cast, 3, true) == Z, "both sides may play the same one");
+            Check(CharacterPicks.Resolve(2, S, cast, 7, true) == Z, "a teammate with the same one gets the first free one");
+            cast[2] = R;
+            Check(CharacterPicks.Resolve(2, S, cast, 7, true) == R, "taken: she stays who she was");
+            Check(CharacterPicks.Resolve(2, S, cast, 6, true) == S, "free again once the teammate left");
+            Check(CharacterPicks.Resolve(1, S, new GrannyCharacter[8], 3, false) == S, "outside teams anything goes");
+            for (int slot = 2; slot < 8; slot += 2) cast[slot] = CharacterPicks.Resolve(slot, S, cast, 0x55, true);
+            Check(cast[0] != cast[2] && cast[2] != cast[4] && cast[4] != cast[6] && cast[0] != cast[4] && cast[0] != cast[6] && cast[2] != cast[6],
+                "four teammates who all want the same one end up different");
+
+            var guest = new GuestInput();
+            Check(guest.Character == -1 && guest.Accept("Char4") && guest.Character == 4 && guest.Take() == GrannyButtons.None, "a guest's wish");
+            Check(!guest.Accept("Char6") && !guest.Accept("Char-") && guest.Character == 4, "no such character");
+            guest.Clear();
+            Check(guest.Character == 4, "the wish outlives a round");
+        }
+
         Console.WriteLine(failures == 0 ? "ALL " + checks + " CHECKS PASSED" : failures + " of " + checks + " CHECKS FAILED");
         return failures == 0 ? 0 : 1;
     }

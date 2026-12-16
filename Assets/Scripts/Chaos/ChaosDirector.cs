@@ -404,7 +404,7 @@ namespace GrannyChaos
             if (target != null && target.Powers.Has(kind)) recipient |= 16;
             Raise(RoundEventKind.PickupCollected, kind, recipient, p.transform.position);
             if (target == null) return;
-            target.Powers.Grant(kind, s.PickupFor(kind).duration);
+            target.Powers.Grant(kind, target.Powers.DurationOf(kind));
             if (curse)
                 Raise(RoundEventKind.CurseLanded, kind, System.Array.IndexOf(game.Everyone, target), target.transform.position);
         }

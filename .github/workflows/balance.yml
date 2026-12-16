@@ -1,0 +1,35 @@
+name: Character balance (no Unity)
+
+# Bot against bot for every pair of characters, at each level. Runs when a branch named claude/balance-* is
+# pushed. Tools~/BotTests/balance.txt: rounds per side, then one variant per line as sed edits of the
+# character's numbers ("as is" changes nothing). The result tables are in the job log.
+
+on:
+  push:
+    branches: ["claude/balance-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  duel:
+    name: ${{ matrix.level }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        level: [Easy, Medium, Hard]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+      - name: Duels
+        run: |
+          rules=Assets/Scripts/Characters/GrannyCharacter.cs
+          { read -r rounds; while IFS= read -r edit || [ -n "$edit" ]; do
+            git checkout -q -- "$rules"
+            [ "$edit" = "as is" ] || sed -i "$edit" "$rules"
+            echo "== $edit"
+            dotnet run -c Release --project Tools~/BotTests -- balance ${{ matrix.level }} "$rounds" < /dev/null
+          done; } < Tools~/BotTests/balance.txt
