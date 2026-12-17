@@ -9,7 +9,8 @@
     if (!query.has('mode')) query.set('mode', 'teams');
     location.replace('../?' + query + location.hash);
   </script>
-  <noscript><meta http-equiv="refresh" content="0; url=../?mode=teams"></noscript>
+  <!-- for browsers where the script does not run -->
+  <meta http-equiv="refresh" content="1; url=../?mode=teams">
 </head>
 <body><a href="../?mode=teams">Granny Crossing</a></body>
 </html>
