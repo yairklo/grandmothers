@@ -83,8 +83,13 @@ Console.WriteLine($"PASS walking map: {route.Count} steps from start to flag via
 
 if (args.Length > 0 && args[0] == "brawl")
 {
-    foreach (int each in new[] { 2, 3, 4 })
+    foreach (int fps in new[] { 60, 30, 20, 10, 6 })
+    foreach (int each in new[] { 2, 4 })
+    {
+        Duel.Dt = 1f / fps;
+        Console.Write($"{fps} fps ");
         Duel.Brawl(Enum.Parse<BotLevel>(args[1]), each, each, int.Parse(args[2]), BotSettings.TeamGap, BotSettings.TeamError, Map);
+    }
     return;
 }
 if (args.Length > 0 && args[0] == "balance")

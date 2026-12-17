@@ -1,2 +1,2 @@
-200
+brawl 60
 as is
