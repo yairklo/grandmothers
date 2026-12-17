@@ -201,6 +201,10 @@ public sealed class OnlineGame : MonoBehaviour
 
     private void ApplyRoster()
     {
+        // One against one is the bot of the duel. With more grannies about, bots throw less (BotSettings.InTeam).
+        int playing = 0;
+        for (int slot = 0; slot < TeamRoster.Slots; slot++) if (roster.OwnerOf(slot) != TeamRoster.Free) playing++;
+        bool crowd = playing > 2;
         for (int slot = 0; slot < TeamRoster.Slots; slot++)
         {
             int owner = roster.OwnerOf(slot);
@@ -212,8 +216,8 @@ public sealed class OnlineGame : MonoBehaviour
             game.Spawn(slot);
             Grandmother granny = game.TeamSlots[slot];
             if (owner != TeamRoster.Bot) teamBots[slot] = null;
-            else if (teamBots[slot] == null || teamBots[slot].Level != teamLevel)
-                teamBots[slot] = new BotGrannyInput(granny, game, teamLevel, other => other.Id != granny.Id);
+            else if (teamBots[slot] == null || teamBots[slot].Level != teamLevel || teamBots[slot].Crowd != crowd)
+                teamBots[slot] = new BotGrannyInput(granny, game, teamLevel, other => other.Id != granny.Id, crowd);
             granny.Controls = owner == TeamRoster.Bot ? teamBots[slot]
                 : owner == TeamRoster.Host ? KeyboardAndPad(TeamRoster.TeamOf(slot))
                 : (IGrannyInput)new RemoteGrannyInput(room.InputOf(owner));

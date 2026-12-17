@@ -84,9 +84,7 @@ Console.WriteLine($"PASS walking map: {route.Count} steps from start to flag via
 if (args.Length > 0 && args[0] == "brawl")
 {
     foreach (int each in new[] { 2, 3, 4 })
-    foreach (float gap in new[] { 4f, 7f, 10f })
-    foreach (float error in new[] { .06f, .09f, .12f })
-        Duel.Brawl(Enum.Parse<BotLevel>(args[1]), each, each, int.Parse(args[2]), gap, error, Map);
+        Duel.Brawl(Enum.Parse<BotLevel>(args[1]), each, each, int.Parse(args[2]), BotSettings.TeamGap, BotSettings.TeamError, Map);
     return;
 }
 if (args.Length > 0 && args[0] == "balance")

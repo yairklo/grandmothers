@@ -27,14 +27,17 @@ internal sealed class BotGrannyInput : IGrannyInput
     private static int lastMap = -1;
 
     public BotLevel Level { get; }
+    public bool Crowd { get; } // a team game with more than one on a side
 
     public BotGrannyInput(Grandmother self, GameController game, BotLevel level,
-        Func<Grandmother, bool> isOpponent = null)
+        Func<Grandmother, bool> isOpponent = null, bool crowd = false)
     {
         this.self = self;
         this.game = game;
         Level = level;
+        Crowd = crowd;
         settings = BotSettings.For(level);
+        if (crowd) settings.InTeam();
         this.isOpponent = isOpponent ?? (other => other != self);
     }
 

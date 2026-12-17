@@ -162,7 +162,7 @@ internal static class Program
         CheckRules("local+x", "local", GameRules.Extended);
         CheckRules("bot:easy", "bot:easy", GameRules.Classic);
         foreach (string level in new[] { "easy", "medium", "hard" }) CheckRules("bot:" + level + "+x", "bot:" + level, GameRules.Extended);
-        foreach (string room in new[] { "create", "team:random", "team:choose" })
+        foreach (string room in new[] { "create", "team:random", "team:choose", "team:random:easy", "team:choose:hard", "team:solo", "team:solo:medium" })
         {
             CheckRules(room, room, GameRules.Classic);
             CheckRules(room + "+x", room, GameRules.Extended);
