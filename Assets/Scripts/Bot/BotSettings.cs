@@ -55,6 +55,18 @@ internal sealed class BotSettings
     // Chance to sidestep a throw that is heading straight at it.
     public float DodgeChance;
 
+    // In a team game every granny has several throwers against her, and a hit sends her all the way
+    // back: with a 1v1 bot's throws nobody would ever get across. Bots in a team throw less often
+    // and aim worse. Measured in Tools~/BotTests (brawl).
+    public const float TeamGap = 10f, TeamError = 0.09f;
+
+    public BotSettings InTeam(float gap = TeamGap, float error = TeamError)
+    {
+        ThrowGap *= gap;
+        AimTimingError += error;
+        return this;
+    }
+
     public static BotSettings For(BotLevel level)
     {
         switch (level)

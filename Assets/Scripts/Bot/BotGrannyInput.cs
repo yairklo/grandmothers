@@ -24,16 +24,20 @@ internal sealed class BotGrannyInput : IGrannyInput
     private LaneCar[] lastSeen = new LaneCar[0];
     private BotBrain brain;
     private float aheadOfGame;
+    private static int lastMap = -1;
 
     public BotLevel Level { get; }
+    public bool Crowd { get; } // a team game with more than one on a side
 
     public BotGrannyInput(Grandmother self, GameController game, BotLevel level,
-        Func<Grandmother, bool> isOpponent = null)
+        Func<Grandmother, bool> isOpponent = null, bool crowd = false)
     {
         this.self = self;
         this.game = game;
         Level = level;
+        Crowd = crowd;
         settings = BotSettings.For(level);
+        if (crowd) settings.InTeam();
         this.isOpponent = isOpponent ?? (other => other != self);
     }
 
@@ -43,7 +47,10 @@ internal sealed class BotGrannyInput : IGrannyInput
         if (!view.Playing) return GrannyButtons.None;
         if (brain == null)
         {
-            // Built once, the first time she's held at her start position.
+            // Built once, the first time she's held at her start position, or wherever she is when the bot
+            // takes over from a person. A team of bots takes turns, one map a frame.
+            if (lastMap == Time.frameCount) return GrannyButtons.None;
+            lastMap = Time.frameCount;
             brain = new BotBrain(settings, BuildNavField(), UnityEngine.Random.Range(int.MinValue, int.MaxValue));
             if (Debug.isDebugBuild) brain.Log = message => Debug.Log($"[Bot {Level}] {Time.time:0.0}s {message}");
         }
@@ -126,10 +133,10 @@ internal sealed class BotGrannyInput : IGrannyInput
     private void ReadOpponents()
     {
         int targets = 0, shots = 0, key = 0;
-        foreach (Grandmother other in game.Players)
+        foreach (Grandmother other in game.Everyone)
         {
             key += 1000;
-            if (other == null || other == self || !isOpponent(other)) continue;
+            if (other == null || other == self || !game.InPlay(other) || !isOpponent(other)) continue;
             if (targets < view.Targets.Length)
             {
                 Collider2D c = SolidCollider(other.gameObject);
@@ -153,7 +160,8 @@ internal sealed class BotGrannyInput : IGrannyInput
         int forward = self.StartPosition.x < 0 ? 1 : self.StartPosition.x > 0 ? -1 : self.Id == 2 ? -1 : 1;
         float goalX = GoalX(forward);
         float limit = game.GetFieldLimit();
-        float minX = Mathf.Min(view.X, goalX) - 6, maxX = Mathf.Max(view.X, goalX) + 6;
+        float startX = self.StartPosition.x;
+        float minX = Mathf.Min(view.X, startX, goalX) - 6, maxX = Mathf.Max(view.X, startX, goalX) + 6;
         // A little larger than her body, since physics can leave her between steps.
         var size = new Vector2(view.HalfWidth * 2 + 0.4f, view.HalfHeight * 2 + 0.4f);
         var filter = new ContactFilter2D { useTriggers = false };

@@ -148,6 +148,45 @@ input.BeginFrame();
 Check(input.Pick == 0 && input.Take() == GrannyButtons.None, "picks last one frame and never move");
 Console.WriteLine("PASS team picks with balance limits, auto-balance, mid-game seats and seat messages");
 
+// Bots in team rooms: the host fills places, people take them over, and the bots come back.
+{
+    const int P = TeamRoster.Purple, Y = TeamRoster.Yellow, Free = TeamRoster.Free, Bot = TeamRoster.Bot;
+    var alone = new TeamRoster(TeamPick.Choose, n => 0);
+    alone.FillWithBots();
+    Check(alone.Mask == 0xFF && alone.Bots == 0xFE && alone.CanStart && !alone.AddBot(P) && !alone.AddBot(Y), "one person and seven bots");
+    Check(alone.Pick(TeamRoster.Host, Y) == 1 && alone.Mask == 0xFF && alone.Bots == 0xFD && alone.OwnerOf(0) == Bot, "changing sides swaps with a bot");
+    Check(alone.Pick(TeamRoster.Host, P) == 0 && alone.Bots == 0xFE, "and back");
+    Check(!alone.RemoveBot(0) && !alone.RemoveBot(8) && !alone.RemoveBot(-1) && alone.RemoveBot(5) && alone.Mask == 0xDF, "only bots can be removed");
+    Check(alone.AddBot(Y) && alone.OwnerOf(5) == Bot && !alone.AddBot(3), "a bot takes the empty place");
+    alone.RemoveBots();
+    Check(alone.Mask == 1 && alone.Bots == 0 && !alone.CanStart, "all bots gone");
+
+    var two = new TeamRoster(TeamPick.Choose, n => 0);
+    two.FillWithBots();
+    Check(two.Join(1) == Free && TeamRoster.CanPick(two.Mask, Free, P, two.Bots) && TeamRoster.CanPick(two.Mask, Free, Y, two.Bots) &&
+          !TeamRoster.CanPick(two.Mask, Free, P), "a full side takes people while it has bots");
+    Check(two.Pick(1, P) == 2 && two.Mask == 0xFF && two.Bots == 0xFA, "a friend on my side replaces a bot");
+    Check(two.Pick(1, Y) == 1 && two.Mask == 0xFF && two.Bots == 0xFC, "then changes sides, still four a side");
+    Check(two.Leave(1) == 1 && two.OwnerOf(1) == Bot && two.Bots == 0xFE, "the bot is back when the friend leaves");
+    for (int id = 2; id <= 4; id++) two.Pick(id, P);
+    Check(two.Bots == 0xAA && !TeamRoster.CanPick(two.Mask, Free, P, two.Bots) && two.Pick(5, P) == Free, "four people are a full side");
+
+    var uneven = new TeamRoster(TeamPick.Random, n => 0);
+    for (int i = 0; i < 4; i++) uneven.AddBot(Y);
+    Check(uneven.CanStart && uneven.Mask == 0xAB && uneven.Bots == 0xAA, "one person against four bots");
+    Check(uneven.Join(1) == 1 && uneven.Join(2) == 2 && uneven.Bots == 0xA8 && uneven.Mask == 0xAF, "random rooms count people, not bots");
+    uneven.RemoveBots();
+    Check(uneven.Leave(1) == 1 && uneven.OwnerOf(1) == Free, "no bot comes back after they were all removed");
+
+    var crowd = new TeamRoster(TeamPick.Random, n => 0);
+    crowd.FillWithBots();
+    for (int id = 1; id <= 7; id++) Check(crowd.Join(id) != Free, "every bot makes way");
+    Check(crowd.Bots == 0 && crowd.Mask == 0xFF && crowd.Join(8) == Free, "eight people");
+    for (int id = 1; id <= 7; id++) crowd.Leave(id);
+    Check(crowd.Bots == 0xFE, "seven bots again");
+}
+Console.WriteLine("PASS bots in team rooms");
+
 // The largest team frame: eight grannies, every throw in flight.
 var teamWorld = new WorldSnapshot { time = 2, phase = MatchPhase.YellowWon, yellowWins = 1, mask = 0xFF };
 for (int i = 0; i < MaxPlayers; i++)

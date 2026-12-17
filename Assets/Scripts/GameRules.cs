@@ -23,5 +23,5 @@ internal static class RulesCommand
     // by its host's rules.
     public static bool SupportsExtended(string command) =>
         command == "local" || command.StartsWith("bot:", StringComparison.Ordinal) ||
-        command == "create" || command == "team:random" || command == "team:choose";
+        command == "create" || command.StartsWith("team:", StringComparison.Ordinal);
 }

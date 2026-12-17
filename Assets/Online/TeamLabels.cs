@@ -12,7 +12,7 @@ internal sealed class TeamLabels
     private readonly SpriteRenderer[] bodies;
     private readonly TextMesh[] tags;
     private readonly SpriteRenderer[] plates;
-    private int local = -1;
+    private int local = -1, bots;
 
     public TeamLabels(Grandmother[] players)
     {
@@ -43,8 +43,20 @@ internal sealed class TeamLabels
     public void SetLocal(int seat)
     {
         local = seat;
+        Rename();
+    }
+
+    public void SetBots(int mask)
+    {
+        if (mask == bots) return;
+        bots = mask;
+        Rename();
+    }
+
+    private void Rename()
+    {
         for (int slot = 0; slot < tags.Length; slot++)
-            tags[slot].text = slot == seat ? "YOU" : TeamRoster.Name(slot);
+            tags[slot].text = slot == local ? "YOU" : (bots & (1 << slot)) != 0 ? "BOT" : TeamRoster.Name(slot);
     }
 
     // After the host's simulation or the guest's playback has moved everyone.

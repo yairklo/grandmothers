@@ -194,7 +194,7 @@ public class GameController : MonoBehaviour
     }
 
     // An Extended round always starts with the full pool: a fan of throws uses it up fast.
-    private bool ResetThrows => Rules == GameRules.Extended || (online != null && online.Hosting);
+    private bool ResetThrows => Rules == GameRules.Extended || (online != null && (online.Hosting || online.TeamHost));
 
     private void Update()
     {
