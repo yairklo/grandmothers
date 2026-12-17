@@ -27,9 +27,10 @@ jobs:
       - name: Duels
         run: |
           rules=Assets/Scripts/Characters/GrannyCharacter.cs
-          { read -r rounds; while IFS= read -r edit || [ -n "$edit" ]; do
+          # "brawl 40" in the first line: teams of bots instead of pairs of characters
+          { read -r rounds; case "$rounds" in brawl*) export MODE=brawl; rounds=${rounds#brawl };; esac; while IFS= read -r edit || [ -n "$edit" ]; do
             git checkout -q -- "$rules"
             [ "$edit" = "as is" ] || sed -i "$edit" "$rules"
             echo "== $edit"
-            dotnet run -c Release --project Tools~/BotTests -- balance ${{ matrix.level }} "$rounds" < /dev/null
+            dotnet run -c Release --project Tools~/BotTests -- ${MODE:-balance} ${{ matrix.level }} "$rounds" < /dev/null
           done; } < Tools~/BotTests/balance.txt

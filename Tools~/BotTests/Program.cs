@@ -81,6 +81,15 @@ map.Block(10.5f, -0.7f);
 Check(!map.Passable(10.5f, -0.7f) && map.Distance(11.5f, -0.7f) < BotNavField.Unreachable, "re-routes around a bump");
 Console.WriteLine($"PASS walking map: {route.Count} steps from start to flag via the bridge");
 
+if (args.Length > 0 && args[0] == "brawl")
+{
+    foreach (int each in new[] { 1, 2, 4 })
+    foreach (float gap in each == 1 ? new[] { 0f } : new[] { 1f, 3f })
+    foreach (float error in each == 1 ? new[] { 0f } : new[] { 0f, .02f, .04f })
+    foreach (float dodge in new[] { 0f, .6f })
+        Duel.Brawl(Enum.Parse<BotLevel>(args[1]), each, each, int.Parse(args[2]), gap, error, dodge, Map);
+    return;
+}
 if (args.Length > 0 && args[0] == "balance")
 {
     foreach (BotLevel level in args.Length > 1 ? new[] { Enum.Parse<BotLevel>(args[1]) } : new[] { BotLevel.Easy, BotLevel.Medium, BotLevel.Hard })

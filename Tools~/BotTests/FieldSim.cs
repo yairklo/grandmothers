@@ -41,7 +41,9 @@ internal sealed class FieldSim
     private int cars; // on the road now: the ten and the first few extra ones
     public readonly int Id;
     public float X, Y;               // granny transform
-    private readonly float startX, startY;
+    private readonly float startX;
+    private float startY;
+    public void StartRow(float offset) { startY += offset; Y = startY; } // teammates start in rows
     private float recoverUntil;
     public int Hits;
     public static bool Trace = Environment.GetEnvironmentVariable("BOT_TRACE") == "1";
