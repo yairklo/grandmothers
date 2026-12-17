@@ -205,6 +205,8 @@ internal static class Program
                 Check(p.Ready == (who == GrannyCharacter.Mazal), who + ": only the helmet is ready from the start");
                 Check(CharacterByte.Who(CharacterByte.Pack(who, true)) == who && CharacterByte.Ready(CharacterByte.Pack(who, true)) &&
                       CharacterByte.Who(CharacterByte.Pack(who, false)) == who && !CharacterByte.Ready(CharacterByte.Pack(who, false)), who + " fits her byte");
+                Check(CharacterByte.Who(CharacterByte.Pack(who, true, true)) == who && CharacterByte.Bot(CharacterByte.Pack(who, true, true)) &&
+                      CharacterByte.Ready(CharacterByte.Pack(who, true, true)) && !CharacterByte.Bot(CharacterByte.Pack(who, true)), who + " played by a bot");
             }
             Check(Enum.GetValues(typeof(GrannyCharacter)).Length == CharacterPower.Count, "character count");
             Check(CharacterByte.Valid(-1) == GrannyCharacter.Shoshana && CharacterByte.Valid(6) == GrannyCharacter.Shoshana &&

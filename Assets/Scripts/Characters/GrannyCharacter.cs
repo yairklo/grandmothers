@@ -73,14 +73,16 @@ internal sealed class CharacterPower
     public bool Ready => CaneReady || PairNext || helmet;
 }
 
-// A player's byte in a snapshot: who she is, and whether the sign next to her shows.
+// A player's byte in a snapshot: who she is, whether the sign next to her shows and whether a bot plays her.
 internal static class CharacterByte
 {
-    private const int Sign = 8;
+    private const int Sign = 8, BotBit = 16;
 
-    public static byte Pack(GrannyCharacter who, bool ready) => (byte)((int)who | (ready ? Sign : 0));
+    public static byte Pack(GrannyCharacter who, bool ready, bool bot = false) =>
+        (byte)((int)who | (ready ? Sign : 0) | (bot ? BotBit : 0));
     public static GrannyCharacter Who(byte packed) => Valid(packed & (Sign - 1));
     public static bool Ready(byte packed) => (packed & Sign) != 0;
+    public static bool Bot(byte packed) => (packed & BotBit) != 0;
 
     // Numbers come from a page or another device. An unknown one is the original granny.
     public static GrannyCharacter Valid(int number) =>

@@ -573,7 +573,7 @@ public class Grandmother : MonoBehaviour
             opacity = spriteRenderer.color.a, flipped = spriteRenderer.flipX,
             shooting = animator.GetBool("isShooting"), pointerVisible = pointer.gameObject.activeSelf,
             recovering = isBeaten, bombHit = bombHit,
-            character = CharacterByte.Pack(Character, ShowsPowerSign)
+            character = CharacterByte.Pack(Character, ShowsPowerSign, PlayedByBot)
         };
         for (int i = 0; i < MaxBombs; i++)
         {
@@ -627,6 +627,7 @@ public class Grandmother : MonoBehaviour
         }
         SetCharacter(CharacterByte.Who(a.character));
         signFromHost = CharacterByte.Ready(a.character);
+        botFromHost = CharacterByte.Bot(a.character);
         var pos = a.position.Towards(b.position, blend);
         t.position = new Vector3(pos.x, pos.y, t.position.z);
         var aim = a.aim.Towards(b.aim, blend);
@@ -683,7 +684,8 @@ public class Grandmother : MonoBehaviour
     // ---- Character -----------------------------------------------------------
     // In Classic only a look. Its power is part of GrannyPowers.
     internal GrannyCharacter Character { get; private set; }
-    private bool signFromHost; // online guests: the sign as the host sent it
+    private bool signFromHost, botFromHost; // online guests: as the host sent them
+    internal bool PlayedByBot => Controls is BotGrannyInput || botFromHost;
     internal bool ShowsPowerSign => !isBeaten && (powers == null ? signFromHost : powers.SignReady || signFromHost);
 
     internal void SetCharacter(GrannyCharacter who)

@@ -49,6 +49,13 @@ public sealed class OnlineGame : MonoBehaviour
     private string roomCode, teamInfo;
     private TeamLabels labels;
 
+    // Bots fill the host's empty team places. Alone with them there is no room at all.
+    private bool solo;
+    private BotLevel teamLevel = BotLevel.Medium;
+    private readonly BotGrannyInput[] teamBots = new BotGrannyInput[TeamRoster.Slots];
+    private readonly int[] botWish = { -1, -1, -1, -1, -1, -1, -1, -1 }; // the host's choice, -1 for a random granny
+    private readonly int[] botRolled = new int[TeamRoster.Slots];
+
     // Who plays whom. This device decides for local, bot and hosted games. A
     // guest asks the host and sees the answer in the snapshots.
     private readonly GrannyCharacter[] cast = new GrannyCharacter[TeamRoster.Slots];
@@ -143,22 +150,48 @@ public sealed class OnlineGame : MonoBehaviour
     private void UpdateRoster(string action)
     {
         bool changed = false;
-        foreach (int id in room.Joined)
+        if (room != null)
         {
-            roster.Join(id);
-            room.SendTo(id, TeamRoster.SeatMessage(roster.Mode, roster.SlotOf(id)));
-            changed = true;
-        }
-        foreach (int id in room.Left) changed |= roster.Leave(id) != TeamRoster.Free;
-        foreach (int id in room.Members)
-        {
-            if (!TryPick(id, room.InputOf(id).Pick)) continue;
-            room.SendTo(id, TeamRoster.SeatMessage(roster.Mode, roster.SlotOf(id)));
-            changed = true;
+            foreach (int id in room.Joined)
+            {
+                roster.Join(id);
+                room.SendTo(id, TeamRoster.SeatMessage(roster.Mode, roster.SlotOf(id)));
+                changed = true;
+            }
+            foreach (int id in room.Left) changed |= roster.Leave(id) != TeamRoster.Free;
+            foreach (int id in room.Members)
+            {
+                if (!TryPick(id, room.InputOf(id).Pick)) continue;
+                room.SendTo(id, TeamRoster.SeatMessage(roster.Mode, roster.SlotOf(id)));
+                changed = true;
+            }
         }
         if (action != null && action.StartsWith("pick:") && action.Length == 6)
             changed |= TryPick(TeamRoster.Host, action[5] - '0');
+        else if (action != null && game.Phase == MatchPhase.Title) changed |= BotCommand(action);
         if (changed) ApplyRoster();
+    }
+
+    // The lobby's bot buttons, see room.js: "bot+:2" adds one to yellow, "bot-:5" removes slot 5,
+    // "bot=:5:3" makes slot 5 play granny 3 (-1 random), and "bots:" takes fill, clear or a level.
+    private bool BotCommand(string action)
+    {
+        if (action.StartsWith("bots:"))
+        {
+            string what = action.Substring(5);
+            if (what == "fill") roster.FillWithBots();
+            else if (what == "clear") roster.RemoveBots();
+            else if (BotSettings.TryParse(what, out BotLevel level)) teamLevel = level;
+            else return false;
+            return true;
+        }
+        if (action.Length < 6 || !action.StartsWith("bot")) return false;
+        int number = action[5] - '0';
+        if (action.StartsWith("bot+:")) return roster.AddBot(number);
+        if (action.StartsWith("bot-:")) return roster.RemoveBot(number);
+        if (action.StartsWith("bot=:") && action.Length > 7 && number >= 0 && number < TeamRoster.Slots &&
+            int.TryParse(action.Substring(7), out int who)) botWish[number] = who < CharacterPower.Count ? who : -1;
+        return false;
     }
 
     private bool TryPick(int member, int team) =>
@@ -177,8 +210,13 @@ public sealed class OnlineGame : MonoBehaviour
                 continue;
             }
             game.Spawn(slot);
-            game.TeamSlots[slot].Controls = owner == TeamRoster.Host
-                ? KeyboardAndPad(TeamRoster.TeamOf(slot)) : new RemoteGrannyInput(room.InputOf(owner));
+            Grandmother granny = game.TeamSlots[slot];
+            if (owner != TeamRoster.Bot) teamBots[slot] = null;
+            else if (teamBots[slot] == null || teamBots[slot].Level != teamLevel)
+                teamBots[slot] = new BotGrannyInput(granny, game, teamLevel, other => other.Id != granny.Id);
+            granny.Controls = owner == TeamRoster.Bot ? teamBots[slot]
+                : owner == TeamRoster.Host ? KeyboardAndPad(TeamRoster.TeamOf(slot))
+                : (IGrannyInput)new RemoteGrannyInput(room.InputOf(owner));
         }
         SetSeat(roster.SlotOf(TeamRoster.Host));
     }
@@ -188,7 +226,11 @@ public sealed class OnlineGame : MonoBehaviour
     private void UpdateCast()
     {
         bool title = game.Phase == MatchPhase.Title;
-        if (title && !betweenRounds) botCharacter = (GrannyCharacter)Random.Range(0, CharacterPower.Count);
+        if (title && !betweenRounds)
+        {
+            botCharacter = (GrannyCharacter)Random.Range(0, CharacterPower.Count);
+            for (int slot = 0; slot < TeamRoster.Slots; slot++) botRolled[slot] = Random.Range(0, CharacterPower.Count);
+        }
         betweenRounds = title;
         if (roster == null)
         {
@@ -196,26 +238,27 @@ public sealed class OnlineGame : MonoBehaviour
             if (bot.HasValue)
             {
                 Cast(human, CharacterByte.Valid(Granny_Character(0)));
-                Cast(1 - human, botCharacter);
+                int wanted = Granny_Character(1); // -1: a random granny every round
+                Cast(1 - human, wanted < 0 ? botCharacter : CharacterByte.Valid(wanted));
                 return;
             }
             Cast(0, CharacterByte.Valid(Granny_Character(0)));
             Cast(1, CharacterByte.Valid(local ? Granny_Character(1) : room.Guest.Character));
             return;
         }
-        int mask = roster.Mask;
-        for (int slot = 0; slot < TeamRoster.Slots; slot++)
+        // People choose first. Bots take what is left.
+        int mask = roster.Mask, people = mask & ~roster.Bots;
+        for (int i = 0; i < TeamRoster.Slots * 2; i++)
         {
-            int owner = roster.OwnerOf(slot);
-            if (owner == TeamRoster.Free)
-            {
-                settled[slot] = 0;
-                continue;
-            }
+            int slot = i % TeamRoster.Slots, owner = roster.OwnerOf(slot);
+            bool isBot = owner == TeamRoster.Bot;
+            if (owner == TeamRoster.Free) settled[slot] = 0;
+            if (owner == TeamRoster.Free || isBot != i >= TeamRoster.Slots) continue;
             if (!title && settled[slot] == owner + 1) continue;
-            int wish = owner == TeamRoster.Host ? Granny_Character(0) : room.InputOf(owner)?.Character ?? -1;
+            int wish = isBot ? botWish[slot] < 0 ? botRolled[slot] : botWish[slot]
+                : owner == TeamRoster.Host ? Granny_Character(0) : room.InputOf(owner)?.Character ?? -1;
             if (wish >= 0) settled[slot] = owner + 1;
-            Cast(slot, CharacterPicks.Resolve(slot, CharacterByte.Valid(wish), cast, mask, true));
+            Cast(slot, CharacterPicks.Resolve(slot, CharacterByte.Valid(wish), cast, isBot || !title ? mask : people, true));
         }
     }
 
@@ -239,16 +282,25 @@ public sealed class OnlineGame : MonoBehaviour
         if (now != castShown) Granny_Characters(castShown = now);
     }
 
+    // Slots played by bots: known to the host, and to guests from the snapshots.
+    private int BotMask()
+    {
+        int mask = 0;
+        for (int slot = 0; slot < TeamRoster.Slots; slot++)
+            if ((teamMask & (1 << slot)) != 0 && game.TeamSlots[slot].PlayedByBot) mask |= 1 << slot;
+        return mask;
+    }
+
     private static string RulesName(GameRules rules) => rules == GameRules.Extended ? "extended" : "classic";
 
     // The lobby, HUD and end screen in room.js, as JSON.
-    private string TeamInfo(MatchPhase phase)
+    private string TeamInfo(MatchPhase phase, int bots)
     {
         var picks = new System.Text.StringBuilder();
         for (int team = TeamRoster.Purple; team <= TeamRoster.Yellow; team++)
         {
             if (teams != TeamPick.Choose || (phase != MatchPhase.Title && seat != TeamRoster.Free) ||
-                !TeamRoster.CanPick(teamMask, seat, team)) continue;
+                !TeamRoster.CanPick(teamMask, seat, team, bots)) continue;
             if (picks.Length > 0) picks.Append(',');
             picks.Append(team);
         }
@@ -258,7 +310,8 @@ public sealed class OnlineGame : MonoBehaviour
                RulesName(game.Rules) + "\",\"code\":\"" + roomCode +
                "\",\"you\":" + seat + ",\"mask\":" + teamMask + ",\"picks\":[" + picks + "],\"host\":" +
                (TeamHost ? "true" : "false") + ",\"ready\":" + (ready ? "true" : "false") +
-               ",\"winner\":" + winner + "}";
+               ",\"winner\":" + winner + ",\"bots\":" + bots + ",\"level\":\"" +
+               (TeamHost ? teamLevel.ToString().ToLowerInvariant() : "") + "\",\"solo\":" + (solo ? "true" : "false") + "}";
     }
 
     private void UpdateSimulationControls(string action)
@@ -281,13 +334,18 @@ public sealed class OnlineGame : MonoBehaviour
     {
         Advance = false;
         string action = Granny_Action();
-        if ((local || bot.HasValue) && action == "leave")
+        if ((local || bot.HasValue || solo) && action == "leave")
         {
             Leave("");
             return;
         }
-        if (local || bot.HasValue)
+        if (local || bot.HasValue || solo)
         {
+            if (solo)
+            {
+                UpdateRoster(action);
+                teamMask = roster.Mask;
+            }
             UpdateCast();
             UpdateSimulationControls(action);
             return;
@@ -322,7 +380,27 @@ public sealed class OnlineGame : MonoBehaviour
                 Begin();
                 return; // don't use the menu click as "any key"
             }
-            bool team = action == "team:random" || action == "team:choose";
+            bool team = action != null && action.StartsWith("team:");
+            if (team)
+            {
+                // "team:random", "team:choose" or "team:solo", and the level for bots: "team:solo:hard"
+                string[] parts = action.Split(':');
+                if (parts.Length > 2 && BotSettings.TryParse(parts[2], out BotLevel chosen)) teamLevel = chosen;
+                action = "team:" + parts[1];
+                if (action == "team:solo")
+                {
+                    solo = true;
+                    roomCode = "";
+                    roster = new TeamRoster(TeamPick.Choose, n => Random.Range(0, n));
+                    roster.FillWithBots();
+                    teamMask = roster.Mask;
+                    seat = roster.SlotOf(TeamRoster.Host);
+                    game.SetRules(asked);
+                    EnableTeams(TeamPick.Choose);
+                    Begin();
+                    return; // don't use the menu click as "any key"
+                }
+            }
             if (action == "create" || team || (action != null && action.StartsWith("join:")))
             {
                 Application.runInBackground = true;
@@ -407,12 +485,12 @@ public sealed class OnlineGame : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!started || (!local && !bot.HasValue && room == null)) return;
+        if (!started || (!local && !bot.HasValue && !solo && room == null)) return;
         MatchPhase phase = game.Phase;
         if (displayed != phase)
         {
             displayed = phase;
-            if (Hosting || bot.HasValue)
+            if (Hosting || bot.HasValue || solo)
             {
                 if (phase == MatchPhase.PurpleWon) purpleWins++;
                 if (phase == MatchPhase.YellowWon) yellowWins++;
@@ -428,13 +506,15 @@ public sealed class OnlineGame : MonoBehaviour
             // A team player's pad is their side's; "0" shows none until they pick one.
             else Granny_Screen(view, (teams.HasValue ? seat == TeamRoster.Free ? "0" : TeamRoster.TeamOf(seat).ToString() :
                 bot.HasValue ? (human + 1).ToString() : room.IsHost ? "1" : "2") + "," + purpleWins + "," + yellowWins +
-                (extra.Length != 0 ? extra : room == null ? "" : "," + RulesName(game.Rules)));
+                (extra.Length != 0 ? extra : room == null && !solo ? "" : "," + RulesName(game.Rules)));
             teamInfo = null;
         }
         if (teams.HasValue)
         {
+            int bots = BotMask();
+            labels.SetBots(bots);
             labels.Follow();
-            string info = TeamInfo(phase);
+            string info = TeamInfo(phase, bots);
             if (info != teamInfo) Granny_Team(teamInfo = info);
         }
         ShowCast();
