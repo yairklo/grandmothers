@@ -250,7 +250,7 @@ internal sealed class Duel
     private static float Far(float ax, float ay, float bx, float by) => (float)Math.Sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by));
 
     // Teams of bots only, where a hit is a hit. How long do rounds last with these numbers (BotSettings.InTeam)?
-    public static void Brawl(BotLevel level, int purple, int yellow, int rounds, float gap, float error, float dodge, Func<int, BotNavField> map)
+    public static void Brawl(BotLevel level, int purple, int yellow, int rounds, float gap, float error, Func<int, BotNavField> map)
     {
         float share = HitShare;
         HitShare = 1;
@@ -263,7 +263,7 @@ internal sealed class Duel
             // Uneven teams are the smaller one in front of as many as the bigger one has.
             int each = Math.Max(purple, yellow);
             var cast = Enumerable.Range(0, each * 2).Select(_ => (GrannyCharacter)dice.Next(CharacterPower.Count)).ToArray();
-            var duel = new Duel(cast, () => BotSettings.For(level).InTeam(each, each, gap, error, dodge), 5000 + round, map);
+            var duel = new Duel(cast, () => BotSettings.For(level).InTeam(gap, error), 5000 + round, map);
             int won = duel.Play();
             lock (times)
             {
@@ -277,7 +277,7 @@ internal sealed class Duel
         HitShare = share;
         times.Sort();
         float seconds = times.Sum();
-        Console.WriteLine($"BRAWL {level} {purple}v{yellow} gap {gap:0.0} error {error:0.000} dodge {dodge:0.0}: median {times[rounds / 2]:0}s, p90 {times[rounds * 9 / 10]:0}s, " +
+        Console.WriteLine($"BRAWL {level} {purple}v{yellow} gap {gap:0.0} error {error:0.000}: median {times[rounds / 2]:0}s, p90 {times[rounds * 9 / 10]:0}s, " +
                           $"{draws} of {rounds} without a winner, purple {won1}, a throw hits every {seconds / Math.Max(1, thrown):0.0}s, a car every {seconds / Math.Max(1, run):0.0}s");
     }
 
