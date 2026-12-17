@@ -1,0 +1,1522 @@
+[
+{
+"name": "bush HD (10)",
+"parent": "Bushes",
+"active": true,
+"order": 2,
+"sprite": "Assets/Sprites/other/bush HD.psd",
+"x": 30.1,
+"y": -27.2,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 0,
+"fid": "21300000"
+},
+{
+"name": "road HD (4)",
+"parent": "RoadL",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/road HD.psd",
+"x": -37.313,
+"y": -10.09,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 1,
+"fid": "21300000"
+},
+{
+"name": "road HD (3)",
+"parent": "RoadR",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/road HD.psd",
+"x": 36.7,
+"y": -1.2,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 2,
+"fid": "21300000"
+},
+{
+"name": "bush HD (3)",
+"parent": "Bushes",
+"active": true,
+"order": 2,
+"sprite": "Assets/Sprites/other/bush HD.psd",
+"x": 47.7288,
+"y": 16.5907,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 3,
+"fid": "21300000"
+},
+{
+"name": "flower purpel HD (2)",
+"parent": "PurpleSide",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/other/flower purpel HD.psd",
+"x": 45.9361,
+"y": 13.8789,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 4,
+"fid": "21300000"
+},
+{
+"name": "flower yellow HD (3)",
+"parent": "YellowSide",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/other/flower yellow HD.psd",
+"x": -44.6276,
+"y": -22.7379,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 5,
+"fid": "21300000"
+},
+{
+"name": "flower purpel HD (1)",
+"parent": "PurpleSide",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/other/flower purpel HD.psd",
+"x": 42.5819,
+"y": 9.8725,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 6,
+"fid": "21300000"
+},
+{
+"name": "flower purpel HD (8)",
+"parent": "PurpleSide",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/other/flower purpel HD.psd",
+"x": 43.5136,
+"y": -22.7379,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 7,
+"fid": "21300000"
+},
+{
+"name": "road HD (3)",
+"parent": "RoadL",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/road HD.psd",
+"x": -37.313,
+"y": -1.2,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 8,
+"fid": "21300000"
+},
+{
+"name": "road HD",
+"parent": "RoadL",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/road HD.psd",
+"x": -37.313,
+"y": 25.4,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 9,
+"fid": "21300000"
+},
+{
+"name": "river (4)",
+"parent": "River",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/river/river01 HD.psd",
+"x": -0.7,
+"y": -1.62,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 10,
+"fid": "21300000"
+},
+{
+"name": "highway HD (3)",
+"parent": "HighWayL",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/highway HD.psd",
+"x": 17.4,
+"y": -1.3,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 11,
+"fid": "21300000"
+},
+{
+"name": "bush HD (8)",
+"parent": "Bushes",
+"active": true,
+"order": 2,
+"sprite": "Assets/Sprites/other/bush HD.psd",
+"x": -30.6753,
+"y": -8.5,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 12,
+"fid": "21300000"
+},
+{
+"name": "highway HD (2)",
+"parent": "HighWayL",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/highway HD.psd",
+"x": 17.4,
+"y": 7.5,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 13,
+"fid": "21300000"
+},
+{
+"name": "purple flag HD",
+"parent": "PurpleSide",
+"active": true,
+"order": 1,
+"sprite": "Assets/Sprites/other/purple flag HD.psd",
+"x": 44.8,
+"y": -2.6,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 14,
+"fid": "21300000"
+},
+{
+"name": "highway HD (7)",
+"parent": "HighWayR",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/highway HD.psd",
+"x": -18.271,
+"y": 16.5,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 15,
+"fid": "21300000"
+},
+{
+"name": "flower purpel HD (7)",
+"parent": "PurpleSide",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/other/flower purpel HD.psd",
+"x": 46.31,
+"y": -15.47,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 16,
+"fid": "21300000"
+},
+{
+"name": "river (3)",
+"parent": "River",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/river/river01 HD.psd",
+"x": -0.7,
+"y": 7.24,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 17,
+"fid": "21300000"
+},
+{
+"name": "yellow flag HD",
+"parent": "YellowSide",
+"active": true,
+"order": 1,
+"sprite": "Assets/Sprites/other/yellow flag HD.psd",
+"x": -44.4,
+"y": -2.6,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 18,
+"fid": "21300000"
+},
+{
+"name": "highway HD (1)",
+"parent": "HighWayR",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/highway HD.psd",
+"x": -18.271,
+"y": 16.5,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 19,
+"fid": "21300000"
+},
+{
+"name": "river (7)",
+"parent": "River",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/river/river01 HD.psd",
+"x": -0.7,
+"y": -28.47,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 20,
+"fid": "21300000"
+},
+{
+"name": "Square",
+"parent": "CrossTheRoad",
+"active": true,
+"order": 10,
+"sprite": null,
+"x": -10.804,
+"y": 3.2332,
+"sx": 0.0,
+"sy": 0.0,
+"color": [
+0.0,
+0.0,
+0.0,
+0.5882353
+],
+"idx": 21,
+"fid": "7482667652216324306"
+},
+{
+"name": "bush HD",
+"parent": "Bushes",
+"active": true,
+"order": 2,
+"sprite": "Assets/Sprites/other/bush HD.psd",
+"x": -43.8,
+"y": -18.0,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 22,
+"fid": "21300000"
+},
+{
+"name": "BottomWall",
+"parent": "Walls",
+"active": true,
+"order": 2,
+"sprite": null,
+"x": -0.002,
+"y": -29.508,
+"sx": 99.1935,
+"sy": 5.0,
+"color": [
+0.26415092,
+0.14304021,
+0.14304021,
+1.0
+],
+"idx": 23,
+"fid": "0"
+},
+{
+"name": "river (6)",
+"parent": "River",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/river/river01 HD.psd",
+"x": -0.7,
+"y": -19.5,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 24,
+"fid": "21300000"
+},
+{
+"name": "highway HD (4)",
+"parent": "HighWayR",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/highway HD.psd",
+"x": -18.271,
+"y": -10.3,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 25,
+"fid": "21300000"
+},
+{
+"name": "bush HD (6)",
+"parent": "Bushes",
+"active": true,
+"order": 2,
+"sprite": "Assets/Sprites/other/bush HD.psd",
+"x": 45.219,
+"y": -19.6044,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 26,
+"fid": "21300000"
+},
+{
+"name": "highway HD (2)",
+"parent": "HighWayR",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/highway HD.psd",
+"x": -18.271,
+"y": 7.5,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 27,
+"fid": "21300000"
+},
+{
+"name": "Pointer",
+"parent": "LeftGrandma",
+"active": true,
+"order": 2,
+"sprite": "Assets/Sprites/grandma/arrow purple HD.psd",
+"x": -42.014,
+"y": -9.1368,
+"sx": 0.8405,
+"sy": 0.805,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 28,
+"fid": "21300000"
+},
+{
+"name": "flower yellow HD (5)",
+"parent": "YellowSide",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/other/flower yellow HD.psd",
+"x": -46.1183,
+"y": 11.6428,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 29,
+"fid": "21300000"
+},
+{
+"name": "flower yellow HD (1)",
+"parent": "YellowSide",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/other/flower yellow HD.psd",
+"x": -43.3232,
+"y": -11.9299,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 30,
+"fid": "21300000"
+},
+{
+"name": "road HD (1)",
+"parent": "RoadL",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/road HD.psd",
+"x": -37.313,
+"y": 16.6,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 31,
+"fid": "21300000"
+},
+{
+"name": "highway HD (3)",
+"parent": "HighWayR",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/highway HD.psd",
+"x": -18.271,
+"y": -1.3,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 32,
+"fid": "21300000"
+},
+{
+"name": "bush HD (5)",
+"parent": "Bushes",
+"active": true,
+"order": 2,
+"sprite": "Assets/Sprites/other/bush HD.psd",
+"x": 43.06,
+"y": -27.24,
+"sx": 0.7348,
+"sy": 0.7348,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 33,
+"fid": "21300000"
+},
+{
+"name": "flower yellow HD (8)",
+"parent": "YellowSide",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/other/flower yellow HD.psd",
+"x": -46.0707,
+"y": 1.7149,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 34,
+"fid": "21300000"
+},
+{
+"name": "flower purpel HD (4)",
+"parent": "PurpleSide",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/other/flower purpel HD.psd",
+"x": 46.0293,
+"y": 23.3825,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 35,
+"fid": "21300000"
+},
+{
+"name": "flower purpel HD (3)",
+"parent": "PurpleSide",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/other/flower purpel HD.psd",
+"x": 43.0478,
+"y": 19.2829,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 36,
+"fid": "21300000"
+},
+{
+"name": "highway HD (4)",
+"parent": "HighWayL",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/highway HD.psd",
+"x": 17.4,
+"y": -10.3,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 37,
+"fid": "21300000"
+},
+{
+"name": "bridge HD",
+"parent": "River",
+"active": true,
+"order": 1,
+"sprite": "Assets/Sprites/river/bridge HD.psd",
+"x": -0.45,
+"y": -1.3,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 38,
+"fid": "21300000"
+},
+{
+"name": "LeftGrandma",
+"parent": "Players",
+"active": true,
+"order": 2,
+"sprite": "Assets/Sprites/grandma/grandma purple idle01 HD.psd",
+"x": -45.404,
+"y": -8.7668,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 39,
+"fid": "21300000"
+},
+{
+"name": "RightGrandma",
+"parent": "Players",
+"active": true,
+"order": 2,
+"sprite": "Assets/Sprites/grandma/grandma yellow idle01 HD.psd",
+"x": 45.496,
+"y": -9.3668,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 40,
+"fid": "21300000"
+},
+{
+"name": "highway HD",
+"parent": "HighWayR",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/highway HD.psd",
+"x": -18.271,
+"y": 25.3,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 41,
+"fid": "21300000"
+},
+{
+"name": "road HD (2)",
+"parent": "RoadR",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/road HD.psd",
+"x": 36.7,
+"y": 7.6,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 42,
+"fid": "21300000"
+},
+{
+"name": "river (2)",
+"parent": "River",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/river/river01 HD.psd",
+"x": -0.7,
+"y": 16.1,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 43,
+"fid": "21300000"
+},
+{
+"name": "river (5)",
+"parent": "River",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/river/river01 HD.psd",
+"x": -0.7,
+"y": -10.53,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 44,
+"fid": "21300000"
+},
+{
+"name": "highway HD (5)",
+"parent": "HighWayL",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/highway HD.psd",
+"x": 17.4,
+"y": -19.3,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 45,
+"fid": "21300000"
+},
+{
+"name": "road HD (6)",
+"parent": "RoadL",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/road HD.psd",
+"x": -37.313,
+"y": -27.64,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 46,
+"fid": "21300000"
+},
+{
+"name": "flower yellow HD (6)",
+"parent": "YellowSide",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/other/flower yellow HD.psd",
+"x": -43.1368,
+"y": 17.8853,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 47,
+"fid": "21300000"
+},
+{
+"name": "bush HD (9)",
+"parent": "Bushes",
+"active": true,
+"order": 2,
+"sprite": "Assets/Sprites/other/bush HD.psd",
+"x": -31.6,
+"y": -10.4,
+"sx": 0.7348,
+"sy": 0.7348,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 48,
+"fid": "21300000"
+},
+{
+"name": "flower yellow HD (7)",
+"parent": "YellowSide",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/other/flower yellow HD.psd",
+"x": -45.932,
+"y": 23.662,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 49,
+"fid": "21300000"
+},
+{
+"name": "flower purpel HD (5)",
+"parent": "PurpleSide",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/other/flower purpel HD.psd",
+"x": 45.4703,
+"y": -6.06,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 50,
+"fid": "21300000"
+},
+{
+"name": "bush HD",
+"parent": "Bushes",
+"active": true,
+"order": 2,
+"sprite": "Assets/Sprites/other/bush HD.psd",
+"x": -47.1185,
+"y": 17.8,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 51,
+"fid": "21300000"
+},
+{
+"name": "highway HD (5)",
+"parent": "HighWayR",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/highway HD.psd",
+"x": -18.271,
+"y": -19.3,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 52,
+"fid": "21300000"
+},
+{
+"name": "highway HD (6)",
+"parent": "HighWayR",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/highway HD.psd",
+"x": -18.271,
+"y": -28.1,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 53,
+"fid": "21300000"
+},
+{
+"name": "flower yellow HD (2)",
+"parent": "YellowSide",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/other/flower yellow HD.psd",
+"x": -46.3047,
+"y": -15.3772,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 54,
+"fid": "21300000"
+},
+{
+"name": "road HD (4)",
+"parent": "RoadR",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/road HD.psd",
+"x": 36.7,
+"y": -10.2,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 55,
+"fid": "21300000"
+},
+{
+"name": "LeftWall",
+"parent": "Walls",
+"active": true,
+"order": 2,
+"sprite": null,
+"x": -50.502,
+"y": -0.008,
+"sx": 5.0,
+"sy": 59.5095,
+"color": [
+0.26415092,
+0.14304021,
+0.14304021,
+1.0
+],
+"idx": 56,
+"fid": "0"
+},
+{
+"name": "flower yellow HD (4)",
+"parent": "YellowSide",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/other/flower yellow HD.psd",
+"x": -43.6027,
+"y": 6.0524,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 57,
+"fid": "21300000"
+},
+{
+"name": "flower purpel HD",
+"parent": "PurpleSide",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/other/flower purpel HD.psd",
+"x": 45.2839,
+"y": 5.3071,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 58,
+"fid": "21300000"
+},
+{
+"name": "RightWall",
+"parent": "Walls",
+"active": true,
+"order": 2,
+"sprite": null,
+"x": 50.498,
+"y": -0.008,
+"sx": 5.0,
+"sy": 56.7738,
+"color": [
+0.5529412,
+0.7803922,
+0.24705884,
+1.0
+],
+"idx": 59,
+"fid": "0"
+},
+{
+"name": "highway HD (6)",
+"parent": "HighWayL",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/highway HD.psd",
+"x": 17.4,
+"y": -28.1,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 60,
+"fid": "21300000"
+},
+{
+"name": "road HD (1)",
+"parent": "RoadR",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/road HD.psd",
+"x": 36.7,
+"y": 16.6,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 61,
+"fid": "21300000"
+},
+{
+"name": "highway HD",
+"parent": "HighWayL",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/highway HD.psd",
+"x": 17.4,
+"y": 25.3,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 62,
+"fid": "21300000"
+},
+{
+"name": "Pointer",
+"parent": "RightGrandma",
+"active": true,
+"order": 2,
+"sprite": "Assets/Sprites/grandma/arrow yellow HD.psd",
+"x": 42.306,
+"y": -9.5568,
+"sx": 0.8405,
+"sy": 0.805,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 63,
+"fid": "21300000"
+},
+{
+"name": "road HD (5)",
+"parent": "RoadR",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/road HD.psd",
+"x": 36.7,
+"y": -19.11,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 64,
+"fid": "21300000"
+},
+{
+"name": "river (1)",
+"parent": "River",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/river/river01 HD.psd",
+"x": -0.7,
+"y": 25.1,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 65,
+"fid": "21300000"
+},
+{
+"name": "road HD",
+"parent": "RoadR",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/road HD.psd",
+"x": 36.7,
+"y": 25.4,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 66,
+"fid": "21300000"
+},
+{
+"name": "flower purpel HD (9)",
+"parent": "PurpleSide",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/other/flower purpel HD.psd",
+"x": 42.5052,
+"y": 0.6616,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 67,
+"fid": "21300000"
+},
+{
+"name": "TopWall",
+"parent": "Walls",
+"active": true,
+"order": 2,
+"sprite": null,
+"x": -0.002,
+"y": 29.492,
+"sx": 114.374,
+"sy": 5.0,
+"color": [
+0.26415092,
+0.14304021,
+0.14304021,
+1.0
+],
+"idx": 68,
+"fid": "0"
+},
+{
+"name": "bush HD (7)",
+"parent": "Bushes",
+"active": true,
+"order": 2,
+"sprite": "Assets/Sprites/other/bush HD.psd",
+"x": 30.4,
+"y": 5.8,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 69,
+"fid": "21300000"
+},
+{
+"name": "bush HD (1)",
+"parent": "Bushes",
+"active": true,
+"order": 2,
+"sprite": "Assets/Sprites/other/bush HD.psd",
+"x": -31.1345,
+"y": 26.7,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 70,
+"fid": "21300000"
+},
+{
+"name": "Grass",
+"parent": "Field",
+"active": true,
+"order": -1,
+"sprite": null,
+"x": 0.5,
+"y": 0.0,
+"sx": 115.7558,
+"sy": 71.0431,
+"color": [
+0.5529412,
+0.7803922,
+0.24705884,
+1.0
+],
+"idx": 71,
+"fid": "7482667652216324306"
+},
+{
+"name": "flower purpel HD (6)",
+"parent": "PurpleSide",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/other/flower purpel HD.psd",
+"x": 43.3273,
+"y": -10.72,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 72,
+"fid": "21300000"
+},
+{
+"name": "road HD (5)",
+"parent": "RoadL",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/road HD.psd",
+"x": -37.313,
+"y": -18.8,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 73,
+"fid": "21300000"
+},
+{
+"name": "Field",
+"parent": "GameController",
+"active": true,
+"order": 0,
+"sprite": null,
+"x": 0.0,
+"y": 0.0,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+0.0491278,
+0.2830189,
+0.16829559,
+1.0
+],
+"idx": 74,
+"fid": "0"
+},
+{
+"name": "road HD (6)",
+"parent": "RoadR",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/road HD.psd",
+"x": 36.7,
+"y": -27.95,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 75,
+"fid": "21300000"
+},
+{
+"name": "flower yellow HD",
+"parent": "YellowSide",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/other/flower yellow HD.psd",
+"x": -46.32,
+"y": -8.76,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 76,
+"fid": "21300000"
+},
+{
+"name": "highway HD (1)",
+"parent": "HighWayL",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/highway HD.psd",
+"x": 17.4,
+"y": 16.5,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 77,
+"fid": "21300000"
+},
+{
+"name": "bridge rail HD",
+"parent": "bridge HD",
+"active": true,
+"order": 3,
+"sprite": "Assets/Sprites/river/bridge rail HD.psd",
+"x": -0.44,
+"y": -1.3,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 78,
+"fid": "21300000"
+},
+{
+"name": "road HD (2)",
+"parent": "RoadL",
+"active": true,
+"order": 0,
+"sprite": "Assets/Sprites/roads/road HD.psd",
+"x": -37.313,
+"y": 7.6,
+"sx": 1.0,
+"sy": 1.0,
+"color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"idx": 79,
+"fid": "21300000"
+}
+]

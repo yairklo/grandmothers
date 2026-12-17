@@ -1,32 +1,117 @@
 name: Build & Deploy WebGL
 
+# Manual builds and maintainer-approved, same-repository PR previews.
 on:
   push:
-    branches:
-      - main
+    branches: [astra/online-multiplayer-v2]
+  pull_request:
+    types: [labeled]
   workflow_dispatch:
+    inputs:
+      folder:
+        description: Where to publish
+        type: choice
+        options: [next, preview]
+        default: next
 
-permissions:
-  contents: write
+permissions: {}
+
+# Unrelated labels and fork events must not evict an existing pending WebGL build.
+concurrency: ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[build-next] ')) || (github.event.label.name == 'build-preview' && github.event.pull_request.head.repo.full_name == github.repository)) && 'build-webgl' || format('ignored-webgl-{0}', github.run_id) }}
 
 jobs:
+  admit:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[build-next] ')) || (github.event.label.name == 'build-preview' && github.event.pull_request.head.repo.full_name == github.repository)
+    permissions:
+      contents: read
+      pull-requests: write
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.request.outputs.ref }}
+      sha: ${{ steps.request.outputs.sha }}
+      folder: ${{ steps.request.outputs.folder }}
+    steps:
+      - id: request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          TARGET: ${{ inputs.folder }}
+          SENDER: ${{ github.event.sender.login }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == push ]]; then
+            [[ "$GITHUB_REF" == refs/heads/astra/online-multiplayer-v2 ]]
+            TARGET=next
+          fi
+          if [[ "$EVENT" == workflow_dispatch || "$EVENT" == push ]]; then
+            [[ "$TARGET" != next || "$GITHUB_REF" == refs/heads/astra/online-multiplayer-v2 ]]
+            [[ "$TARGET" == next || "$TARGET" == preview ]]
+            printf 'ref=%s\nsha=%s\nfolder=%s\n' "$GITHUB_REF_NAME" "$GITHUB_SHA" "$TARGET" >> "$GITHUB_OUTPUT"
+            exit
+          fi
+          [[ "$HEAD_REPO" == "$GITHUB_REPOSITORY" && "$PR" =~ ^[0-9]+$ && "$HEAD_SHA" =~ ^[a-f0-9]{40}$ ]]
+          git check-ref-format "refs/heads/$HEAD_REF"
+          permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$SENDER/permission" --jq .permission)
+          case "$permission" in admin|maintain|write) ;; *) echo 'Repository write access is required to request a build.'; exit 1;; esac
+          # Fail closed if the request was withdrawn or the PR changed while queued.
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -e --arg sha "$HEAD_SHA" --arg repo "$HEAD_REPO" \
+            '.state == "open" and .head.sha == $sha and .head.repo.full_name == $repo and any(.labels[]; .name == "build-preview")' >/dev/null
+          gh api --method DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/build-preview" --silent
+          printf 'ref=%s\nsha=%s\nfolder=preview\n' "$HEAD_REF" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: admit
+    permissions:
+      contents: read
     name: Build Unity WebGL
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      # unity-builder reads the serial from the .ulf file. With any other licence file it only fails
+      # after about ten minutes, with a misleading timeout.
+      - name: Check the Unity licence secrets
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          fail() { echo "::error title=Unity licence::$1"; exit 1; }
+          [ -n "$UNITY_LICENSE" ] || fail "The secret UNITY_LICENSE is missing."
+          [ -n "$UNITY_EMAIL" ] || fail "The secret UNITY_EMAIL is missing."
+          [ -n "$UNITY_PASSWORD" ] || fail "The secret UNITY_PASSWORD is missing."
+          case "$UNITY_LICENSE" in
+            *'<DeveloperData Value="'*) echo "UNITY_LICENSE is a .ulf file." ;;
+            *'<?xml'*) fail "UNITY_LICENSE is an XML file without a serial (probably UnityEntitlementLicense.xml). It must hold the whole of Unity_lic.ulf." ;;
+            *) fail "UNITY_LICENSE is not a licence file. It must hold the whole of Unity_lic.ulf." ;;
+          esac
+
+      - uses: actions/checkout@v4
         with:
           lfs: true
+          ref: ${{ needs.admit.outputs.sha }}
+          persist-credentials: false
 
-      - name: Cache Unity Library
-        uses: actions/cache@v4
+      - uses: actions/cache@v4
         with:
           path: Library
           key: Library-WebGL-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
-          restore-keys: |
-            Library-WebGL-
-            Library-
+          restore-keys: Library-WebGL-
+
+      # As in the published builds: Brotli with the JavaScript fallback (GitHub Pages sends no
+      # Content-Encoding header) and High stripping. Not committed, so Editor builds stay quick.
+      - name: Use release settings
+        run: |
+          f=ProjectSettings/ProjectSettings.asset
+          sed -i -e 's/^  webGLCompressionFormat: .*/  webGLCompressionFormat: 0/' \
+                 -e 's/^  webGLDecompressionFallback: .*/  webGLDecompressionFallback: 1/' \
+                 -e 's/^  managedStrippingLevel: {}$/  managedStrippingLevel:\n    WebGL: 3/' $f
+          grep -q '^  webGLCompressionFormat: 0' $f
+          grep -q '^  webGLDecompressionFallback: 1' $f
+          grep -q '^    WebGL: 3' $f
 
       - name: Build WebGL
         uses: game-ci/unity-builder@v4
@@ -37,38 +122,57 @@ jobs:
         with:
           targetPlatform: WebGL
           unityVersion: 2021.3.12f1
+          buildName: granny
+          versioning: None
+          allowDirtyBuild: true
 
-      - name: Organize build files
+      - name: Check the build
+        id: out
         run: |
-          if [ -d "build/WebGL/WebGL" ]; then
-            echo "Found nested WebGL folder, flattening..."
-            cp -rn build/WebGL/WebGL/* build/WebGL/ || true
-          fi
-          # Copy vercel.json into the build output so it's packaged in the artifact
-          cp vercel.json build/WebGL/ || true
+          index=$(find build -name index.html | head -n 1)
+          [ -n "$index" ] || { echo "::error::No index.html under build/"; exit 1; }
+          dir=$(dirname "$index")
+          sudo chown -R "$USER" build
+          ls -la "$dir" "$dir/Build"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
 
-      - name: Upload WebGL Artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: granny-crossing-webgl
-          path: build/WebGL
+          path: ${{ steps.out.outputs.dir }}
 
-  deploy-github-pages:
-    name: Deploy to GitHub Pages
-    needs: build
+  publish:
+    needs: [admit, build]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Download WebGL Build Artifact
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+        with:
+          # The write-enabled publisher must never check out the PR game tree.
+          ref: ${{ github.event.pull_request.base.sha || needs.admit.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
         with:
           name: granny-crossing-webgl
-          path: build/WebGL
+          path: webgl-output
 
-      - name: Deploy to gh-pages branch
+      - name: Publish to /next/ on the live site
+        if: (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.admit.outputs.folder == 'next' && needs.admit.outputs.ref == 'astra/online-multiplayer-v2'
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           branch: gh-pages
-          folder: build/WebGL
+          folder: webgl-output
+          target-folder: next
+          clean: false # never delete other builds on the live site
+          commit-message: "Build /next/ from ${{ needs.admit.outputs.ref }} (${{ needs.admit.outputs.sha }})"
+
+      - name: Keep as a preview, off the site
+        if: needs.admit.outputs.folder == 'preview'
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: webgl-previews
+          folder: webgl-output
+          target-folder: ${{ needs.admit.outputs.ref }}
+          clean: false
+          commit-message: "Preview of ${{ needs.admit.outputs.ref }} (${{ needs.admit.outputs.sha }})"

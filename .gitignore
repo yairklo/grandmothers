@@ -70,3 +70,14 @@ crashlytics-build.properties
 # Temporary auto-generated Android Assets
 /[Aa]ssets/[Ss]treamingAssets/aa.meta
 /[Aa]ssets/[Ss]treamingAssets/aa/*
+# macOS / JetBrains
+.DS_Store
+.idea/
+
+# Local tooling output
+Tools~/**/bin/
+Tools~/**/obj/
+Tools~/.cache/
+
+# The hand-written test and compile-check projects are source, unlike Unity's generated ones
+!/Tools~/*/*.csproj

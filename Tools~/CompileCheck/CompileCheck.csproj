@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Compiles all game scripts (Assets/Scripts and Assets/Online) without a Unity install, against the
+    UnityEngine 2021.3 reference assemblies from NuGet. Same C# version and .NET profile as the project.
+      dotnet build Tools~/CompileCheck                              native player
+      dotnet build Tools~/CompileCheck -p:GameDefines=UNITY_WEBGL   WebGL player
+    Code inside #if UNITY_EDITOR is not covered: UnityEditor is not on NuGet.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>Assembly-CSharp</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <DefineConstants>$(GameDefines)</DefineConstants>
+    <!-- Serialized and reserved fields that Unity assigns or that the scripts keep unused. -->
+    <NoWarn>$(NoWarn);CS0414;CS0649;CS0169;CS0219</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <GameScript Include="../../Assets/Scripts/**/*.cs;../../Assets/Online/**/*.cs" />
+    <Compile Include="@(GameScript);Stubs/*.cs" />
+    <!-- The project is on 2021.3.12f1, which NuGet doesn't have; this is the same LTS release line. -->
+    <PackageReference Include="UnityEngine.Modules" Version="2021.3.33" />
+  </ItemGroup>
+  <Target Name="ReportScripts" BeforeTargets="CoreCompile">
+    <Message Importance="high" Text="Compiling @(GameScript->Count()) game scripts, defines: [$(GameDefines)]" />
+    <Message Importance="high" Text="  %(GameScript.Identity)" />
+  </Target>
+</Project>

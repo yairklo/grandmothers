@@ -1,0 +1,2169 @@
+fileFormatVersion: 2
+guid: dbb00ec8a4742eef172ff219b9a84e35
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 12
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMasterTextureLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 0
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 0
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 10
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 3
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 3
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 3
+    buildTarget: Server
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Zelda grandma purple idle01 HD
+      rect:
+        serializedVersion: 2
+        x: 45
+        y: 46
+        width: 9
+        height: 20
+      alignment: 9
+      pivot: {x: 2.5, y: 1.125}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c869994671fa612a33114c05cb46b31f
+      internalID: 21300000
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Zelda grandma purple idle02 HD
+      rect:
+        serializedVersion: 2
+        x: 56
+        y: 46
+        width: 9
+        height: 20
+      alignment: 9
+      pivot: {x: 2.38888889, y: 1.125}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5222d7f59936672da2b88c7398337676
+      internalID: 21300002
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Zelda grandma purple throw HD
+      rect:
+        serializedVersion: 2
+        x: 32
+        y: 46
+        width: 11
+        height: 20
+      alignment: 9
+      pivot: {x: 2.22727273, y: 1.125}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 139ef5cef71e6a18a8f196a0e9eef1b6
+      internalID: 21300004
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Zelda purple_throw_0
+      rect:
+        serializedVersion: 2
+        x: 32
+        y: 46
+        width: 11
+        height: 20
+      alignment: 9
+      pivot: {x: 2.22727273, y: 1.125}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 102fe2519ef601ebd80c82b0aa2b3248
+      internalID: 21300006
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Zelda purple_throw_1
+      rect:
+        serializedVersion: 2
+        x: 32
+        y: 46
+        width: 11
+        height: 20
+      alignment: 9
+      pivot: {x: 2.22727273, y: 1.125}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5b449caa0b04a8f8fd48bbd14164cb37
+      internalID: 21300008
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Zelda purple_throw_2
+      rect:
+        serializedVersion: 2
+        x: 32
+        y: 46
+        width: 11
+        height: 20
+      alignment: 9
+      pivot: {x: 2.22727273, y: 1.125}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1c3bfc20b011f8fc884de836423e3f1c
+      internalID: 21300010
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Zelda purple_throw_3
+      rect:
+        serializedVersion: 2
+        x: 32
+        y: 46
+        width: 11
+        height: 20
+      alignment: 9
+      pivot: {x: 2.22727273, y: 1.125}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 52c7b6dffd6ffbe5fbaf6ca4a746d8cb
+      internalID: 21300012
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Zelda purple_throw_4
+      rect:
+        serializedVersion: 2
+        x: 32
+        y: 46
+        width: 11
+        height: 20
+      alignment: 9
+      pivot: {x: 2.22727273, y: 1.125}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 27342d447006bfa61c739839b12d7315
+      internalID: 21300014
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Zelda purple_throw_5
+      rect:
+        serializedVersion: 2
+        x: 45
+        y: 46
+        width: 9
+        height: 20
+      alignment: 9
+      pivot: {x: 2.5, y: 1.125}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 30dc8b1ba41ca1190ec6890b076bd1d6
+      internalID: 21300016
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Zelda grandma yellow idle01 HD
+      rect:
+        serializedVersion: 2
+        x: 56
+        y: 46
+        width: 9
+        height: 20
+      alignment: 9
+      pivot: {x: 2.27777778, y: 1.125}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2cfd3720aa40a5c1d4771eb7e14a6313
+      internalID: 21300018
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Zelda grandma yellow idle02 HD
+      rect:
+        serializedVersion: 2
+        x: 45
+        y: 46
+        width: 9
+        height: 20
+      alignment: 9
+      pivot: {x: 2.38888889, y: 1.125}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: bbb5fc987021b98ba772418033defdb3
+      internalID: 21300020
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Zelda grandma yellow throw HD
+      rect:
+        serializedVersion: 2
+        x: 32
+        y: 46
+        width: 11
+        height: 20
+      alignment: 9
+      pivot: {x: 2.22727273, y: 1.125}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b23707a147b7ffa8552ea220bf22b527
+      internalID: 21300022
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Zelda yellow_throw_0
+      rect:
+        serializedVersion: 2
+        x: 32
+        y: 46
+        width: 11
+        height: 20
+      alignment: 9
+      pivot: {x: 2.22727273, y: 1.125}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4ecc0f517963afe497f9fcf22ae8aba1
+      internalID: 21300024
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Zelda yellow_throw_1
+      rect:
+        serializedVersion: 2
+        x: 32
+        y: 46
+        width: 11
+        height: 20
+      alignment: 9
+      pivot: {x: 2.22727273, y: 1.125}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8e487976dbd6d0a0bdee63dbe31e7139
+      internalID: 21300026
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Zelda yellow_throw_2
+      rect:
+        serializedVersion: 2
+        x: 32
+        y: 46
+        width: 11
+        height: 20
+      alignment: 9
+      pivot: {x: 2.22727273, y: 1.125}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 21d26892bfc5a10f42ae5443590909f3
+      internalID: 21300028
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Zelda yellow_throw_3
+      rect:
+        serializedVersion: 2
+        x: 32
+        y: 46
+        width: 11
+        height: 20
+      alignment: 9
+      pivot: {x: 2.22727273, y: 1.125}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2f8a779630137b33e4f49b9d3fa248de
+      internalID: 21300030
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Zelda yellow_throw_4
+      rect:
+        serializedVersion: 2
+        x: 32
+        y: 46
+        width: 11
+        height: 20
+      alignment: 9
+      pivot: {x: 2.22727273, y: 1.125}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 427e03ac05dd7b95ff3e199d264940ba
+      internalID: 21300032
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Zelda yellow_throw_5
+      rect:
+        serializedVersion: 2
+        x: 56
+        y: 46
+        width: 9
+        height: 20
+      alignment: 9
+      pivot: {x: 2.27777778, y: 1.125}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7f3b4c484a134742415bd13e6e8bd8d2
+      internalID: 21300034
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Rosa grandma purple idle01 HD
+      rect:
+        serializedVersion: 2
+        x: 74
+        y: 14
+        width: 18
+        height: 6
+      alignment: 9
+      pivot: {x: 0.416666667, y: -0.25}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f3e361c2ddcf4fa3e23e70d3f83a8d72
+      internalID: 21300036
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Rosa grandma purple idle02 HD
+      rect:
+        serializedVersion: 2
+        x: 74
+        y: 14
+        width: 18
+        height: 6
+      alignment: 9
+      pivot: {x: 0.361111111, y: -0.0833333333}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7db4bf5aed65f6b4e3766d486a96907f
+      internalID: 21300038
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Rosa grandma purple throw HD
+      rect:
+        serializedVersion: 2
+        x: 74
+        y: 14
+        width: 18
+        height: 6
+      alignment: 9
+      pivot: {x: 0.527777778, y: -0.25}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7284a033b8bf0fd14889c901b1768f32
+      internalID: 21300040
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Rosa purple_throw_0
+      rect:
+        serializedVersion: 2
+        x: 74
+        y: 14
+        width: 18
+        height: 6
+      alignment: 9
+      pivot: {x: 0.527777778, y: -0.25}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d5553a09e9d057d03ec4010eb568fd6e
+      internalID: 21300042
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Rosa purple_throw_1
+      rect:
+        serializedVersion: 2
+        x: 74
+        y: 14
+        width: 18
+        height: 6
+      alignment: 9
+      pivot: {x: 0.527777778, y: -0.25}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6b8789e1010dec01328d936c9c479778
+      internalID: 21300044
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Rosa purple_throw_2
+      rect:
+        serializedVersion: 2
+        x: 74
+        y: 14
+        width: 18
+        height: 6
+      alignment: 9
+      pivot: {x: 0.527777778, y: -0.25}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b70da14afdf21000e30de4d503943cc6
+      internalID: 21300046
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Rosa purple_throw_3
+      rect:
+        serializedVersion: 2
+        x: 74
+        y: 14
+        width: 18
+        height: 6
+      alignment: 9
+      pivot: {x: 0.527777778, y: -0.25}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6d44b848f191695e7db45c5eab50792d
+      internalID: 21300048
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Rosa purple_throw_4
+      rect:
+        serializedVersion: 2
+        x: 74
+        y: 14
+        width: 18
+        height: 6
+      alignment: 9
+      pivot: {x: 0.527777778, y: -0.25}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: bdce168b1a55d57b854582a6eab98fdf
+      internalID: 21300050
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Rosa purple_throw_5
+      rect:
+        serializedVersion: 2
+        x: 74
+        y: 14
+        width: 18
+        height: 6
+      alignment: 9
+      pivot: {x: 0.416666667, y: -0.25}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b6087a12d41e53d9f83e116445b1f9b4
+      internalID: 21300052
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Rosa grandma yellow idle01 HD
+      rect:
+        serializedVersion: 2
+        x: 74
+        y: 14
+        width: 18
+        height: 6
+      alignment: 9
+      pivot: {x: 0.305555556, y: -0.0833333333}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d8d6a07330272f0ce0ae149a519dd463
+      internalID: 21300054
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Rosa grandma yellow idle02 HD
+      rect:
+        serializedVersion: 2
+        x: 74
+        y: 14
+        width: 18
+        height: 6
+      alignment: 9
+      pivot: {x: 0.361111111, y: -0.25}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 10e0df32c7c6c59bc486530aee252bb4
+      internalID: 21300056
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Rosa grandma yellow throw HD
+      rect:
+        serializedVersion: 2
+        x: 74
+        y: 14
+        width: 18
+        height: 6
+      alignment: 9
+      pivot: {x: 0.527777778, y: -0.25}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: dfc8db5845bb21d0a3c97a0b842c9812
+      internalID: 21300058
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Rosa yellow_throw_0
+      rect:
+        serializedVersion: 2
+        x: 74
+        y: 14
+        width: 18
+        height: 6
+      alignment: 9
+      pivot: {x: 0.527777778, y: -0.25}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 170b048718ff6ca045404cf79c5d7791
+      internalID: 21300060
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Rosa yellow_throw_1
+      rect:
+        serializedVersion: 2
+        x: 74
+        y: 14
+        width: 18
+        height: 6
+      alignment: 9
+      pivot: {x: 0.527777778, y: -0.25}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f2c9de0d289c7534d250c1907f8a1cb4
+      internalID: 21300062
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Rosa yellow_throw_2
+      rect:
+        serializedVersion: 2
+        x: 74
+        y: 14
+        width: 18
+        height: 6
+      alignment: 9
+      pivot: {x: 0.527777778, y: -0.25}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: fc0f900e4c91353381b3dda98b9f19a1
+      internalID: 21300064
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Rosa yellow_throw_3
+      rect:
+        serializedVersion: 2
+        x: 74
+        y: 14
+        width: 18
+        height: 6
+      alignment: 9
+      pivot: {x: 0.527777778, y: -0.25}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e8f5c1d9873d697ebf154d37617ffea5
+      internalID: 21300066
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Rosa yellow_throw_4
+      rect:
+        serializedVersion: 2
+        x: 74
+        y: 14
+        width: 18
+        height: 6
+      alignment: 9
+      pivot: {x: 0.527777778, y: -0.25}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 631a6ca6966d01bcc6c1e303ba7037cc
+      internalID: 21300068
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Rosa yellow_throw_5
+      rect:
+        serializedVersion: 2
+        x: 74
+        y: 14
+        width: 18
+        height: 6
+      alignment: 9
+      pivot: {x: 0.305555556, y: -0.0833333333}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 21dfb77c63132798c5ad234e07959550
+      internalID: 21300070
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pnina grandma purple idle01 HD
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 22
+        width: 23
+        height: 19
+      alignment: 9
+      pivot: {x: 0.195652174, y: 1.18421053}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d90aa6b4740700d22d0ef7ce30e0d05e
+      internalID: 21300072
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pnina grandma purple idle02 HD
+      rect:
+        serializedVersion: 2
+        x: 52
+        y: 23
+        width: 23
+        height: 18
+      alignment: 9
+      pivot: {x: 0.195652174, y: 1.25}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7c4762fbf04f85926f35e00a412918e6
+      internalID: 21300074
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pnina grandma purple throw HD
+      rect:
+        serializedVersion: 2
+        x: 67
+        y: 47
+        width: 24
+        height: 19
+      alignment: 9
+      pivot: {x: -0.395833333, y: 0.657894737}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 82764565db7ff0ab9e37dbb385f4b46d
+      internalID: 21300076
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pnina purple_throw_0
+      rect:
+        serializedVersion: 2
+        x: 67
+        y: 47
+        width: 24
+        height: 19
+      alignment: 9
+      pivot: {x: -0.395833333, y: 0.657894737}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 593071dce998d34a6bafe7ce21ffa2fe
+      internalID: 21300078
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pnina purple_throw_1
+      rect:
+        serializedVersion: 2
+        x: 67
+        y: 47
+        width: 24
+        height: 19
+      alignment: 9
+      pivot: {x: -0.395833333, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ab43db0d467942470aedcc9418f8a52d
+      internalID: 21300080
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pnina purple_throw_2
+      rect:
+        serializedVersion: 2
+        x: 67
+        y: 47
+        width: 24
+        height: 19
+      alignment: 9
+      pivot: {x: -0.395833333, y: 0.605263158}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b0638e4fd6062844b0b628e1b161a95c
+      internalID: 21300082
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pnina purple_throw_3
+      rect:
+        serializedVersion: 2
+        x: 67
+        y: 47
+        width: 24
+        height: 19
+      alignment: 9
+      pivot: {x: -0.354166667, y: 0.815789474}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: bd6f02be4c76c18ef2d5d7b150cc6543
+      internalID: 21300084
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pnina purple_throw_4
+      rect:
+        serializedVersion: 2
+        x: 67
+        y: 47
+        width: 24
+        height: 19
+      alignment: 9
+      pivot: {x: -0.3125, y: 1.02631579}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a8a795dee327f52d2ed466c9594f7420
+      internalID: 21300086
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pnina purple_throw_5
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 22
+        width: 23
+        height: 19
+      alignment: 9
+      pivot: {x: 0.195652174, y: 1.18421053}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: dc020c50aeb16e4dc0850e5307d650eb
+      internalID: 21300088
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pnina grandma yellow idle01 HD
+      rect:
+        serializedVersion: 2
+        x: 77
+        y: 23
+        width: 23
+        height: 18
+      alignment: 9
+      pivot: {x: 0.152173913, y: 1.25}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f5237996f8c4d74119fa56a4e2457566
+      internalID: 21300090
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pnina grandma yellow idle02 HD
+      rect:
+        serializedVersion: 2
+        x: 27
+        y: 22
+        width: 23
+        height: 19
+      alignment: 9
+      pivot: {x: 0.152173913, y: 1.18421053}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: bed191bc01952579bce22a2bf4df57a8
+      internalID: 21300092
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pnina grandma yellow throw HD
+      rect:
+        serializedVersion: 2
+        x: 93
+        y: 47
+        width: 24
+        height: 19
+      alignment: 9
+      pivot: {x: -0.395833333, y: 0.657894737}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f2bb0b4148526060f83a2a6f00b56b5d
+      internalID: 21300094
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pnina yellow_throw_0
+      rect:
+        serializedVersion: 2
+        x: 93
+        y: 47
+        width: 24
+        height: 19
+      alignment: 9
+      pivot: {x: -0.395833333, y: 0.657894737}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 14a6f8f4568a14c3f43ce06a38a622b7
+      internalID: 21300096
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pnina yellow_throw_1
+      rect:
+        serializedVersion: 2
+        x: 93
+        y: 47
+        width: 24
+        height: 19
+      alignment: 9
+      pivot: {x: -0.395833333, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ae05a0deae2d0bf77034229936b564dc
+      internalID: 21300098
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pnina yellow_throw_2
+      rect:
+        serializedVersion: 2
+        x: 93
+        y: 47
+        width: 24
+        height: 19
+      alignment: 9
+      pivot: {x: -0.395833333, y: 0.605263158}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3e10e959afbef04da29c803f8c64590d
+      internalID: 21300100
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pnina yellow_throw_3
+      rect:
+        serializedVersion: 2
+        x: 93
+        y: 47
+        width: 24
+        height: 19
+      alignment: 9
+      pivot: {x: -0.354166667, y: 0.815789474}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 15a24a184ad14a0e2a72eb17a0ae0552
+      internalID: 21300102
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pnina yellow_throw_4
+      rect:
+        serializedVersion: 2
+        x: 93
+        y: 47
+        width: 24
+        height: 19
+      alignment: 9
+      pivot: {x: -0.3125, y: 1.02631579}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 251373621a80b182cfcd3c8e01d2d004
+      internalID: 21300104
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pnina yellow_throw_5
+      rect:
+        serializedVersion: 2
+        x: 77
+        y: 23
+        width: 23
+        height: 18
+      alignment: 9
+      pivot: {x: 0.152173913, y: 1.25}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 75522520a0b4bf261c71dcbc02c55eea
+      internalID: 21300106
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Mazal grandma purple idle01 HD
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 43
+        width: 28
+        height: 23
+      alignment: 9
+      pivot: {x: 0.410714286, y: 0.195652174}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 98cd5cb5f313cc3e8f613fb9af3c7390
+      internalID: 21300108
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Mazal grandma purple idle02 HD
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 43
+        width: 28
+        height: 23
+      alignment: 9
+      pivot: {x: 0.375, y: 0.239130435}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 61aa50f015ba492fea9845a624161bbf
+      internalID: 21300110
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Mazal grandma purple throw HD
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 43
+        width: 28
+        height: 23
+      alignment: 9
+      pivot: {x: 0.482142857, y: 0.195652174}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3bb65ca334eea1ece4657a84959a86ec
+      internalID: 21300112
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Mazal purple_throw_0
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 43
+        width: 28
+        height: 23
+      alignment: 9
+      pivot: {x: 0.482142857, y: 0.195652174}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 672cee3ce09ba1f7fcd34b42066b9c21
+      internalID: 21300114
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Mazal purple_throw_1
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 43
+        width: 28
+        height: 23
+      alignment: 9
+      pivot: {x: 0.482142857, y: 0.195652174}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 17cf74867d93f13eb86c7a6b87504868
+      internalID: 21300116
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Mazal purple_throw_2
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 43
+        width: 28
+        height: 23
+      alignment: 9
+      pivot: {x: 0.482142857, y: 0.195652174}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 92b117f8e22251d90d0f50a3c004ca1d
+      internalID: 21300118
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Mazal purple_throw_3
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 43
+        width: 28
+        height: 23
+      alignment: 9
+      pivot: {x: 0.482142857, y: 0.195652174}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1ed3b95bf02afedc13bcb3a8456fc60b
+      internalID: 21300120
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Mazal purple_throw_4
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 43
+        width: 28
+        height: 23
+      alignment: 9
+      pivot: {x: 0.482142857, y: 0.195652174}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d7eb4f5cd1d25ffdc0c4980461b4691b
+      internalID: 21300122
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Mazal purple_throw_5
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 43
+        width: 28
+        height: 23
+      alignment: 9
+      pivot: {x: 0.410714286, y: 0.195652174}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0171d9d88688f2a08bf4ed0da6587b71
+      internalID: 21300124
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Mazal grandma yellow idle01 HD
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 43
+        width: 28
+        height: 23
+      alignment: 9
+      pivot: {x: 0.339285714, y: 0.239130435}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 01e06cd00c8befc0f2d366eaba9d461c
+      internalID: 21300126
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Mazal grandma yellow idle02 HD
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 43
+        width: 28
+        height: 23
+      alignment: 9
+      pivot: {x: 0.375, y: 0.195652174}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b5ea8b57b0f9b662e18d183404883eb1
+      internalID: 21300128
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Mazal grandma yellow throw HD
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 43
+        width: 28
+        height: 23
+      alignment: 9
+      pivot: {x: 0.482142857, y: 0.195652174}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 680015d84b0c9c7d890687f5462b0a89
+      internalID: 21300130
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Mazal yellow_throw_0
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 43
+        width: 28
+        height: 23
+      alignment: 9
+      pivot: {x: 0.482142857, y: 0.195652174}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: fe8adff1e2ac1588819115754e83737c
+      internalID: 21300132
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Mazal yellow_throw_1
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 43
+        width: 28
+        height: 23
+      alignment: 9
+      pivot: {x: 0.482142857, y: 0.195652174}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 00a0a06531d7c53dde95084d3c58631b
+      internalID: 21300134
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Mazal yellow_throw_2
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 43
+        width: 28
+        height: 23
+      alignment: 9
+      pivot: {x: 0.482142857, y: 0.195652174}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: adb48d9c3b3c9f6b17aaa9e474c5ed3d
+      internalID: 21300136
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Mazal yellow_throw_3
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 43
+        width: 28
+        height: 23
+      alignment: 9
+      pivot: {x: 0.482142857, y: 0.195652174}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 093f0f32f0f058012dd04dcf5137ef07
+      internalID: 21300138
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Mazal yellow_throw_4
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 43
+        width: 28
+        height: 23
+      alignment: 9
+      pivot: {x: 0.482142857, y: 0.195652174}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4c65976e99f928ba34e4ff870f05ed47
+      internalID: 21300140
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Mazal yellow_throw_5
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 43
+        width: 28
+        height: 23
+      alignment: 9
+      pivot: {x: 0.339285714, y: 0.239130435}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 010ff9a55ab6c70e79aba815d1f670d2
+      internalID: 21300142
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tzipora grandma purple idle01 HD
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 5
+        width: 28
+        height: 15
+      alignment: 9
+      pivot: {x: 0.517857143, y: -0.433333333}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: fb80e55a6bd996a97d97115fa87f9ddd
+      internalID: 21300144
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tzipora grandma purple idle02 HD
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 5
+        width: 28
+        height: 15
+      alignment: 9
+      pivot: {x: 0.482142857, y: -0.366666667}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 28ca370129e5a0af8f1ef5cd74b4a8f5
+      internalID: 21300146
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tzipora grandma purple throw HD
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 5
+        width: 28
+        height: 15
+      alignment: 9
+      pivot: {x: 0.589285714, y: -0.433333333}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4cfe17f027dad384e3df2ff4a899a291
+      internalID: 21300148
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tzipora purple_throw_0
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 5
+        width: 28
+        height: 15
+      alignment: 9
+      pivot: {x: 0.589285714, y: -0.433333333}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b00dcd2d9b193cdb6fe06ffa6a00f397
+      internalID: 21300150
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tzipora purple_throw_1
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 5
+        width: 28
+        height: 15
+      alignment: 9
+      pivot: {x: 0.589285714, y: -0.433333333}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7e8a588694242b32a553f21c4efa3e9d
+      internalID: 21300152
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tzipora purple_throw_2
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 5
+        width: 28
+        height: 15
+      alignment: 9
+      pivot: {x: 0.589285714, y: -0.433333333}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2d07c69521468756fcbb4d11ff438e93
+      internalID: 21300154
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tzipora purple_throw_3
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 5
+        width: 28
+        height: 15
+      alignment: 9
+      pivot: {x: 0.589285714, y: -0.433333333}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5cc5b4599a5665f2fd0aaff571c72d7a
+      internalID: 21300156
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tzipora purple_throw_4
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 5
+        width: 28
+        height: 15
+      alignment: 9
+      pivot: {x: 0.589285714, y: -0.433333333}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8bbef9460716d6ae93871701f94faf48
+      internalID: 21300158
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tzipora purple_throw_5
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 5
+        width: 28
+        height: 15
+      alignment: 9
+      pivot: {x: 0.517857143, y: -0.433333333}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6a87bc041161613e5d458b750d0d8206
+      internalID: 21300160
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tzipora grandma yellow idle01 HD
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 5
+        width: 28
+        height: 15
+      alignment: 9
+      pivot: {x: 0.446428571, y: -0.366666667}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 114a4fbe2c9e806430b4279f697db31d
+      internalID: 21300162
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tzipora grandma yellow idle02 HD
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 5
+        width: 28
+        height: 15
+      alignment: 9
+      pivot: {x: 0.482142857, y: -0.433333333}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 43e977b65127154a6ab963bf4af32713
+      internalID: 21300164
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tzipora grandma yellow throw HD
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 5
+        width: 28
+        height: 15
+      alignment: 9
+      pivot: {x: 0.589285714, y: -0.433333333}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1240989d014e02ed7f50f6e532e21d6d
+      internalID: 21300166
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tzipora yellow_throw_0
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 5
+        width: 28
+        height: 15
+      alignment: 9
+      pivot: {x: 0.589285714, y: -0.433333333}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 66c832f47de50e71d817ca058d5f1406
+      internalID: 21300168
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tzipora yellow_throw_1
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 5
+        width: 28
+        height: 15
+      alignment: 9
+      pivot: {x: 0.589285714, y: -0.433333333}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c31ec5e0a404e0f8fc853d2fcb94de37
+      internalID: 21300170
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tzipora yellow_throw_2
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 5
+        width: 28
+        height: 15
+      alignment: 9
+      pivot: {x: 0.589285714, y: -0.433333333}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 09f2188c0396940f8100ec10144cb042
+      internalID: 21300172
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tzipora yellow_throw_3
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 5
+        width: 28
+        height: 15
+      alignment: 9
+      pivot: {x: 0.589285714, y: -0.433333333}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8a14017dc77e1a1f469766a742dc9f26
+      internalID: 21300174
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tzipora yellow_throw_4
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 5
+        width: 28
+        height: 15
+      alignment: 9
+      pivot: {x: 0.589285714, y: -0.433333333}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7913c05e45c508eabd9e257be8ab595a
+      internalID: 21300176
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tzipora yellow_throw_5
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 5
+        width: 28
+        height: 15
+      alignment: 9
+      pivot: {x: 0.446428571, y: -0.366666667}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: be02e821411287b8d6f325d3aab52d2c
+      internalID: 21300178
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Zelda sign
+      rect:
+        serializedVersion: 2
+        x: 102
+        y: 24
+        width: 17
+        height: 17
+      alignment: 9
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5653663778eb4d3c9df3e7d78e5d9aac
+      internalID: 21300180
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pnina sign
+      rect:
+        serializedVersion: 2
+        x: 32
+        y: 5
+        width: 19
+        height: 15
+      alignment: 9
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 020e4fe060955f01eca0877af0b804a6
+      internalID: 21300182
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Mazal sign
+      rect:
+        serializedVersion: 2
+        x: 53
+        y: 7
+        width: 19
+        height: 13
+      alignment: 9
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2544ea6c6069baa3ec978555e51fe7a3
+      internalID: 21300184
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    outline: []
+    physicsShape: []
+    bones: []
+    spriteID: 5e97eb03825dee720800000000000000
+    internalID: 0
+    vertices:
+    indices:
+    edges: []
+    weights: []
+    secondaryTextures: []
+    nameFileIdTable:
+      Zelda grandma purple idle01 HD: 21300000
+      Zelda grandma purple idle02 HD: 21300002
+      Zelda grandma purple throw HD: 21300004
+      Zelda purple_throw_0: 21300006
+      Zelda purple_throw_1: 21300008
+      Zelda purple_throw_2: 21300010
+      Zelda purple_throw_3: 21300012
+      Zelda purple_throw_4: 21300014
+      Zelda purple_throw_5: 21300016
+      Zelda grandma yellow idle01 HD: 21300018
+      Zelda grandma yellow idle02 HD: 21300020
+      Zelda grandma yellow throw HD: 21300022
+      Zelda yellow_throw_0: 21300024
+      Zelda yellow_throw_1: 21300026
+      Zelda yellow_throw_2: 21300028
+      Zelda yellow_throw_3: 21300030
+      Zelda yellow_throw_4: 21300032
+      Zelda yellow_throw_5: 21300034
+      Rosa grandma purple idle01 HD: 21300036
+      Rosa grandma purple idle02 HD: 21300038
+      Rosa grandma purple throw HD: 21300040
+      Rosa purple_throw_0: 21300042
+      Rosa purple_throw_1: 21300044
+      Rosa purple_throw_2: 21300046
+      Rosa purple_throw_3: 21300048
+      Rosa purple_throw_4: 21300050
+      Rosa purple_throw_5: 21300052
+      Rosa grandma yellow idle01 HD: 21300054
+      Rosa grandma yellow idle02 HD: 21300056
+      Rosa grandma yellow throw HD: 21300058
+      Rosa yellow_throw_0: 21300060
+      Rosa yellow_throw_1: 21300062
+      Rosa yellow_throw_2: 21300064
+      Rosa yellow_throw_3: 21300066
+      Rosa yellow_throw_4: 21300068
+      Rosa yellow_throw_5: 21300070
+      Pnina grandma purple idle01 HD: 21300072
+      Pnina grandma purple idle02 HD: 21300074
+      Pnina grandma purple throw HD: 21300076
+      Pnina purple_throw_0: 21300078
+      Pnina purple_throw_1: 21300080
+      Pnina purple_throw_2: 21300082
+      Pnina purple_throw_3: 21300084
+      Pnina purple_throw_4: 21300086
+      Pnina purple_throw_5: 21300088
+      Pnina grandma yellow idle01 HD: 21300090
+      Pnina grandma yellow idle02 HD: 21300092
+      Pnina grandma yellow throw HD: 21300094
+      Pnina yellow_throw_0: 21300096
+      Pnina yellow_throw_1: 21300098
+      Pnina yellow_throw_2: 21300100
+      Pnina yellow_throw_3: 21300102
+      Pnina yellow_throw_4: 21300104
+      Pnina yellow_throw_5: 21300106
+      Mazal grandma purple idle01 HD: 21300108
+      Mazal grandma purple idle02 HD: 21300110
+      Mazal grandma purple throw HD: 21300112
+      Mazal purple_throw_0: 21300114
+      Mazal purple_throw_1: 21300116
+      Mazal purple_throw_2: 21300118
+      Mazal purple_throw_3: 21300120
+      Mazal purple_throw_4: 21300122
+      Mazal purple_throw_5: 21300124
+      Mazal grandma yellow idle01 HD: 21300126
+      Mazal grandma yellow idle02 HD: 21300128
+      Mazal grandma yellow throw HD: 21300130
+      Mazal yellow_throw_0: 21300132
+      Mazal yellow_throw_1: 21300134
+      Mazal yellow_throw_2: 21300136
+      Mazal yellow_throw_3: 21300138
+      Mazal yellow_throw_4: 21300140
+      Mazal yellow_throw_5: 21300142
+      Tzipora grandma purple idle01 HD: 21300144
+      Tzipora grandma purple idle02 HD: 21300146
+      Tzipora grandma purple throw HD: 21300148
+      Tzipora purple_throw_0: 21300150
+      Tzipora purple_throw_1: 21300152
+      Tzipora purple_throw_2: 21300154
+      Tzipora purple_throw_3: 21300156
+      Tzipora purple_throw_4: 21300158
+      Tzipora purple_throw_5: 21300160
+      Tzipora grandma yellow idle01 HD: 21300162
+      Tzipora grandma yellow idle02 HD: 21300164
+      Tzipora grandma yellow throw HD: 21300166
+      Tzipora yellow_throw_0: 21300168
+      Tzipora yellow_throw_1: 21300170
+      Tzipora yellow_throw_2: 21300172
+      Tzipora yellow_throw_3: 21300174
+      Tzipora yellow_throw_4: 21300176
+      Tzipora yellow_throw_5: 21300178
+      Zelda sign: 21300180
+      Pnina sign: 21300182
+      Mazal sign: 21300184
+  spritePackingTag:
+  pSDRemoveMatte: 0
+  pSDShowRemoveMatteOption: 1
+  userData:
+  assetBundleName:
+  assetBundleVariant:
