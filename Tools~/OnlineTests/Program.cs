@@ -178,12 +178,12 @@ Console.WriteLine("PASS team picks with balance limits, auto-balance, mid-game s
     uneven.RemoveBots();
     Check(uneven.Leave(1) == 1 && uneven.OwnerOf(1) == Free, "no bot comes back after they were all removed");
 
-    var full = new TeamRoster(TeamPick.Random, n => 0);
-    full.FillWithBots();
-    for (int id = 1; id <= 7; id++) Check(full.Join(id) != Free, "every bot makes way");
-    Check(full.Bots == 0 && full.Mask == 0xFF && full.Join(8) == Free, "eight people");
-    for (int id = 1; id <= 7; id++) full.Leave(id);
-    Check(full.Bots == 0xFE, "seven bots again");
+    var crowd = new TeamRoster(TeamPick.Random, n => 0);
+    crowd.FillWithBots();
+    for (int id = 1; id <= 7; id++) Check(crowd.Join(id) != Free, "every bot makes way");
+    Check(crowd.Bots == 0 && crowd.Mask == 0xFF && crowd.Join(8) == Free, "eight people");
+    for (int id = 1; id <= 7; id++) crowd.Leave(id);
+    Check(crowd.Bots == 0xFE, "seven bots again");
 }
 Console.WriteLine("PASS bots in team rooms");
 
