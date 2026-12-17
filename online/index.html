@@ -2,93 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#000000">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Granny Crossing">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Granny Crossing</title>
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-  <link rel="stylesheet" href="room.css">
-</head>
-<body>
-  <main id="game">
-    <canvas id="unity-canvas" width="1920" height="1080" tabindex="-1" aria-label="Granny Crossing"></canvas>
-    <progress id="loading" max="1" value="0" aria-label="Loading game"></progress>
-    <form id="menu" class="row" hidden>
-      <button type="button" id="local">Local 2P</button>
-      <button type="button" id="create" class="purple">Create room</button>
-      <input id="code" type="text" aria-label="Room code" autocomplete="off" autocapitalize="characters"
-             autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="6" placeholder="CODE">
-      <button id="join" class="yellow">Join</button>
-    </form>
-    <section id="waiting" class="row" hidden>
-      <span id="status" aria-live="polite"></span>
-      <button id="cancel">Cancel</button>
-    </section>
-    <div id="notice" role="alert" hidden></div>
-    <button id="advance" hidden></button>
-    <button id="leave" hidden>Leave</button>
-    <div id="pad" hidden>
-      <div class="controls" role="group">
-        <div class="directions">
-          <button aria-label="Up" data-key="1"></button>
-          <button aria-label="Left" data-key="8"></button>
-          <button aria-label="Right" data-key="4"></button>
-          <button aria-label="Down" data-key="2"></button>
-        </div>
-        <button class="fire" data-key="16" aria-label="Throw">
-          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 1h4v1H4zM3 2h1v2H3zm5 0h1v2H8zM1 4h10v6H1zM2 10h8v1H2z"/><path fill="white" d="M2 5h8v1H2zm3 1h2v1H5z"/></svg>
-        </button>
-      </div>
-    </div>
-  </main>
-  <div id="page-tools" role="group" aria-label="Display controls">
-    <button id="touch-toggle" type="button" aria-label="Touch controls" aria-controls="pad" aria-pressed="false">
-      <svg viewBox="0 0 24 16" aria-hidden="true" fill="currentColor">
-        <path d="M4 1h16v2h2v3h2v8h-2v2h-4v-2h-2v-2H8v2H6v2H2v-2H0V6h2V3h2z"/>
-        <path class="cutouts" d="M6 4h2v2h2v2H8v2H6V8H4V6h2zm9 3h2v2h-2zm3-3h2v2h-2z"/>
-      </svg>
-    </button>
-    <button id="fullscreen-toggle" type="button" aria-label="Fullscreen" aria-pressed="false" title="Enter fullscreen">
-      <svg viewBox="0 0 24 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3">
-        <path class="expand" d="M9 2H2v5m13-5h7v5M2 11v5h7m6 0h7v-5"/>
-        <path class="collapse" d="M2 7h7V1m6 0v6h7M2 11h7v6m6 0v-6h7"/>
-      </svg>
-    </button>
-  </div>
-  <div id="fullscreen-hint" role="status" hidden></div>
-  <div id="rotate"><div></div>Rotate your phone<br>to play</div>
-  <div id="error" role="alert" hidden></div>
-  <script src="room.js"></script>
-  <script src="Build/botfix-webgl.loader.js"></script>
+  <link rel="canonical" href="../">
   <script>
-    // The original title and win canvases use pixel coordinates at 1920 x 1080.
-    // Fit with CSS so their layouts stay intact at any device pixel ratio.
-    var canvas = document.getElementById('unity-canvas');
-    var loading = document.getElementById('loading');
-    createUnityInstance(canvas, {
-      dataUrl: 'Build/botfix-webgl.data.unityweb',
-      frameworkUrl: 'Build/botfix-webgl.framework.js.unityweb',
-      codeUrl: 'Build/botfix-webgl.wasm.unityweb',
-      streamingAssetsUrl: 'StreamingAssets',
-      companyName: "DefaultCompany",
-      productName: "grandmothers",
-      productVersion: "1.0",
-      matchWebGLToCanvasSize: false,
-      showBanner: function (message, type) { if (type === 'error') showError(message); }
-    }, function (progress) { loading.value = progress; })
-      .then(function () { loading.hidden = true; })
-      .catch(showError);
-
-    function showError(message) {
-      var error = document.getElementById('error');
-      error.textContent = message;
-      error.hidden = false;
-    }
+    const query = new URLSearchParams(location.search);
+    if (!query.has('mode')) query.set('mode', 'online');
+    location.replace('../?' + query + location.hash);
   </script>
-</body>
+  <noscript><meta http-equiv="refresh" content="0; url=../?mode=online"></noscript>
+</head>
+<body><a href="../?mode=online">Granny Crossing</a></body>
 </html>

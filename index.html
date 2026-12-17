@@ -1,160 +1,193 @@
-<!DOCTYPE html>
-<html lang="en-us">
-  <head>
-    <link rel="icon" type="image/png" href="favicon.ico">
-    <meta charset="utf-8">
-    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <!-- Phone-friendly: no zoom, no page scroll, draw under notches; the game itself is letterboxed to 16:9. -->
-    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-fullscreen">
-    <meta name="screen-orientation" content="landscape">
-    <meta name="theme-color" content="#000000">
-    <title>grandmothers</title>
-    <style>
-      html, body {
-        margin: 0; padding: 0; width: 100%; height: 100%;
-        overflow: hidden; background: #000;
-        touch-action: none; overscroll-behavior: none;
-        -webkit-user-select: none; user-select: none;
-        -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
-        -webkit-text-size-adjust: none;
-      }
-      #game {
-        position: fixed; inset: 0;
-        display: flex; align-items: center; justify-content: center;
-      }
-      #unity-canvas {
-        display: block; background: #000;
-        touch-action: none; outline: none;
-        image-rendering: pixelated; image-rendering: crisp-edges;
-      }
-      /* Loading bar in the game's pixel style: thick black border, light fill, yellow progress. */
-      #loading {
-        position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
-        width: min(60vw, 480px); height: 28px;
-        background: #dcdcdc; border: 6px solid #000; box-shadow: 0 0 0 3px #fff;
-      }
-      #loading-fill { height: 100%; width: 0%; background: #ffeb12; }
-      /* Portrait on a touch device: ask to rotate (the game is landscape, two players side by side). */
-      #rotate {
-        position: fixed; inset: 0; z-index: 10; display: none;
-        flex-direction: column; align-items: center; justify-content: center; gap: 28px;
-        background: #000; color: #fff;
-        font: bold 20px/1.4 "Courier New", monospace; letter-spacing: 2px; text-align: center;
-      }
-      #rotate .phone {
-        width: 46px; height: 80px; border: 6px solid #fff; border-radius: 6px; position: relative;
-        animation: turn 2s steps(4) infinite;
-      }
-      #rotate .phone::after {
-        content: ""; position: absolute; left: 50%; bottom: 5px; width: 8px; height: 8px;
-        margin-left: -4px; background: #ffeb12;
-      }
-      @keyframes turn { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
-      body.touch.portrait #rotate { display: flex; }
-      #error {
-        position: fixed; left: 8px; right: 8px; bottom: 8px; display: none; z-index: 11;
-        background: #cc0f11; color: #fff; border: 4px solid #000; padding: 8px;
-        font: bold 14px "Courier New", monospace;
-      }
-    </style>
-  </head>
-  <body>
-    <div id="game"><canvas id="unity-canvas" tabindex="-1"></canvas></div>
-    <div id="loading"><div id="loading-fill"></div></div>
-    <div id="rotate"><div class="phone"></div><div>ROTATE YOUR PHONE<br>TO PLAY</div></div>
-    <div id="error"></div>
-    <script>
-      (function () {
-        var ASPECT = 16 / 9;
-        var body = document.body;
-        var canvas = document.getElementById("unity-canvas");
-        var isTouch = ("ontouchstart" in window) || navigator.maxTouchPoints > 0;
-        if (isTouch) body.classList.add("touch");
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Granny Crossing">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Granny Crossing</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="stylesheet" href="room.css">
+</head>
+<body>
+  <!-- A granny's head for the menu icons; --coat is her side's colour. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="granny" viewBox="0 0 10 12" width="10" height="12" overflow="visible">
+      <path d="M3 0h4v2h1v1h1v5h1v4H0V8h1V3h1V2h1z"/>
+      <path fill="#c8c8c8" d="M4 1h2v1H4zM3 3h4v1h1v3H7V5H3v2H2V4h1z"/><path fill="#f6dcc4" d="M3 5h4v3H3z"/>
+      <path d="M3 6h1v1H3zm3 0h1v1H6z"/><path fill="var(--coat)" d="M1 9h8v2H1z"/>
+    </symbol>
+  </svg>
+  <main id="game">
+    <canvas id="unity-canvas" width="1920" height="1080" tabindex="-1" aria-label="Granny Crossing"></canvas>
+    <progress id="loading" max="1" value="0" aria-label="Loading game"></progress>
+    <!-- The start menu frames the title drawing: choices above the grannies,
+         actions below them, and the space between the grannies stays free. -->
+    <section id="menu" aria-label="Start menu" data-step="home" hidden>
+      <div class="band top" role="group" aria-label="Game mode" data-steps="home">
+        <button type="button" data-mode="local">
+          <svg viewBox="0 0 19 12" aria-hidden="true"><use href="#granny" class="p1"/><use href="#granny" class="p2" x="9"/></svg>
+          <span>Local 2P<small>One device</small></span>
+        </button>
+        <button type="button" data-mode="bot">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M5 0h2v2h4v9H1V2h4zM0 5h1v3H0zm11 0h1v3h-1z"/><path fill="#b1a9db" d="M2 3h8v7H2z"/><path fill="#ffeb12" d="M3 4h2v2H3zm4 0h2v2H7z"/><path d="M3 8h6v1H3z"/></svg>
+          <span>vs Bot<small>Easy to hard</small></span>
+        </button>
+        <button type="button" data-mode="online">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 0h4v1h2v1h1v2h1v4h-1v2h-1v1H8v1H4v-1H2v-1H1V8H0V4h1V2h1V1h2z"/><path fill="#b1a9db" d="M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2z"/><path fill="#ffeb12" d="M3 3h3v1h1v2H5v1H3V6H2V4h1zm5 3h2v2H9v1H7V7h1z"/></svg>
+          <span>Online<small>1v1 rooms</small></span>
+        </button>
+        <button type="button" data-mode="teams">
+          <svg viewBox="0 0 29 16" aria-hidden="true"><use href="#granny" class="p1" x="5"/><use href="#granny" class="p2" x="14"/><use href="#granny" class="p1" y="4"/><use href="#granny" class="p2" x="19" y="4"/></svg>
+          <span>Teams<small>Up to 4v4</small></span>
+        </button>
+      </div>
 
-        // Fit the canvas inside the visible window at 16:9 (black bars where the phone is wider/taller).
-        function layout() {
-          var vv = window.visualViewport;
-          var w = vv ? vv.width : window.innerWidth;
-          var h = vv ? vv.height : window.innerHeight;
-          body.classList.toggle("portrait", h > w);
-          var cw = w, ch = Math.round(w / ASPECT);
-          if (ch > h) { ch = h; cw = Math.round(h * ASPECT); }
-          canvas.style.width = cw + "px";
-          canvas.style.height = ch + "px";
-          window.scrollTo(0, 0);
-        }
-        window.addEventListener("resize", layout);
-        window.addEventListener("orientationchange", function () { setTimeout(layout, 250); });
-        if (window.visualViewport) window.visualViewport.addEventListener("resize", layout);
-        layout();
+      <div class="band top" data-steps="local bot online teams">
+        <button type="button" id="menu-back"><span aria-hidden="true">&lt; </span>Back</button>
+        <fieldset id="rules" class="pair">
+          <legend>Rules</legend>
+          <label>
+            <input type="radio" name="rules" value="classic" checked>
+            <span>Classic<small>The original game</small></span>
+          </label>
+          <label>
+            <input type="radio" name="rules" value="extended">
+            <span>Extended<small>Power-ups, day &amp; night, growing traffic</small></span>
+          </label>
+        </fieldset>
+      </div>
 
-        // No page scrolling, pinch-zoom, double-tap zoom or long-press menus.
-        function block(e) { if (e.cancelable) e.preventDefault(); }
-        document.addEventListener("touchmove", block, { passive: false });
-        document.addEventListener("gesturestart", block, { passive: false });
-        document.addEventListener("gesturechange", block, { passive: false });
-        document.addEventListener("dblclick", block, { passive: false });
-        document.addEventListener("contextmenu", block);
-        var lastTouchEnd = 0;
-        document.addEventListener("touchend", function (e) {
-          var now = Date.now();
-          if (now - lastTouchEnd < 300) block(e);
-          lastTouchEnd = now;
-        }, { passive: false });
+      <div id="menu-title" data-steps="local bot online teams">
+        <h2 id="menu-mode"></h2>
+        <p id="menu-hint"></p>
+      </div>
 
-        // On the first tap, go fullscreen and lock landscape where the browser allows it (Android Chrome).
-        // iPhone Safari does not allow either; the page still fills the screen without scrolling.
-        function goFullscreen() {
-          var el = document.documentElement;
-          var req = el.requestFullscreen || el.webkitRequestFullscreen;
-          if (!req || document.fullscreenElement || document.webkitFullscreenElement) return;
-          try {
-            var p = req.call(el, { navigationUI: "hide" });
-            var lock = function () {
-              if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(function () {});
-            };
-            if (p && p.then) p.then(lock).catch(function () {}); else lock();
-          } catch (err) { /* not allowed: ignore */ }
-        }
-        if (isTouch) document.addEventListener("touchend", goFullscreen, { passive: true });
+      <div class="band bottom">
+        <fieldset id="bot-side" class="pair" data-steps="bot">
+          <legend>Your side</legend>
+          <label>
+            <input type="radio" name="bot-side" value="purple" checked>
+            <span class="purple">Purple<small>Left side</small></span>
+          </label>
+          <label>
+            <input type="radio" name="bot-side" value="yellow">
+            <span class="yellow">Yellow<small>Right side</small></span>
+          </label>
+        </fieldset>
+        <div class="choices" role="group" aria-labelledby="menu-mode" data-steps="local">
+          <button type="button" id="local" class="yellow">Play</button>
+        </div>
+        <div class="choices" role="group" aria-label="Bot level" data-steps="bot">
+          <button type="button" data-bot="easy"><span>Easy<small>Takes her time</small></span></button>
+          <button type="button" data-bot="medium"><span>Medium<small>A fair race</small></span></button>
+          <button type="button" data-bot="hard"><span>Hard<small>Quick, aims well</small></span></button>
+        </div>
+        <div class="choices" role="group" aria-labelledby="menu-mode" data-steps="online">
+          <button type="button" id="create" class="purple"><span>Create room<small>Get a code to share</small></span></button>
+        </div>
+        <div class="choices" role="group" aria-labelledby="menu-mode" data-steps="teams">
+          <button type="button" id="team-random" class="purple"><span>Random teams<small>Even sides</small></span></button>
+          <button type="button" id="team-choose" class="purple"><span>Choose teams<small>Pick a side</small></span></button>
+        </div>
+        <form id="join-form" aria-label="Join a room" data-steps="home online teams">
+          <label for="code"><span>Got a code?</span><small id="join-note">Host picks the rules</small></label>
+          <input id="code" type="text" aria-label="Room code" aria-describedby="join-note" autocomplete="off"
+                 autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="6" placeholder="CODE">
+          <button id="join" class="yellow">Join</button>
+        </form>
+      </div>
+    </section>
+    <section id="waiting" class="row" hidden>
+      <span id="status" aria-live="polite"></span>
+      <button id="cancel">Cancel</button>
+    </section>
+    <section id="round-card" role="status" hidden>
+      <span id="purple-score"></span><span id="yellow-score"></span>
+      <strong id="outcome"></strong>
+      <span id="controls-help"></span>
+      <div id="power-help">Collect badges • Dodge thrown items<br>Curses target the nearest opponent</div>
+    </section>
+    <div id="room-rules" hidden></div>
+    <div id="notice" role="alert" hidden></div>
+    <!-- Choosing a granny before a round. room.js copies the first one for the yellow side.
+         The portrait stands exactly on the granny in the title drawing. -->
+    <div class="picker" data-side="1" role="group" hidden>
+      <button type="button" data-step="-1" aria-label="Previous granny"></button>
+      <span class="portrait" aria-hidden="true"></span>
+      <button type="button" data-step="1" aria-label="Next granny"></button>
+      <p aria-live="polite"><strong></strong><small></small></p>
+    </div>
+    <section id="teams" aria-live="polite" hidden>
+      <div id="team-picker" class="picker" hidden>
+        <div role="radiogroup" aria-label="Choose your granny"></div>
+        <p><strong></strong><small></small></p>
+      </div>
+    </section>
+    <button id="advance" hidden></button>
+    <button id="leave" hidden>Leave</button>
+    <div id="pad" hidden>
+      <div class="controls" role="group">
+        <div class="directions">
+          <button aria-label="Up" data-key="1"></button>
+          <button aria-label="Left" data-key="8"></button>
+          <button aria-label="Right" data-key="4"></button>
+          <button aria-label="Down" data-key="2"></button>
+        </div>
+        <button class="fire" data-key="16" aria-label="Throw">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 1h4v1H4zM3 2h1v2H3zm5 0h1v2H8zM1 4h10v6H1zM2 10h8v1H2z"/><path fill="white" d="M2 5h8v1H2zm3 1h2v1H5z"/></svg>
+        </button>
+      </div>
+    </div>
+  </main>
+  <div id="page-tools" role="group" aria-label="Display controls">
+    <button id="touch-toggle" type="button" aria-label="Touch controls" aria-controls="pad" aria-pressed="false">
+      <svg viewBox="0 0 24 16" aria-hidden="true" fill="currentColor">
+        <path d="M4 1h16v2h2v3h2v8h-2v2h-4v-2h-2v-2H8v2H6v2H2v-2H0V6h2V3h2z"/>
+        <path class="cutouts" d="M6 4h2v2h2v2H8v2H6V8H4V6h2zm9 3h2v2h-2zm3-3h2v2h-2z"/>
+      </svg>
+    </button>
+    <button id="fullscreen-toggle" type="button" aria-label="Fullscreen" aria-pressed="false" title="Enter fullscreen">
+      <svg viewBox="0 0 24 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3">
+        <path class="expand" d="M9 2H2v5m13-5h7v5M2 11v5h7m6 0h7v-5"/>
+        <path class="collapse" d="M2 7h7V1m6 0v6h7M2 11h7v6m6 0v-6h7"/>
+      </svg>
+    </button>
+  </div>
+  <div id="fullscreen-hint" role="status" hidden></div>
+  <div id="rotate"><div></div>Rotate your phone<br>to play</div>
+  <div id="error" role="alert" hidden></div>
+  <script src="room.js"></script>
+  <script src="Build/granny.loader.js"></script>
+  <script>
+    // The original title and win canvases use pixel coordinates at 1920 x 1080.
+    // Fit with CSS so their layouts stay intact at any device pixel ratio.
+    var canvas = document.getElementById('unity-canvas');
+    var loading = document.getElementById('loading');
+    createUnityInstance(canvas, {
+      dataUrl: 'Build/granny.data.unityweb',
+      frameworkUrl: 'Build/granny.framework.js.unityweb',
+      codeUrl: 'Build/granny.wasm.unityweb',
+      streamingAssetsUrl: 'StreamingAssets',
+      companyName: "DefaultCompany",
+      productName: "grandmothers",
+      productVersion: "1.0",
+      matchWebGLToCanvasSize: false,
+      showBanner: function (message, type) { if (type === 'error') showError(message); }
+    }, function (progress) { loading.value = progress; })
+      .then(function () { loading.hidden = true; })
+      .catch(showError);
 
-        var buildUrl = "Build";
-        var loaderUrl = buildUrl + "/granny-webgl.loader.js";
-        var config = {
-          dataUrl: buildUrl + "/granny-webgl.data",
-          frameworkUrl: buildUrl + "/granny-webgl.framework.js",
-          codeUrl: buildUrl + "/granny-webgl.wasm",
-          streamingAssetsUrl: "StreamingAssets",
-          companyName: "DefaultCompany",
-          productName: "grandmothers",
-          productVersion: "1.0",
-          // Sharp on phones without rendering at 3x (keeps the frame rate up).
-          devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
-          showBanner: function (msg, type) {
-            if (type !== "error") return; // no "WebGL is not supported on mobile" warning banner
-            var e = document.getElementById("error");
-            e.textContent = msg; e.style.display = "block";
-          }
-        };
-
-        var script = document.createElement("script");
-        script.src = loaderUrl;
-        script.onload = function () {
-          createUnityInstance(canvas, config, function (progress) {
-            document.getElementById("loading-fill").style.width = Math.round(progress * 100) + "%";
-          }).then(function () {
-            document.getElementById("loading").style.display = "none";
-            layout();
-          }).catch(function (message) {
-            var e = document.getElementById("error");
-            e.textContent = message; e.style.display = "block";
-          });
-        };
-        document.body.appendChild(script);
-      })();
-    </script>
-  </body>
+    function showError(message) {
+      var error = document.getElementById('error');
+      error.textContent = message;
+      error.hidden = false;
+    }
+  </script>
+</body>
 </html>
