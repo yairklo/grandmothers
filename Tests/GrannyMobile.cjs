@@ -447,9 +447,9 @@ test('team rooms: mode menu, lobby side picks, mid-game picker, HUD and the winn
     const visible = selector => page.locator(selector).filter({ visible: true }).count();
     await page.tap('[data-mode="teams"]');
     await page.tap('#team-choose');
-    assert.equal(await action(), 'team:choose');
+    assert.equal(await action(), 'team:choose:medium');
     await page.tap('#team-random');
-    assert.equal(await action(), 'team:random');
+    assert.equal(await action(), 'team:random:medium');
 
     // Host lobby: Start waits for both sides.
     await screen('title', '1,0,0');
@@ -522,7 +522,8 @@ test('start menu: every mode and ruleset sends its command', async t => {
         ['local', '#local', 'local', action],
         ...['easy', 'medium', 'hard'].map(level => ['bot', `[data-bot="${level}"]`, 'bot:' + level, bot]),
         ['online', '#create', 'create', action],
-        ['teams', '#team-random', 'team:random', action], ['teams', '#team-choose', 'team:choose', action]
+        // The last bot level goes along, for the bots of the lobby.
+        ...['random', 'choose', 'solo'].map(kind => ['teams', '#team-' + kind, `team:${kind}:hard`, action])
     ];
     for (const [ruleset, suffix] of [['classic', ''], ['extended', '+x']]) {
         for (const [mode, button, command, read] of starts) {
@@ -626,7 +627,7 @@ test('start menu: touch sizes, no overlaps and room for the title and grannies',
                 };
             });
             assert.deepEqual(spills, [], 'text must fit: ' + where);
-            assert.equal(targets.length, { home: 6, local: 4, bot: 8, online: 6, teams: 7 }[mode], where);
+            assert.equal(targets.length, { home: 6, local: 4, bot: 8, online: 6, teams: 8 }[mode], where);
             const y = part => board.top + board.height * part;
             const x = part => board.left + board.width * part;
             for (const [index, target] of targets.entries()) {
@@ -1085,11 +1086,12 @@ test('pickers: on the title of every mode, on the right side, and nowhere else',
             const before = mode === 'local' ? ['pick Shoshana', 'pick Shoshana'] : onRight(mode) ? ['', 'pick Shoshana'] : ['pick Shoshana', ''];
             deepEqual(await shown(), before, mode + ' before Unity answers');
             await plays(page, ...(onRight(mode) ? [3, 0] : mode === 'local' ? [0, 0] : [0, 2]));
-            const after = { local: before, bot: ['pick Shoshana', 'Bot: Rosa'], bot2: ['Bot: Pnina', 'pick Shoshana'],
+            const after = { local: before, bot: ['pick Shoshana', 'pick Bot: Rosa'], bot2: ['pick Bot: Pnina', 'pick Shoshana'],
                 host: ['pick Shoshana', 'Rival: Rosa'], guest: ['Rival: Pnina', 'pick Shoshana'] }[mode];
             deepEqual(await shown(), after, mode);
-            deepEqual(await powers(), extended ? Array(mode === 'local' ? 2 : 1).fill('Good pickups last 50% longer') : [],
-                'Classic characters are only looks');
+            const power = 'Good pickups last 50% longer', random = extended ? 'Random every round' : 'Random';
+            deepEqual((await powers()).sort(), [...(extended ? Array(mode === 'local' ? 2 : 1).fill(power) : []),
+                ...(mode.startsWith('bot') ? [random] : [])], 'Classic characters are only looks');
             // The round, its end, and back to the title with the same choices.
             for (const view of ['play', 'win']) {
                 const detail = title[1].replace('title', view).replace('extended,0', 'extended,' + (view === 'win' ? 1 : 0));
@@ -1198,7 +1200,8 @@ test('pickers: a press or a key in them never reaches the game', async t => {
 
             // Tab leads there. Arrows change the granny, Enter and Space press, all without Unity.
             const own = await wish(page, 0);
-            while (!/^-?1$/.test(await focusedOn(page))) await page.keyboard.press('Tab');
+            const inOwn = () => page.evaluate(s => !!document.activeElement.closest(`.picker[data-side="${s}"]`), side);
+            while (!await inOwn()) await page.keyboard.press('Tab');
             await page.keyboard.press('ArrowRight');
             await page.keyboard.press('ArrowDown');
             await page.keyboard.press('ArrowLeft');
@@ -1271,7 +1274,7 @@ test('pickers: touch sizes, and nothing overlaps at any size', async t => {
                     return { board: rect(document.querySelector('canvas')), buttons: all('.picker button'),
                         others: [...all('#advance, #leave, #room-rules, .side button, #page-tools button, .picker strong'), ...words] };
                 });
-                assert.equal(buttons.length, { local: 4, team: 6 }[mode] || 2, where);
+                assert.equal(buttons.length, { local: 4, bot: 4, bot2: 4, team: 6 }[mode] || 2, where);
                 const everything = [...buttons, ...others];
                 const least = height > 330 ? 44 : 25; // a very short window shrinks them
                 for (const [index, box] of everything.entries()) {
@@ -1346,4 +1349,369 @@ test('win portraits follow the confirmed cast, side and occupied team slots', as
     assert.deepEqual(await names(), ['Purple Mazal', 'Purple Zelda', 'Purple Tzipora', 'Purple Shoshana']);
     await screen('menu');
     assert.deepEqual(await names(), []);
+});
+
+const stored = (page, key) => page.evaluate(k => localStorage.getItem('granny-crossing.' + k), key);
+
+test('vs Bot: the bot has her own picker, with Random first, and the choice stays on the device', async t => {
+    const { page, screen, action, bot } = await loadTemplate(t, true);
+    const small = side => picker(page, side).locator('small').filter({ visible: true }).allTextContents();
+    for (const rules of ['classic', 'extended']) for (const [mode, side] of [['bot', 2], ['bot2', 1]]) {
+        const extended = rules === 'extended';
+        await page.evaluate(() => localStorage.clear());
+        await page.reload();
+        await screen(...titles[rules][mode]);
+        assert.equal(await wish(page, 1), -1, 'random unless somebody chose');
+        await plays(page, 1, 1);
+        assert.equal(await called(page, side), 'Bot: Zelda', 'the one Unity rolled');
+        assert.deepEqual(await small(side), [extended ? 'Random every round' : 'Random']);
+        for (const who of [0, 1, 2, 3, 4, 5]) {
+            await arrow(page, side, 1).tap();
+            assert.equal(await wish(page, 1), who);
+            assert.equal(await called(page, side), 'Bot: ' + names[who], 'shown before Unity answers');
+            assert.equal(await stored(page, 'bot-character'), String(who));
+            assert.equal((await small(side)).length, extended ? 1 : 0, 'Classic has names only');
+        }
+        await arrow(page, side, 1).tap();
+        assert.deepEqual([await wish(page, 1), await stored(page, 'bot-character')], [-1, 'random']);
+        await arrow(page, side, -1).tap();
+        await picker(page, side).locator('.portrait').tap();
+        await arrow(page, side, -1).tap();
+        assert.equal(await wish(page, 1), 5);
+        // Yours is untouched, and only yours has your side's colour.
+        assert.equal(await wish(page, 0), 0);
+        assert.equal(await called(page, 3 - side), 'Shoshana');
+        const colour = which => arrow(page, which, 1).evaluate(e => getComputedStyle(e).backgroundColor);
+        assert.equal(await colour(side), 'rgb(255, 255, 255)');
+        assert.notEqual(await colour(3 - side), 'rgb(255, 255, 255)');
+        await page.getByRole('group', { name: ": choose the bot's granny" }).getByRole('button', { name: 'Next granny' }).waitFor();
+        // Through the round and the next title.
+        for (const view of ['play', 'win', 'title']) {
+            await screen(view, titles[rules][mode][1]);
+            assert.equal(await wish(page, 1), 5, view);
+            assert.equal(await picker(page, side).isVisible(), view === 'title');
+        }
+        await page.reload();
+        await screen(...titles[rules][mode]);
+        assert.equal(await wish(page, 1), 5, 'remembered');
+        assert.equal(await action(), null);
+        assert.equal(await bot(), null);
+    }
+    // Everywhere else seat 1 is still the second player of a local game.
+    await screen('menu');
+    assert.equal(await wish(page, 1), 0);
+    await screen(...titles.classic.local);
+    await arrow(page, 2, 1).tap();
+    assert.deepEqual([await wish(page, 1), await stored(page, 'bot-character')], [1, '5']);
+    await screen(...titles.extended.host);
+    assert.equal(await wish(page, 1), 1);
+    for (const value of ['6', '-1', '', 'null', 'Random']) {
+        await page.evaluate(v => localStorage.setItem('granny-crossing.bot-character', v), value);
+        await page.reload();
+        await screen(...titles.classic.bot);
+        assert.equal(await wish(page, 1), -1, value);
+    }
+});
+
+// A lobby as Unity sends it with bots: the title of a team game, then its state.
+const full = '0,1,2,5,3,4,1,0';
+const lobby = async (page, screen, rules, info, list = full) => {
+    const seat = info.you < 0 ? 0 : 1 + (info.you || 0) % 2;
+    await screen('title', seat + ',0,0' + (rules === 'extended' ? ',extended,0,team' : ',classic'));
+    await setTeam(page, { rules, mode: 'choose', host: true, mask: 255, bots: 254, level: 'medium', solo: false, ...info });
+    await plays(page, ...list.split(','));
+};
+const bots = page => page.locator('#teams .bots');
+const row = (page, slot) => page.locator('#teams li').filter({ hasText: (slot % 2 ? 'Y' : 'P') + (Math.floor(slot / 2) + 1) });
+const all = async action => { const list = []; for (let next; (next = await action()) !== null;) list.push(next); return list; };
+
+test('team menu: playing with bots needs no room and uses the last bot level', async t => {
+    const { page, action, bot } = await loadTemplate(t, true);
+    for (const [level, command] of [[null, 'team:solo:medium'], ['easy', 'team:solo:easy'], ['"]', 'team:solo:medium']]) {
+        if (level) await page.evaluate(v => localStorage.setItem('granny-crossing.bot-level', v), level);
+        await page.reload();
+        await open(page, 'teams');
+        await page.getByRole('button', { name: /With bots.*No room needed/ }).tap();
+        assert.equal(await action(), command);
+        assert.equal(await bot(), null);
+    }
+});
+
+test('team lobby: the host adds, removes, fills and changes bots', async t => {
+    const { page, screen, action } = await loadTemplate(t, true);
+    for (const rules of ['classic', 'extended']) {
+        // Alone in a room: both ways to go on are named.
+        await lobby(page, screen, rules, { mask: 1, bots: 0, ready: false, picks: [2] }, '0');
+        assert.match(await page.innerText('#teams .status'), /wait for friends.*bots/i);
+        assert.ok(await page.isDisabled('#advance'));
+        assert.ok(await page.getByRole('button', { name: /Remove all bots/ }).isDisabled());
+        await page.getByRole('button', { name: 'Add a bot to Purple' }).tap();
+        assert.equal(await action(), 'bot+:1');
+        await page.getByRole('button', { name: 'Add a bot to Yellow' }).tap();
+        assert.equal(await action(), 'bot+:2');
+        await page.getByRole('button', { name: /Fill with bots/ }).tap();
+        assert.equal(await action(), 'bots:fill');
+        await page.getByRole('button', { name: 'Join Yellow' }).tap();
+        assert.equal(await action(), 'pick:2');
+
+        // Two people against four bots, with gaps.
+        await lobby(page, screen, rules, { mask: 0b10101111, bots: 0b10101010, level: 'hard' }, '0,1,2,5,-1,4,-1,0');
+        assert.deepEqual(await page.locator('#teams li').allTextContents(),
+            ['P1 Shoshana (you)', 'P2 Rosa', 'Y1 Zelda (bot)', 'Y2 Tzipora (bot)', 'Y3 Mazal (bot)', 'Y4 Shoshana (bot)']);
+        assert.match(await page.innerText('#teams'), /Purple 2\/4[^]*Yellow 4\/4/i);
+        assert.ok(await page.getByRole('button', { name: 'Add a bot to Yellow' }).isDisabled());
+        assert.ok(await page.getByRole('button', { name: 'Add a bot to Purple' }).isEnabled());
+        assert.equal(await page.locator('#teams .remove').count(), 4, 'people cannot be removed');
+        assert.equal(await page.textContent('#advance'), 'Start');
+        await page.getByRole('button', { name: 'Remove Y3 bot, Mazal' }).tap();
+        assert.equal(await action(), 'bot-:5');
+        await page.getByRole('button', { name: /Remove all bots/ }).tap();
+        assert.equal(await action(), 'bots:clear');
+
+        // One level for all of them, the same as in the vs Bot menu.
+        const level = page.getByRole('group', { name: 'Bot level' });
+        assert.ok(await level.getByRole('radio', { name: /hard/i }).isChecked());
+        for (const name of ['easy', 'medium']) {
+            await bots(page).locator('label', { hasText: name }).tap();
+            assert.equal(await action(), 'bots:' + name);
+            assert.equal(await stored(page, 'bot-level'), name);
+        }
+        await setTeam(page, { rules, host: true, mask: 3, bots: 2, level: 'easy' });
+        assert.ok(await level.getByRole('radio', { name: /easy/i }).isChecked(), 'Unity has the last word');
+        assert.equal(await action(), null);
+    }
+});
+
+test('team lobby: the host changes a bot, people keep their grannies and take one from a bot', async t => {
+    const { page, screen, action } = await loadTemplate(t, true);
+    const name = slot => row(page, slot).locator('.name').textContent();
+    // Purple: you Shoshana, a friend Rosa, bots Pnina and Zelda.
+    await lobby(page, screen, 'classic', { bots: 0b11111010 });
+    await row(page, 4).locator('.change').tap();
+    assert.equal(await action(), 'bot=:4:4');
+    assert.equal(await name(4), 'P3 Mazal (bot)', 'shown at once');
+    await plays(page, 0, 1, 2, 5, 4, 4, 1, 0);
+    await row(page, 4).locator('.change').tap();
+    assert.equal(await action(), 'bot=:4:5');
+    await plays(page, 0, 1, 2, 5, 5, 4, 1, 0);
+    await row(page, 4).locator('.change').tap();
+    assert.equal(await action(), 'bot=:4:1', 'past Shoshana, not past the other bot');
+    await row(page, 4).locator('.change').tap();
+    assert.equal(await action(), 'bot=:4:3', 'past Rosa, from the one that Unity has yet to confirm');
+    // An answer that never comes: back to what Unity said last.
+    await page.waitForFunction(() => /P3 Tzipora/.test(document.getElementById('teams').textContent));
+    // Yellow has bots only, so all six are free there.
+    const seen = [];
+    for (let i = 0; i < 6; i++) {
+        await row(page, 1).locator('.change').tap();
+        seen.push(await action());
+    }
+    assert.deepEqual(seen, [2, 3, 4, 5, 0, 1].map(who => 'bot=:1:' + who));
+
+    const state = () => page.locator('#team-picker button').evaluateAll(list =>
+        list.map(b => b.getAttribute('aria-disabled')).join(' '));
+    assert.equal(await state(), 'false false true false false false', 'only the friend holds hers');
+    await page.getByRole('radio', { name: 'Zelda', exact: true }).tap();
+    assert.equal(await wish(page, 0), 1);
+    await plays(page, 1, 1, 2, 5, 5, 4, 0, 0);
+    assert.equal(await page.locator('#team-picker strong').textContent(), 'Zelda');
+});
+
+test('team lobby: quick taps all arrive, one at a time and in order', async t => {
+    const { page, screen, action } = await loadTemplate(t, true);
+    const tap = (...selectors) => page.evaluate(list => list.forEach(s => document.querySelector(s).click()), selectors);
+    const [add1, add2] = [1, 2].map(side => `#teams .side-${side} .add`);
+    const face = '#teams .side-2 li:nth-child(1) .change';
+    const level = name => `#teams .bots [value="${name}"]`;
+    await lobby(page, screen, 'extended', { mask: 3, bots: 2, picks: [2] }, '0,1');
+    await tap(add1, add1, add1, add2, add2);
+    assert.deepEqual(await all(action), ['bot+:1', 'bot+:1', 'bot+:1', 'bot+:2', 'bot+:2']);
+    // Of several choices in a row only the last one counts.
+    await tap(face, face, face, add1, level('easy'), level('hard'), '#advance', '#advance');
+    assert.deepEqual(await all(action), ['bot=:1:4', 'bot+:1', 'bots:hard', 'start']);
+    assert.ok(await page.isChecked(level('hard')));
+    // Showing the lobby again, as after a change of side, keeps them.
+    await tap('#teams .side-2 .head button:first-of-type', add1);
+    await screen('title', '2,0,0,extended,0,team');
+    assert.deepEqual(await all(action), ['bot+:1']);
+    // Everything else has one place, as before, and Leave does not wait for anybody.
+    await tap('#advance', '#teams .side-2 .head button:first-of-type');
+    assert.deepEqual(await all(action), ['start']);
+    await tap(add1, add1, '#leave');
+    assert.deepEqual(await all(action), ['leave']);
+    await tap(...Array(40).fill(add1));
+    assert.equal((await all(action)).length, 16);
+    for (const view of ['play', 'menu']) {
+        await lobby(page, screen, 'extended', { mask: 3, bots: 2 }, '0,1');
+        await tap(add1, add1);
+        await screen(view, view === 'play' ? '1,0,0,extended,0,team' : '');
+        assert.equal(await action(), null, 'nothing is left over in ' + view);
+    }
+    // A finger that is down while Unity answers still hits its button.
+    await lobby(page, screen, 'extended', { mask: 3, bots: 2 }, '0,1');
+    const box = await page.locator(add1).boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await setTeam(page, { rules: 'extended', host: true, mask: 7, bots: 6, level: 'medium' });
+    await plays(page, 0, 1, 2);
+    await page.mouse.up();
+    assert.equal(await action(), 'bot+:1');
+});
+
+test('team lobby: guests see who is a bot but get no controls, and a round shows none', async t => {
+    const { page, screen, action } = await loadTemplate(t, true);
+    const controls = () => page.locator('#teams :is(.bots, .add, .change, .remove)').count();
+    for (const rules of ['classic', 'extended']) {
+        for (const you of [2, -1]) {
+            await lobby(page, screen, rules, { host: false, level: '', you, bots: 0b11111010, picks: you < 0 ? [1, 2] : [2] });
+            assert.equal(await controls(), 0);
+            const rows = await page.locator('#teams li').allTextContents();
+            assert.equal(rows.filter(text => /\(bot\)$/.test(text)).length, 6);
+            assert.deepEqual([rows[0], rows[1]], ['P1 Shoshana', 'P2 Rosa' + (you < 0 ? '' : ' (you)')]);
+            assert.match(await page.innerText('#teams .status'), you < 0 ? /pick a side/i : /waiting for the host/i);
+            // A side full of bots still has room for a person.
+            await page.getByRole('button', { name: 'Join Yellow' }).tap();
+            assert.equal(await action(), 'pick:2');
+        }
+        const back = () => page.locator('#teams li').first().evaluate(e => getComputedStyle(e, '::before').content);
+        assert.notEqual(await back(), 'none', 'people have a card of their own');
+        const tail = rules === 'extended' ? ',extended,' : ',classic,';
+        for (const [view, winner] of [['play', 0], ['win', 1]]) {
+            await lobby(page, screen, rules, { solo: true, code: '' });
+            assert.equal(await controls(), 2 + 7 + 7 + 1);
+            await page.locator('#teams .change').first().focus();
+            await screen(view, '1,2,1' + tail + winner + ',team');
+            await setTeam(page, { rules, host: true, mask: 255, bots: 254, level: 'medium', solo: true, code: '', winner });
+            assert.equal(await controls(), 0, view);
+            assert.equal(await page.locator('#team-picker').isVisible(), false);
+            assert.equal(await focusedOn(page), 'unity-canvas', view);
+            assert.ok(!/room|undefined/i.test(await page.innerText('#teams')), view);
+        }
+    }
+});
+
+test('team lobby: the offline game has no code and waits for nobody', async t => {
+    const { page, screen } = await loadTemplate(t, true);
+    for (const rules of ['classic', 'extended']) {
+        // Classic without a room names no rules, just like vs Bot.
+        await screen('title', rules === 'classic' ? '1,0,0' : '1,0,0,extended,0,team');
+        await setTeam(page, { rules, mode: 'choose', solo: true, code: '', host: true, mask: 255, bots: 254, level: 'easy', picks: [2] });
+        await plays(page, ...full.split(','));
+        assert.equal(await page.locator('#game > .picker:visible').count(), 0);
+        assert.equal(await wish(page, 1), 0, 'not a vs Bot game');
+        for (const ready of [true, false]) {
+            await setTeam(page, { rules, mode: 'choose', solo: true, code: '', host: true, mask: ready ? 255 : 1, bots: ready ? 254 : 0, level: 'easy', ready });
+            const text = await page.innerText('#teams');
+            assert.ok(!/room|code|waiting|friends|null|undefined/i.test(text), text);
+            assert.equal(/add a bot/i.test(text), !ready);
+        }
+    }
+});
+
+test('team lobby: an older Unity without bots keeps its lobby', async t => {
+    const { page, screen, action } = await loadTemplate(t, true);
+    for (const rules of ['classic', 'extended']) {
+        await screen('title', '1,0,0' + (rules === 'extended' ? ',extended,0,team' : ',classic'));
+        await setTeam(page, { rules, host: true, mask: 7, picks: [2] });
+        await plays(page, 0, 1, 2);
+        assert.equal(await page.locator('#teams :is(.bots, .add, .change, .remove)').count(), 0);
+        assert.deepEqual(await page.locator('#teams li').allTextContents(), ['P1 Shoshana (you)', 'P2 Rosa', 'Y1 Zelda']);
+        await page.tap('#advance');
+        assert.equal(await action(), 'start');
+    }
+});
+
+test('team lobby: the keyboard works the bot buttons, and no key or press reaches Unity', async t => {
+    const { page, screen, action } = await loadTemplate(t, false);
+    const label = () => page.evaluate(() => document.activeElement.getAttribute('aria-label') ||
+        document.activeElement.value || document.activeElement.id || document.activeElement.textContent);
+    await lobby(page, screen, 'classic', { mask: 0b1011, bots: 0b1010, picks: [2] }, '0,1,-1,2');
+    await page.evaluate(() => document.getElementById('unity-canvas').focus());
+    await listen(page);
+    const order = [];
+    while (order[order.length - 1] !== 'Removeall bots') {
+        await page.keyboard.press('Tab');
+        order.push(await label());
+        assert.ok(order.length < 15, order.join());
+    }
+    assert.deepEqual(order, ['Add a bot to Purple', 'Join Yellow', 'Add a bot to Yellow', 'Y1 bot, Zelda: next granny',
+        'Remove Y1 bot, Zelda', 'Y2 bot, Rosa: next granny', 'Remove Y2 bot, Rosa', 'Shoshana', 'medium', 'Fillwith bots', 'Removeall bots']);
+    for (const key of ['Enter', 'Space']) {
+        await page.keyboard.press(key);
+        assert.equal(await action(), 'bots:clear');
+    }
+    await page.locator('#teams [value="medium"]').focus();
+    await page.keyboard.press('ArrowRight');
+    assert.deepEqual([await action(), await label()], ['bots:hard', 'hard']);
+    for (const key of ['w', 'g', 'x', 'ArrowUp']) await page.keyboard.press(key);
+    assert.equal(await action(), 'bots:medium');
+    // The focus stays in the lobby when its bot is gone.
+    await page.locator('#teams .remove').first().focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await action(), 'bot-:1');
+    await setTeam(page, { host: true, mask: 0b1001, bots: 0b1000, level: 'medium' });
+    assert.equal(await label(), 'Add a bot to Yellow');
+    // With the mouse the keyboard stays with the game.
+    await page.click('#teams .add');
+    await page.click('#teams .status');
+    await page.locator('#teams .bots label', { hasText: 'easy' }).click();
+    assert.equal(await focusedOn(page), 'unity-canvas');
+    assert.deepEqual(await all(action), ['bot+:1', 'bots:easy']);
+    // Escape would leave the room: from a button it only gives the keyboard back.
+    await page.locator('#teams .add').first().focus();
+    await page.keyboard.press('Escape');
+    assert.equal(await focusedOn(page), 'unity-canvas');
+    assert.deepEqual(await heard(page), []);
+    assert.equal(await action(), null);
+});
+
+test('team lobby: eight names and every control fit, apart and big enough', async t => {
+    const sizes = [[844, 390], [667, 375], [932, 430], [1180, 820], [1280, 720], [1024, 600], [1100, 640], [1920, 1080], [844, 340], [568, 320]];
+    for (const touch of [true, false]) {
+        const { page, screen } = await loadTemplate(t, touch);
+        for (const [width, height] of sizes) {
+            await page.setViewportSize({ width, height });
+            for (const rules of ['classic', 'extended']) for (const who of ['solo', 'host', 'alone', 'guest', 'newcomer']) {
+                const guest = who === 'guest' || who === 'newcomer';
+                await lobby(page, screen, rules, {
+                    solo: { solo: true, code: '', picks: [2] }, host: { bots: 0b11110000, picks: [] },
+                    alone: { mask: 1, bots: 0, picks: [2], ready: false },
+                    guest: { host: false, level: '', you: 2, picks: [2] }, newcomer: { host: false, level: '', you: -1, picks: [1, 2] }
+                }[who], '3,0,0,0,5,0,0,0');
+                const where = `${rules} ${who} at ${width}x${height}, ${touch ? 'touch' : 'keyboard'}`;
+                const { board, boxes, spills, scroll } = await page.evaluate(() => {
+                    const shown = selector => [...document.querySelectorAll(selector)].filter(e => e.getClientRects().length);
+                    const rect = e => ({ name: e.getAttribute('aria-label') || e.id || e.className || e.textContent, button: e.matches('button, label'), ...e.getBoundingClientRect().toJSON() });
+                    const words = shown('#teams :is(h2, .rules, .status, .head strong, .name, #team-picker strong, #team-picker small)').filter(e => e.textContent).map(e => {
+                        const range = document.createRange();
+                        range.selectNodeContents(e);
+                        return { name: e.textContent, ...range.getBoundingClientRect().toJSON() };
+                    });
+                    const inside = (a, b) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+                    return {
+                        board: rect(document.querySelector('canvas')),
+                        boxes: [...shown('#teams button, #teams .bots label, #advance, #leave, #page-tools button').map(rect), ...words],
+                        spills: [...shown('#teams button, #teams .bots label > span, #advance').filter(e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1),
+                            ...shown('#teams .side').filter(side => [...side.querySelectorAll('button, .name, strong')].some(e => !inside(e.getBoundingClientRect(), side.getBoundingClientRect())))]
+                            .map(e => e.className + ' ' + e.textContent),
+                        scroll: shown('#teams').some(e => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1)
+                    };
+                });
+                assert.deepEqual(spills, [], where);
+                assert.ok(!scroll, 'no scrolling: ' + where);
+                const teamButtons = boxes.filter(b => b.button && !/touch|fullscreen/i.test(b.name)).length;
+                // Leave, Start, six grannies, three levels, fill, remove, two adds, and what each bot has.
+                assert.equal(teamButtons, { solo: 15 + 14 + 1, host: 15 + 8, alone: 15 + 1, guest: 1 + 6 + 1, newcomer: 1 + 2 }[who], where);
+                for (const [index, box] of boxes.entries()) {
+                    if (/touch controls|fullscreen/i.test(box.name)) continue;
+                    if (box.button && height >= 375) assert.ok(box.width >= 43.9 && box.height >= 43.9, `${box.name} ${box.width}x${box.height} is too small: ${where}`);
+                    assert.ok(box.left >= board.left - .5 && box.right <= board.right + .5 && box.top >= board.top - .5 && box.bottom <= board.bottom + .5,
+                        `${box.name} leaves the board: ${where}`);
+                    for (const [other, more] of boxes.entries()) if (other !== index)
+                        assert.ok(box.right <= more.left + 1 || box.left >= more.right - 1 || box.bottom <= more.top + 1 || box.top >= more.bottom - 1,
+                            `${box.name} and ${more.name} overlap: ${where}`);
+                }
+            }
+        }
+    }
 });
