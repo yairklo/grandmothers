@@ -56,16 +56,14 @@ internal sealed class BotSettings
     public float DodgeChance;
 
     // In a team game every granny has several throwers against her, and a hit sends her all the way
-    // back: with a 1v1 bot's throws nobody would ever get across. Bots in a team share the work, aim
-    // worse the more they are, and look out for themselves more. Measured in Tools~/BotTests (brawl).
-    public const float TeamGap = 1f, TeamError = 0.02f, TeamDodge = 0.5f;
+    // back: with a 1v1 bot's throws nobody would ever get across. Bots in a team throw less often
+    // and aim worse. Measured in Tools~/BotTests (brawl).
+    public const float TeamGap = 10f, TeamError = 0.09f;
 
-    // mates: bots on her side, herself included. rivals: everyone on the other side.
-    public BotSettings InTeam(int mates, int rivals, float gap = TeamGap, float error = TeamError, float dodge = TeamDodge)
+    public BotSettings InTeam(float gap = TeamGap, float error = TeamError)
     {
-        ThrowGap *= 1 + gap * (mates - 1);
-        AimTimingError += error * (mates - 1);
-        if (rivals > 1) DodgeChance = 1 - (1 - DodgeChance) * (1 - dodge);
+        ThrowGap *= gap;
+        AimTimingError += error;
         return this;
     }
 
