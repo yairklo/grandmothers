@@ -23,7 +23,8 @@ for mode in online teams; do
     if (!query.has('mode')) query.set('mode', '$mode');
     location.replace('../?' + query + location.hash);
   </script>
-  <noscript><meta http-equiv="refresh" content="0; url=../?mode=$mode"></noscript>
+  <!-- for browsers where the script does not run -->
+  <meta http-equiv="refresh" content="1; url=../?mode=$mode">
 </head>
 <body><a href="../?mode=$mode">Granny Crossing</a></body>
 </html>
