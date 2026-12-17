@@ -381,6 +381,9 @@ input {
 #game.extended-card:not(.touch-card) > .picker.bot { --cell: 12; --y: 25.7; }
 #game.extended-card > .picker small { width: calc(21.5 * var(--u)); margin: .35em auto 0; }
 
+/* Very short windows, as in the start menu: everything still fits, a little smaller. */
+@media (max-height: 300px) { #game > .picker { --arrow: 32px; } }
+
 /* The lobby of a team room: the two teams with your granny between them, and below them the
    host's bot buttons and Start. On a phone it takes the whole board, so that a finger can hit
    every button: --row is 44 pixels at 667 x 375. */
@@ -414,7 +417,8 @@ input {
 #teams.room .side-2 { grid-column: 3; background: var(--gold); }
 .room .head { display: flex; align-items: center; gap: 4px; }
 .room .head strong { margin-right: auto; padding-left: .3em; white-space: nowrap; font-size: 1.1em; }
-.room button { height: var(--row); padding: 0 .6em; line-height: 1.15; }
+#teams.room button { min-width: var(--row); height: var(--row); }
+.room button { padding: 0 .6em; line-height: 1.15; }
 .room button:disabled { cursor: default; color: #0006; box-shadow: none; border-color: #0006; }
 #teams.room ol {
   width: 100%; margin: 0; min-height: 0; display: grid; grid-template-rows: repeat(4, minmax(var(--row), 1fr));
@@ -470,6 +474,11 @@ input {
 #game.lobby.hosting #advance {
   left: auto; right: calc(var(--lobby-side) + var(--lobby-edge) + var(--lobby-pad));
   width: calc((100% - 2 * (var(--lobby-side) + var(--lobby-edge) + var(--lobby-pad))) * .34);
+}
+@media (max-height: 330px) {
+  #teams.room { font-size: 9.5px; }
+  .room button { padding: 0 .3em; }
+  .room small { font-size: 8.5px; }
 }
 /* Larger screens keep the title drawing, or the top of the card, above it. */
 @media (min-width: 1100px) and (min-height: 640px) {
