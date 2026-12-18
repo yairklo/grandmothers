@@ -57,9 +57,9 @@
     game.classList.toggle('touch-card', enabled && phase === 'title' &&
       game.classList.contains('extended-card') && ['duel', 'bot'].includes(game.dataset.match));
     byId('controls-help').textContent = enabled
-      ? 'Tap arrows to hop. Tap the bag to throw.'
-      : side === '1' ? 'WASD to hop • G to throw'
-      : side === '2' ? 'Arrows to hop • L to throw'
+      ? 'Tap arrows to step. Tap the bag to throw.'
+      : side === '1' ? 'WASD to step • G to throw'
+      : side === '2' ? 'Arrows to step • L to throw'
       : 'Purple: WASD + G • Yellow: Arrows + L';
     toggle.setAttribute('aria-pressed', String(enabled));
     toggle.title = enabled ? 'Hide touch controls' : 'Show touch controls';
@@ -226,7 +226,7 @@
   // Choosing a granny. Same order as GrannyCharacter in Unity and the columns of Grannies.png.
   const grannies = [
     { name: 'Shoshana', power: 'Good pickups last 50% longer' },
-    { name: 'Zelda', power: 'A double hop every 8 seconds' },
+    { name: 'Zelda', power: 'A double step every 8 seconds' },
     { name: 'Rosa', power: 'Aim arrow slows near a rival' },
     { name: 'Pnina', power: 'Every third throw is a pair, slower reload' },
     { name: 'Mazal', power: 'Helmet blocks a car, new after every fall' },
