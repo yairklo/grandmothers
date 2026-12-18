@@ -61,6 +61,7 @@
             <span>Extended<small>Power-ups, day &amp; night, growing traffic</small></span>
           </label>
         </fieldset>
+        <button type="button" class="help-open" data-help="rules" aria-label="How to play: Classic and Extended" title="How to play">?</button>
       </div>
 
       <div id="menu-title" data-steps="local bot online teams">
@@ -96,6 +97,7 @@
           <button type="button" id="team-choose" class="purple"><span>Choose<i> teams</i><small>Pick a side</small></span></button>
           <button type="button" id="team-solo" class="yellow"><span>With bots<small>No room needed</small></span></button>
         </div>
+        <button type="button" id="help-menu" class="help-open" data-steps="home"><span>How to play<small>Rules, pickups, grannies</small></span></button>
         <form id="join-form" aria-label="Join a room" data-steps="home online teams">
           <label for="code"><span>Got a code?</span><small id="join-note">Host picks the rules</small></label>
           <input id="code" type="text" aria-label="Room code" aria-describedby="join-note" autocomplete="off"
@@ -132,6 +134,7 @@
     </section>
     <button id="advance" hidden></button>
     <button id="leave" hidden>Leave</button>
+    <button type="button" id="help-title" class="help-open" aria-label="How to play" title="How to play" hidden>?</button>
     <div id="pad" hidden>
       <div class="controls" role="group">
         <div class="directions">
@@ -163,6 +166,159 @@
   <div id="fullscreen-hint" role="status" hidden></div>
   <div id="rotate"><div></div>Rotate your phone<br>to play</div>
   <div id="error" role="alert" hidden></div>
+
+  <!-- How to play. Every number here comes from the game: Assets/Resources/Chaos/ChaosSettings.asset,
+       GrannyCharacter.cs, Grandmother.cs and the scene. Change them together. -->
+  <dialog id="help" aria-labelledby="help-heading">
+    <header class="help-bar">
+      <h2 id="help-heading">How to play</h2>
+      <nav aria-label="Sections">
+        <a href="#help-basics">Basics</a><a href="#help-keys">Controls</a><a href="#help-pickups">Pickups</a><a
+           href="#help-grannies">Grannies</a><a href="#help-night">Night</a><a href="#help-modes">Modes</a>
+      </nav>
+      <button type="button" class="help-close">Close</button>
+    </header>
+    <div class="help-body" tabindex="-1">
+
+      <section id="help-basics" aria-labelledby="help-basics-h">
+        <h3 id="help-basics-h" tabindex="-1">Cross the road</h3>
+        <p class="lead">Two grannies, one busy road. Hop across to your flag before the other granny reaches hers.</p>
+        <dl class="facts">
+          <div><dt>Flag</dt><dd><span class="chip purple">Purple</span> starts on the left and runs to the purple flag on the right. <span class="chip yellow">Yellow</span> does the opposite.</dd></div>
+          <div><dt>Win</dt><dd>The first granny to touch her flag wins the round. Play as many rounds as you like: rooms and vs Bot keep the score.</dd></div>
+          <div><dt>Cars</dt><dd>A car knocks you back to the last grass strip behind you.</dd></div>
+          <div><dt>Throw</dt><dd>Your aim arrow circles you by itself. Throw when it points at your rival. Each throw takes 1 second to reload.</dd></div>
+          <div><dt>Hit</dt><dd>A throw that hits sends a granny all the way back to her start.</dd></div>
+          <div><dt>Down</dt><dd>After any hit she can't hop or throw for 2 seconds.</dd></div>
+        </dl>
+      </section>
+
+      <section id="help-keys" aria-labelledby="help-keys-h">
+        <h3 id="help-keys-h" tabindex="-1">Controls</h3>
+        <div class="columns">
+          <div class="panel">
+            <h4>Keyboard</h4>
+            <table class="keys">
+              <tr><th scope="row"><span class="chip purple">Purple</span></th>
+                <td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> hop</td><td><kbd>G</kbd> throw</td></tr>
+              <tr><th scope="row"><span class="chip yellow">Yellow</span></th>
+                <td><kbd aria-label="Up">&uarr;</kbd><kbd aria-label="Left">&larr;</kbd><kbd aria-label="Down">&darr;</kbd><kbd aria-label="Right">&rarr;</kbd> hop</td><td><kbd>L</kbd> throw</td></tr>
+              <tr><th scope="row"><kbd class="wide">Space</kbd></th><td colspan="2">Start a round, then the next one</td></tr>
+            </table>
+            <p>One press is one hop. Online and against the bot you play with the keys of your side.</p>
+          </div>
+          <div class="panel">
+            <h4>Touch</h4>
+            <p>Arrows hop and the bag throws. Every tap is one hop. Two players on one phone: Purple's buttons are on the left, Yellow's on the right.</p>
+            <ul class="tools">
+              <li><span class="tool" data-copy="touch-toggle" aria-hidden="true"></span>Shows or hides the touch buttons</li>
+              <li><span class="tool" data-copy="fullscreen-toggle" aria-hidden="true"></span>Fullscreen. On iPhone: Share, then Add to Home Screen</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="help-rules" aria-labelledby="help-rules-h">
+        <h3 id="help-rules-h" tabindex="-1">Classic or Extended</h3>
+        <div class="rules-pair">
+          <div><strong>Classic</strong><p>The original game: cars, throws and the race. The granny you pick is only her look.</p></div>
+          <div class="on"><strong>Extended</strong><p>Everything below: pickups with powers and curses, a power for every granny, day and night, and traffic that comes in waves.</p></div>
+        </div>
+        <p class="note">Choose the rules in the menu. In a room, the host chooses.</p>
+      </section>
+
+      <section id="help-pickups" aria-labelledby="help-pickups-h">
+        <h3 id="help-pickups-h" tabindex="-1">Pickups <span class="tag">Extended</span></h3>
+        <ul class="points">
+          <li>Badges appear on the road and the grass strips. Get close to one to grab it. A badge nobody takes disappears after 14 seconds.</li>
+          <li>Your powers show in your bottom corner, each with a timer bar. Grab one you already have and its time starts over.</li>
+          <li>The busier the traffic, the more badges: at first about one every 8 seconds and 2 at most, at the busiest about one every 2.5 seconds and up to 6. Magnet, Slow-Mo and the curses only turn up once traffic builds.</li>
+        </ul>
+
+        <h4 class="kind">Powers <span>help you</span></h4>
+        <ul class="cards powers">
+          <li style="--x:0;--y:0"><span class="badge" aria-hidden="true"></span><div><strong>Car Buster</strong><span class="time">9 s</span>
+            <p>Your throws blow up every car they touch, and fly on. A car comes back 2.5 seconds later.</p></div></li>
+          <li style="--x:1;--y:0"><span class="badge" aria-hidden="true"></span><div><strong>Shield</strong><span class="time">12 s</span>
+            <p>Blocks 2 hits from cars or throws, then pops.</p></div></li>
+          <li style="--x:2;--y:0"><span class="badge" aria-hidden="true"></span><div><strong>Shotgun Purse</strong><span class="time">10 s</span>
+            <p>Every throw is a fan of 5.</p></div></li>
+          <li style="--x:0;--y:1"><span class="badge" aria-hidden="true"></span><div><strong>Turbo Hops</strong><span class="time">8 s</span>
+            <p>Your hops are 1.7 times as long.</p></div></li>
+          <li style="--x:1;--y:1"><span class="badge" aria-hidden="true"></span><div><strong>Magnet</strong><span class="time">9 s</span>
+            <p>Pulls nearby badges to you, and you grab them from further away.</p></div></li>
+          <li style="--x:2;--y:1"><span class="badge" aria-hidden="true"></span><div><strong>Slow-Mo</strong><span class="time">5 s</span>
+            <p>Cars, throws and aim arrows all move at half speed, for everyone.</p></div></li>
+        </ul>
+
+        <h4 class="kind curse">Curses <span>hit your rival, never you</span></h4>
+        <p class="note">Grab a curse and it lands on the nearest granny of the other side. In Teams it never hits a teammate.</p>
+        <ul class="cards curses">
+          <li style="--x:0;--y:2"><span class="badge" aria-hidden="true"></span><div><strong>Freeze!</strong><span class="time">3 s</span>
+            <p>She can't hop or throw.</p></div></li>
+          <li style="--x:1;--y:2"><span class="badge" aria-hidden="true"></span><div><strong>Wild Arrow!</strong><span class="time">6 s</span>
+            <p>Her aim arrow spins 3.3 times as fast and keeps changing direction.</p></div></li>
+          <li style="--x:2;--y:2"><span class="badge" aria-hidden="true"></span><div><strong>Backwards!</strong><span class="time">6 s</span>
+            <p>Her hops go the opposite way: up is down, left is right.</p></div></li>
+        </ul>
+      </section>
+
+      <section id="help-grannies" aria-labelledby="help-grannies-h">
+        <h3 id="help-grannies-h" tabindex="-1">Six grannies</h3>
+        <p class="lead">Pick yours with the arrows before a round. In Extended each one has her own power, which works by itself. In Classic she is only a look.</p>
+        <ul class="cards grannies">
+          <li style="--who:0"><span class="face" aria-hidden="true"></span><div><strong>Shoshana</strong>
+            <p>Powers she picks up last 50% longer. Curses on her don't.</p></div></li>
+          <li style="--who:1"><span class="face" aria-hidden="true"></span><div><strong>Zelda</strong>
+            <p>Every 8 seconds, her next hop is twice as long.</p></div></li>
+          <li style="--who:2"><span class="face" aria-hidden="true"></span><div><strong>Rosa</strong>
+            <p>Her aim arrow turns 25% slower while it points within 70&deg; of a rival.</p></div></li>
+          <li style="--who:3"><span class="face" aria-hidden="true"></span><div><strong>Pnina</strong>
+            <p>Every third throw is a pair. She reloads in 1.15 seconds instead of 1.</p></div></li>
+          <li style="--who:4"><span class="face" aria-hidden="true"></span><div><strong>Mazal</strong>
+            <p>Her helmet blocks one car, not throws. A new one every round and after every knock back.</p></div></li>
+          <li style="--who:5"><span class="face" aria-hidden="true"></span><div><strong>Tzipora</strong>
+            <p>Back on her feet in 1.2 seconds instead of 2.</p></div></li>
+        </ul>
+        <p class="note">Zelda, Pnina and Mazal show a small sign beside them while their power is ready. A pickup and her own power don't add up: with Turbo Hops Zelda's longer hop counts, a Shotgun Purse fan comes instead of Pnina's pair, and a Shield is used before Mazal's helmet.</p>
+      </section>
+
+      <section id="help-night" aria-labelledby="help-night-h">
+        <h3 id="help-night-h" tabindex="-1">Night and traffic <span class="tag">Extended</span></h3>
+        <div class="columns">
+          <figure class="panel">
+            <h4>A day in 2 minutes</h4>
+            <div class="day" aria-hidden="true">
+              <span style="--from:0;--to:13"><b>Day</b></span><span style="--from:13;--to:42"><b>Dusk</b></span><span style="--from:42;--to:74"><b>Night</b></span><span style="--from:74;--to:95"><b>Dawn</b></span><span style="--from:95;--to:100"></span>
+            </div>
+            <div class="ticks" aria-hidden="true"><span style="--at:0">0:00</span><span style="--at:25">0:30</span><span style="--at:50">1:00</span><span style="--at:75">1:30</span><span style="--at:100">2:00</span></div>
+            <figcaption>Every round starts at noon. Night falls after about 50 seconds and lasts about 40. Street lamps and headlights light the road, and cars, grannies and throws stay easy to see. The rules don't change.</figcaption>
+          </figure>
+          <figure class="panel">
+            <h4>Traffic in waves</h4>
+            <svg class="wave" viewBox="0 0 270 44" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div class="ticks" aria-hidden="true"><span style="--at:0">0:00</span><span style="--at:22.22">1:00</span><span style="--at:44.44">2:00</span><span style="--at:66.67">3:00</span><span class="in" style="--at:88.89">4:00</span></div>
+            <figcaption>The first 20 seconds are calm. Then over about 2 minutes 20 the cars get up to 40% faster and up to 6 more drive in. After a short peak it calms down in 40 seconds, stays calm for 42, and the next wave begins.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="help-modes" aria-labelledby="help-modes-h">
+        <h3 id="help-modes-h" tabindex="-1">Modes</h3>
+        <ul class="cards modes">
+          <li><span class="mode" data-copy="local" aria-hidden="true"></span><div><strong>Local 2P</strong>
+            <p>Two players on one device: one keyboard, or one phone with a set of buttons each.</p></div></li>
+          <li><span class="mode" data-copy="bot" aria-hidden="true"></span><div><strong>vs Bot</strong>
+            <p>Pick your side and a level: Easy takes her time, Medium is a fair race, Hard is quick and aims well. Choose the bot's granny with the arrows on her side, or Random.</p></div></li>
+          <li><span class="mode" data-copy="online" aria-hidden="true"></span><div><strong>Online</strong>
+            <p>One against one. Create a room and share its code. Your friend types it under &ldquo;Got a code?&rdquo; and joins.</p></div></li>
+          <li><span class="mode" data-copy="teams" aria-hidden="true"></span><div><strong>Teams</strong>
+            <p>Up to 4 against 4. Pick Random for even sides, Choose to let everyone pick a side, or With bots to play here without a room. The host can fill empty places with bots, and a friend who joins takes a bot's place. Teammates' throws never hit you.</p></div></li>
+        </ul>
+        <div class="help-end"><button type="button" class="help-close">Close</button></div>
+      </section>
+    </div>
+  </dialog>
   <script src="room.js"></script>
   <script src="Build/{{{ LOADER_FILENAME }}}"></script>
   <script>

@@ -51,7 +51,7 @@ async function loadTemplate(t, touch, { isMobile = touch, userAgent, pointers } 
                 '\nwindow.showMenu = text => { LibraryManager.library.Granny_Screen("menu", text); LibraryManager.library.Granny_BotMenu(); };' +
                 '\nwindow.createUnityInstance = async () => showMenu("");'
         });
-        if (/^\/online\/(room\.(js|css)|manifest\.webmanifest|(apple-touch-icon|icon-192|icon-512|Controls|Cards|Grannies)\.png)$/.test(path))
+        if (/^\/online\/(room\.(js|css)|manifest\.webmanifest|(apple-touch-icon|icon-192|icon-512|Controls|Cards|Grannies|Pickups)\.png)$/.test(path))
             return route.fulfill({ path: join(root, path.slice('/online/'.length)) });
         return route.abort();
     });
@@ -219,7 +219,9 @@ test('desktop local play keeps the keyboard-only screens', async t => {
     const { page, screen } = await loadTemplate(t, false);
     for (const phase of ['title', 'play', 'win']) {
         await screen('local', phase);
-        assert.deepEqual(await page.locator('#game button:not(.picker button):visible').allInnerTexts(), ['LEAVE']);
+        // The "?" for How to play belongs to the screen before a round.
+        assert.deepEqual(await page.locator('#game button:not(.picker button):visible').allInnerTexts(),
+            phase === 'title' ? ['LEAVE', '?'] : ['LEAVE']);
         if (phase === 'play') await checkToggle(page, false);
     }
 });
@@ -627,7 +629,8 @@ test('start menu: touch sizes, no overlaps and room for the title and grannies',
                 };
             });
             assert.deepEqual(spills, [], 'text must fit: ' + where);
-            assert.equal(targets.length, { home: 6, local: 4, bot: 8, online: 6, teams: 8 }[mode], where);
+            // Every step has How to play: a button at home, a "?" beside the rules.
+            assert.equal(targets.length, { home: 7, local: 5, bot: 9, online: 7, teams: 9 }[mode], where);
             const y = part => board.top + board.height * part;
             const x = part => board.left + board.width * part;
             for (const [index, target] of targets.entries()) {
@@ -654,7 +657,7 @@ test('start menu: keyboard only, with Escape and Back returning to the chosen mo
     const { page, action, bot, screen } = await loadTemplate(t, false);
     const focused = () => page.evaluate(() => {
         const e = document.activeElement;
-        return e.id || e.dataset.mode || e.dataset.bot || e.value;
+        return e.id || e.dataset.mode || e.dataset.bot || e.value || e.dataset.help;
     });
     const press = async (...keys) => { for (const key of keys) await page.keyboard.press(key); };
     for (const mode of steps) {
@@ -662,8 +665,10 @@ test('start menu: keyboard only, with Escape and Back returning to the chosen mo
         assert.equal(await focused(), mode);
     }
     await press('Tab');
+    assert.equal(await focused(), 'help-menu');
+    await press('Tab');
     assert.equal(await focused(), 'code');
-    await press('Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Enter');
+    await press('Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Enter');
     assert.equal(await step(page), 'bot');
     assert.equal(await focused(), 'medium');
     const ring = selector => page.evaluate(s => getComputedStyle(document.querySelector(s)).outlineStyle, selector);
@@ -671,6 +676,8 @@ test('start menu: keyboard only, with Escape and Back returning to the chosen mo
     await press('Shift+Tab', 'Shift+Tab');
     assert.equal(await focused(), 'purple');
     assert.equal(await ring('#bot-side input:checked + span'), 'solid');
+    await press('Shift+Tab');
+    assert.equal(await focused(), 'rules', 'How to play, beside the rules');
     await press('Shift+Tab');
     assert.equal(await focused(), 'classic');
     assert.equal(await ring('#rules input:checked + span'), 'solid');
@@ -1713,5 +1720,216 @@ test('team lobby: eight names and every control fit, apart and big enough', asyn
                 }
             }
         }
+    }
+});
+
+// How to play: a page over everything, from the menu, the rules and the screen before a round.
+const helpOpen = page => page.evaluate(() => document.getElementById('help').open);
+const focusIn = (page, selector) => page.evaluate(s => !!document.activeElement.closest(s), selector);
+
+test('how to play: opens from the menu and the rules, and Escape or Close go back there', async t => {
+    const { page, action, bot } = await loadTemplate(t, false);
+    await page.click('#help-menu');
+    assert.ok(await helpOpen(page));
+    assert.ok(await focusIn(page, '#help'), 'the focus moves into the page');
+    await listen(page);
+    for (const key of ['w', 'g', 'l', 'x', 'Space', 'Enter', 'ArrowDown', 'Escape']) await page.keyboard.press(key);
+    assert.deepEqual(await heard(page), [], 'no key reaches the game, Escape neither');
+    assert.ok(!await helpOpen(page), 'Escape closes it');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'help-menu', 'and the focus goes back');
+    assert.equal(await step(page), 'home', 'the menu stays where it was');
+    assert.equal(await action(), null);
+
+    // The "?" beside the rules opens it at Classic or Extended.
+    await open(page, 'bot');
+    await page.click('#menu .band.top .help-open');
+    assert.ok(await helpOpen(page));
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'help-rules-h');
+    const { top, bar } = await page.evaluate(() => ({
+        top: document.getElementById('help-rules').getBoundingClientRect().top,
+        bar: document.querySelector('.help-bar').getBoundingClientRect().bottom
+    }));
+    assert.ok(Math.abs(top - bar) < 2, 'the rules are at the top');
+    await page.click('#help .help-bar .help-close');
+    assert.ok(!await helpOpen(page));
+    assert.equal(await step(page), 'bot', 'Close only closes the page');
+    assert.ok(await focusIn(page, '#menu .band.top .help-open'));
+
+    // The other Close at the end, and a click on the dark outside.
+    await page.click('#menu-back');
+    await page.click('#help-menu');
+    await page.locator('.help-end .help-close').click();
+    assert.ok(!await helpOpen(page));
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.click('#help-menu');
+    await page.mouse.click(8, 360);
+    assert.ok(!await helpOpen(page), 'a click outside closes it');
+    assert.equal(await action(), null);
+    assert.equal(await bot(), null, 'no round started');
+});
+
+test('how to play: the "?" before a round starts nothing and keeps keys, clicks and taps from the game', async t => {
+    for (const touch of [false, true]) {
+        const { page, screen, action, bot } = await loadTemplate(t, touch);
+        for (const [rules, title] of [['classic', titles.classic.local], ['extended', titles.extended.bot]]) {
+            const where = `${rules} ${touch ? 'touch' : 'mouse'}`;
+            await screen(...title);
+            await page.evaluate(() => document.getElementById('unity-canvas').focus());
+            await listen(page);
+            await page[touch ? 'tap' : 'click']('#help-title');
+            assert.ok(await helpOpen(page), where);
+            for (const key of ['w', 'Space', 'Enter']) await page.keyboard.press(key);
+            await page[touch ? 'tap' : 'click']('.help-bar .help-close');
+            assert.ok(!await helpOpen(page), where);
+            assert.deepEqual(await heard(page), [], 'nothing reached the game: ' + where);
+            assert.equal(await action(), null, where);
+            assert.equal(await bot(), null, where);
+            assert.equal(await focusedOn(page), 'unity-canvas', 'a press gives the keyboard back to the game: ' + where);
+        }
+
+        // From the keyboard: Tab there, Enter opens, Escape comes back, Escape again gives the keys to the game.
+        await screen(...titles.classic.local);
+        await page.evaluate(() => document.getElementById('unity-canvas').focus());
+        await listen(page);
+        while (await page.evaluate(() => document.activeElement.id) !== 'help-title') await page.keyboard.press('Tab');
+        await page.keyboard.press('Enter');
+        assert.ok(await helpOpen(page));
+        await page.keyboard.press('Escape');
+        assert.equal(await page.evaluate(() => document.activeElement.id), 'help-title');
+        await page.keyboard.press('Escape');
+        assert.equal(await focusedOn(page), 'unity-canvas');
+        assert.deepEqual(await heard(page), []);
+        assert.equal(await action(), null);
+
+        // A key that went down before it opened still comes up in the game.
+        await page.keyboard.down('w');
+        await page.click('#help-title', { force: true });
+        await page.keyboard.up('w');
+        assert.ok((await heard(page)).includes('keyup w'));
+        // A round that starts closes it, and there is no "?" in a round or after it.
+        await screen('local', 'play');
+        assert.ok(!await helpOpen(page));
+        assert.equal(await focusedOn(page), 'unity-canvas');
+        for (const phase of ['play', 'win']) {
+            await screen('local', phase);
+            assert.ok(!await page.isVisible('#help-title'), phase);
+        }
+    }
+});
+
+test('how to play: every pickup, curse and granny, with the numbers of the game', async t => {
+    const { page } = await loadTemplate(t, false);
+    // Durations as in Assets/Resources/Chaos/ChaosSettings.asset, in PowerKind order.
+    const asset = readFileSync(join(__dirname, '../Assets/Resources/Chaos/ChaosSettings.asset'), 'utf8');
+    const seconds = [...asset.matchAll(/- kind: (\d)\n(?:\s+\w+: .*\n)*?\s+duration: ([\d.]+)/g)]
+        .sort((a, b) => a[1] - b[1]).map(m => m[2] + ' s');
+    assert.equal(seconds.length, 9);
+    const cards = selector => page.$$eval(selector, items => items.map(item => ({
+        name: item.querySelector('strong').textContent, time: (item.querySelector('.time') || {}).textContent,
+        x: item.style.getPropertyValue('--x'), y: item.style.getPropertyValue('--y')
+    })));
+    const powers = [...await cards('#help .powers > li'), ...await cards('#help .curses > li')];
+    assert.deepEqual(powers.map(card => card.time), seconds);
+    // Each badge is its own cell of Pickups.png, which is pickups_sheet.png of the game, in the same order.
+    assert.deepEqual(powers.map(card => card.y * 3 + Number(card.x)), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    const sheet = readFileSync(join(__dirname, '../Assets/Resources/Art/Restyle/pickups_sheet.png'));
+    assert.ok(sheet.equals(readFileSync(join(root, 'Pickups.png'))), 'the icons as the game draws them');
+    assert.deepEqual(powers.map(card => card.name.toUpperCase().replace(/!$/, '')),
+        ['CAR BUSTER', 'SHIELD', 'SHOTGUN PURSE', 'TURBO HOPS', 'MAGNET', 'SLOW-MO', 'FREEZE', 'WILD ARROW', 'BACKWARDS']);
+    const names = await page.$$eval('#help .grannies strong', items => items.map(item => item.textContent));
+    assert.deepEqual(names, ['Shoshana', 'Zelda', 'Rosa', 'Pnina', 'Mazal', 'Tzipora']);
+    const loaded = await page.evaluate(() => Promise.all(['Pickups.png', 'Grannies.png'].map(src => new Promise(done => {
+        const image = new Image();
+        image.onload = () => done(image.naturalWidth);
+        image.onerror = () => done(0);
+        image.src = src;
+    }))));
+    assert.deepEqual(loaded, [192, 288]);
+    assert.equal(await page.locator('#help [data-copy] svg').count(), 6, 'the menu and corner icons are copied in');
+    assert.equal(await page.locator('#help .wave path').count(), 1);
+});
+
+test('how to play: fits, scrolls and has big targets on phones and the desktop', async t => {
+    for (const [width, height, touch] of [[844, 390, true], [667, 375, true], [1280, 720, false], [568, 320, true]]) {
+        const { page, screen } = await loadTemplate(t, touch);
+        await page.setViewportSize({ width, height });
+        const where = `${width}x${height}`;
+
+        // The "?" before a round: big enough, on the board and clear of everything there.
+        for (const title of [titles.classic.local, titles.extended.local, titles.extended.bot, titles.extended.guest]) {
+            await screen('menu');
+            await screen(...title);
+            await plays(page, 3, 3);
+            const { ask, board, others } = await page.evaluate(() => {
+                const rect = e => ({ name: e.id || e.className || e.textContent, ...e.getBoundingClientRect().toJSON() });
+                const shown = selector => [...document.querySelectorAll(selector)]
+                    .filter(e => e.getClientRects().length && getComputedStyle(e).clipPath !== 'inset(50%)');
+                // The words themselves, not their wide blocks.
+                const words = shown('#outcome, #controls-help, #power-help').map(e => {
+                    const range = document.createRange();
+                    range.selectNodeContents(e);
+                    return { name: e.id, ...range.getBoundingClientRect().toJSON() };
+                }).filter(r => r.width);
+                return { ask: rect(document.getElementById('help-title')), board: rect(document.querySelector('canvas')),
+                    others: [...shown('#advance, #leave, .picker button, .picker strong, #page-tools button').map(rect), ...words] };
+            });
+            const least = height > 330 ? 44 : 30;
+            assert.ok(ask.width >= least && ask.height >= least, `the "?" is ${ask.width}x${ask.height}: ${where}`);
+            assert.ok(ask.left >= board.left && ask.top >= board.top, where);
+            for (const other of others) assert.ok(ask.right <= other.left + 1 || ask.left >= other.right - 1 ||
+                ask.bottom <= other.top + 1 || ask.top >= other.bottom - 1, `the "?" overlaps ${other.name}: ${where}`);
+        }
+
+        await screen('menu');
+        await page.click('#help-menu');
+        await page.waitForFunction(() => !document.getElementById('help').getAnimations().length); // it rises in
+        const layout = await page.evaluate(() => {
+            const help = document.getElementById('help');
+            const body = help.querySelector('.help-body');
+            const rect = e => e.getBoundingClientRect();
+            const box = rect(body);
+            const targets = [...help.querySelectorAll('button, a')].filter(e => e.getClientRects().length)
+                .map(e => ({ name: e.textContent, width: rect(e).width, height: rect(e).height }));
+            const outside = [...body.querySelectorAll('*')].filter(e => e.getClientRects().length && !e.closest('svg'))
+                .filter(e => rect(e).left < box.left - 1 || rect(e).right > box.right + 1).map(e => e.className || e.tagName);
+            const spills = [...help.querySelectorAll('.cards > li, .cards > li > div, .panel, .rules-pair > div, .facts > div, .help-bar h2, .help-bar button')]
+                .filter(e => e.getClientRects().length && getComputedStyle(e).clipPath !== 'inset(50%)' && e.scrollWidth > e.clientWidth + 1)
+                .map(e => e.className || e.textContent.slice(0, 20));
+            // Inside a card the picture and the words stand apart, and the cards apart from each other.
+            const overlaps = [];
+            const cards = [...help.querySelectorAll('.cards > li')];
+            const apart = (a, b) => a.right <= b.left + 1 || a.left >= b.right - 1 || a.bottom <= b.top + 1 || a.top >= b.bottom - 1;
+            cards.forEach((card, index) => {
+                const [picture, words] = card.children;
+                if (!apart(rect(picture), rect(words))) overlaps.push(card.textContent.trim().slice(0, 20));
+                for (const other of cards.slice(0, index)) if (!apart(rect(card), rect(other))) overlaps.push('cards');
+            });
+            const nav = help.querySelector('nav');
+            return {
+                view: { width: innerWidth, height: innerHeight }, dialog: rect(help).toJSON(), targets, outside, spills, overlaps,
+                navFits: nav.scrollWidth <= nav.clientWidth + 1, scrolls: body.scrollHeight > body.clientHeight,
+                wide: body.scrollWidth > body.clientWidth + 1, touchAction: getComputedStyle(body).touchAction
+            };
+        });
+        assert.ok(layout.dialog.top <= 0 && layout.dialog.bottom >= layout.view.height, 'full height: ' + where);
+        assert.ok(layout.dialog.left >= 0 && layout.dialog.right <= layout.view.width, where);
+        assert.ok(layout.dialog.width >= Math.min(layout.view.width, 1040) - 1, 'the whole width of a phone: ' + where);
+        for (const target of layout.targets)
+            assert.ok(target.width >= 44 && target.height >= 44, `${target.name} is ${target.width}x${target.height}: ${where}`);
+        assert.deepEqual(layout.outside, [], 'nothing sticks out: ' + where);
+        assert.deepEqual(layout.spills, [], 'the words fit: ' + where);
+        assert.deepEqual(layout.overlaps, [], where);
+        assert.ok(layout.navFits || width < 600, 'every section is in the bar: ' + where);
+        assert.ok(layout.scrolls && !layout.wide && layout.touchAction === 'pan-y', 'it scrolls up and down only: ' + where);
+
+        // A section link scrolls there, and the last Close can be reached.
+        await page.click('.help-bar a[href="#help-grannies"]');
+        await page.waitForFunction(() => {
+            const at = document.getElementById('help-grannies').getBoundingClientRect().top;
+            return Math.abs(at - document.querySelector('.help-bar').getBoundingClientRect().bottom) < 2;
+        });
+        await page.locator('.help-end .help-close').scrollIntoViewIfNeeded();
+        await page[touch ? 'tap' : 'click']('.help-end .help-close');
+        assert.ok(!await helpOpen(page), where);
     }
 });
