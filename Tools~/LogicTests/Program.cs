@@ -255,6 +255,19 @@ internal static class Program
             Check(cast[0] != cast[2] && cast[2] != cast[4] && cast[4] != cast[6] && cast[0] != cast[4] && cast[0] != cast[6] && cast[2] != cast[6],
                 "four teammates who all want the same one end up different");
 
+            var gate = new StepGate();
+            const GrannyButtons Up = GrannyButtons.Up, Fire = GrannyButtons.Fire;
+            Check(gate.Pass(Up, 0f) == Up, "the first step goes at once");
+            Check(gate.Pass(Up, 0.02f) == 0 && gate.Pass(GrannyButtons.Left | Fire, 0.04f) == Fire, "steps too soon wait, a throw does not");
+            Check(gate.Pass(0, 0.09f) == 0 && gate.Pass(0, 0.1f) == GrannyButtons.Left, "only the latest early step is taken, when the gap ends");
+            Check(gate.Pass(0, 0.5f) == 0, "nothing left over after a burst");
+            int steps = 0;
+            for (int frame = 0; frame < 60; frame++) if (gate.Pass(Up, 1 + frame / 60f) != 0) steps++; // a step every frame for a second
+            Check(steps == 10, "a press every frame gives ten steps a second, got " + steps);
+            steps = 0;
+            for (int tap = 0; tap < 8; tap++) if (gate.Pass(Up, 3 + tap * 0.125f) != 0) steps++;
+            Check(steps == 8, "eight taps a second all count");
+
             var guest = new GuestInput();
             Check(guest.Character == -1 && guest.Accept("Char4") && guest.Character == 4 && guest.Take() == GrannyButtons.None, "a guest's wish");
             Check(!guest.Accept("Char6") && !guest.Accept("Char-") && guest.Character == 4, "no such character");

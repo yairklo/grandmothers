@@ -4,6 +4,32 @@ using System.Collections.Generic;
 [Flags]
 internal enum GrannyButtons { None = 0, Up = 1, Down = 2, Right = 4, Left = 8, Fire = 16 }
 
+// A key takes one press at a time, but a phone's buttons take as many fingers as there are: a shaking
+// hand on the touch buttons moved a granny far faster than anyone can on a keyboard. Every player
+// steps at most once per Gap, on every device. A press that comes too soon is kept and taken when
+// the gap ends, only the latest one, so a fast player loses nothing and a burst leaves no trail.
+internal sealed class StepGate
+{
+    public const float Gap = 0.1f; // 10 steps a second. The bots step every 0.15 s or more.
+    private const GrannyButtons Steps = GrannyButtons.Up | GrannyButtons.Down | GrannyButtons.Right | GrannyButtons.Left;
+    private float next = float.NegativeInfinity;
+    private GrannyButtons waiting;
+
+    public GrannyButtons Pass(GrannyButtons keys, float now)
+    {
+        GrannyButtons step = keys & Steps;
+        if (step != GrannyButtons.None) waiting = step;
+        keys &= ~Steps;
+        if (waiting == GrannyButtons.None || now < next) return keys;
+        keys |= waiting;
+        waiting = GrannyButtons.None;
+        next = now + Gap;
+        return keys;
+    }
+
+    public void Clear() => waiting = GrannyButtons.None;
+}
+
 // One entry per key-down frame, including simultaneous movement and fire.
 // Draining a burst in Poll must not collapse two separate presses into one.
 internal sealed class GuestInput
