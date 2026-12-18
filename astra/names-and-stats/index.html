@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Granny Crossing">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Granny Crossing</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="stylesheet" href="room.css">
+</head>
+<body>
+  <!-- A granny's head for the menu icons; --coat is her side's colour. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="granny" viewBox="0 0 10 12" width="10" height="12" overflow="visible">
+      <path d="M3 0h4v2h1v1h1v5h1v4H0V8h1V3h1V2h1z"/>
+      <path fill="#c8c8c8" d="M4 1h2v1H4zM3 3h4v1h1v3H7V5H3v2H2V4h1z"/><path fill="#f6dcc4" d="M3 5h4v3H3z"/>
+      <path d="M3 6h1v1H3zm3 0h1v1H6z"/><path fill="var(--coat)" d="M1 9h8v2H1z"/>
+    </symbol>
+  </svg>
+  <main id="game">
+    <canvas id="unity-canvas" width="1920" height="1080" tabindex="-1" aria-label="Granny Crossing"></canvas>
+    <progress id="loading" max="1" value="0" aria-label="Loading game"></progress>
+    <!-- The start menu frames the title drawing: choices above the grannies,
+         actions below them, and the space between the grannies stays free. -->
+    <section id="menu" aria-label="Start menu" data-step="home" hidden>
+      <div class="band top" role="group" aria-label="Game mode" data-steps="home">
+        <button type="button" data-mode="local">
+          <svg viewBox="0 0 19 12" aria-hidden="true"><use href="#granny" class="p1"/><use href="#granny" class="p2" x="9"/></svg>
+          <span>Local 2P<small>One device</small></span>
+        </button>
+        <button type="button" data-mode="bot">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M5 0h2v2h4v9H1V2h4zM0 5h1v3H0zm11 0h1v3h-1z"/><path fill="#b1a9db" d="M2 3h8v7H2z"/><path fill="#ffeb12" d="M3 4h2v2H3zm4 0h2v2H7z"/><path d="M3 8h6v1H3z"/></svg>
+          <span>vs Bot<small>Easy to hard</small></span>
+        </button>
+        <button type="button" data-mode="online">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 0h4v1h2v1h1v2h1v4h-1v2h-1v1H8v1H4v-1H2v-1H1V8H0V4h1V2h1V1h2z"/><path fill="#b1a9db" d="M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2z"/><path fill="#ffeb12" d="M3 3h3v1h1v2H5v1H3V6H2V4h1zm5 3h2v2H9v1H7V7h1z"/></svg>
+          <span>Online<small>1v1 rooms</small></span>
+        </button>
+        <button type="button" data-mode="teams">
+          <svg viewBox="0 0 29 16" aria-hidden="true"><use href="#granny" class="p1" x="5"/><use href="#granny" class="p2" x="14"/><use href="#granny" class="p1" y="4"/><use href="#granny" class="p2" x="19" y="4"/></svg>
+          <span>Teams<small>Up to 4v4</small></span>
+        </button>
+      </div>
+
+      <div class="band top" data-steps="local bot online teams">
+        <button type="button" id="menu-back"><span aria-hidden="true">&lt; </span>Back</button>
+        <fieldset id="rules" class="pair">
+          <legend>Rules</legend>
+          <label>
+            <input type="radio" name="rules" value="classic" checked>
+            <span>Classic<small>The original game</small></span>
+          </label>
+          <label>
+            <input type="radio" name="rules" value="extended">
+            <span>Extended<small>Power-ups, day &amp; night, growing traffic</small></span>
+          </label>
+        </fieldset>
+        <button type="button" class="help-open" data-help="rules" aria-label="How to play: Classic and Extended" title="How to play">?</button>
+      </div>
+
+      <div id="menu-title" data-steps="local bot online teams">
+        <h2 id="menu-mode"></h2>
+        <p id="menu-hint"></p>
+      </div>
+
+      <div class="band bottom">
+        <div id="name-fields" data-steps="home local">
+          <div class="name-field">
+            <label for="player-name">Your name</label>
+            <input id="player-name" type="text" autocomplete="nickname" autocorrect="off" spellcheck="false" maxlength="12" placeholder="Your name" aria-label="Your name">
+          </div>
+          <div class="name-field" data-steps="local">
+            <label for="player2-name">Player 2</label>
+            <input id="player2-name" type="text" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="12" placeholder="Player 2" aria-label="Player 2 name">
+          </div>
+        </div>
+        <fieldset id="bot-side" class="pair" data-steps="bot">
+          <legend>Your side</legend>
+          <label>
+            <input type="radio" name="bot-side" value="purple" checked>
+            <span class="purple">Purple<small>Left side</small></span>
+          </label>
+          <label>
+            <input type="radio" name="bot-side" value="yellow">
+            <span class="yellow">Yellow<small>Right side</small></span>
+          </label>
+        </fieldset>
+        <div class="choices" role="group" aria-labelledby="menu-mode" data-steps="local">
+          <button type="button" id="local" class="yellow">Play</button>
+        </div>
+        <div class="choices" role="group" aria-label="Bot level" data-steps="bot">
+          <button type="button" data-bot="easy"><span>Easy<small>Takes her time</small></span></button>
+          <button type="button" data-bot="medium"><span>Medium<small>A fair race</small></span></button>
+          <button type="button" data-bot="hard"><span>Hard<small>Quick, aims well</small></span></button>
+        </div>
+        <div class="choices" role="group" aria-labelledby="menu-mode" data-steps="online">
+          <button type="button" id="create" class="purple"><span>Create room<small>Get a code to share</small></span></button>
+        </div>
+        <div class="choices" role="group" aria-labelledby="menu-mode" data-steps="teams">
+          <button type="button" id="team-random" class="purple"><span>Random<i> teams</i><small>Even sides</small></span></button>
+          <button type="button" id="team-choose" class="purple"><span>Choose<i> teams</i><small>Pick a side</small></span></button>
+          <button type="button" id="team-solo" class="yellow"><span>With bots<small>No room needed</small></span></button>
+        </div>
+        <button type="button" id="help-menu" class="help-open" data-steps="home"><span>How to play<small>Rules, pickups, grannies</small></span></button>
+        <form id="join-form" aria-label="Join a room" data-steps="home online teams">
+          <label for="code"><span>Got a code?</span><small id="join-note">Host picks the rules</small></label>
+          <input id="code" type="text" aria-label="Room code" aria-describedby="join-note" autocomplete="off"
+                 autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="6" placeholder="CODE">
+          <button id="join" class="yellow">Join</button>
+        </form>
+      </div>
+    </section>
+    <section id="waiting" class="row" hidden>
+      <span id="status" aria-live="polite"></span>
+      <button id="cancel">Cancel</button>
+    </section>
+    <section id="round-card" role="status" hidden>
+      <span id="purple-score"></span><span id="yellow-score"></span>
+      <strong id="outcome"></strong>
+      <span id="controls-help"></span>
+      <div id="power-help">Collect badges • Dodge thrown items<br>Curses target the nearest opponent</div>
+    </section>
+    <div id="room-rules" hidden></div>
+    <div id="notice" role="alert" hidden></div>
+    <!-- Choosing a granny before a round. room.js copies the first one for the yellow side.
+         The portrait stands exactly on the granny in the title drawing. -->
+    <div class="picker" data-side="1" role="group" hidden>
+      <button type="button" data-step="-1" aria-label="Previous granny"></button>
+      <span class="portrait" aria-hidden="true"></span>
+      <button type="button" data-step="1" aria-label="Next granny"></button>
+      <p aria-live="polite"><strong></strong><small></small></p>
+    </div>
+    <section id="teams" aria-live="polite" hidden>
+      <div id="team-picker" class="picker" hidden>
+        <div role="radiogroup" aria-label="Choose your granny"></div>
+        <p><strong></strong><small></small></p>
+      </div>
+    </section>
+    <section id="stats-screen" aria-label="Round statistics" hidden>
+      <header class="stats-head">
+        <div class="stats-title-group">
+          <h2 id="stats-outcome"></h2>
+          <span id="stats-sub"></span>
+        </div>
+        <div id="stats-score" class="stats-score"></div>
+      </header>
+      <div id="stats-awards" class="stats-awards" aria-label="Round awards"></div>
+      <div class="stats-table-wrap">
+        <table id="stats-table">
+          <thead></thead>
+          <tbody></tbody>
+          <tfoot></tfoot>
+        </table>
+      </div>
+      <footer class="stats-foot">
+        <div id="stats-scope" class="pair" role="group" aria-label="Stats scope">
+          <button type="button" data-scope="round" aria-pressed="true">This round</button>
+          <button type="button" data-scope="total" aria-pressed="false">All rounds</button>
+        </div>
+        <span id="stats-wait" hidden>Waiting for host...</span>
+      </footer>
+    </section>
+    <button id="advance" hidden></button>
+    <button id="leave" hidden>Leave</button>
+    <button type="button" id="help-title" class="help-open" aria-label="How to play" title="How to play" hidden>?</button>
+    <div id="pad" hidden>
+      <div class="controls" role="group">
+        <div class="directions">
+          <button aria-label="Up" data-key="1"></button>
+          <button aria-label="Left" data-key="8"></button>
+          <button aria-label="Right" data-key="4"></button>
+          <button aria-label="Down" data-key="2"></button>
+        </div>
+        <button class="fire" data-key="16" aria-label="Throw">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 1h4v1H4zM3 2h1v2H3zm5 0h1v2H8zM1 4h10v6H1zM2 10h8v1H2z"/><path fill="white" d="M2 5h8v1H2zm3 1h2v1H5z"/></svg>
+        </button>
+      </div>
+    </div>
+  </main>
+  <div id="page-tools" role="group" aria-label="Display controls">
+    <button id="touch-toggle" type="button" aria-label="Touch controls" aria-controls="pad" aria-pressed="false">
+      <svg viewBox="0 0 24 16" aria-hidden="true" fill="currentColor">
+        <path d="M4 1h16v2h2v3h2v8h-2v2h-4v-2h-2v-2H8v2H6v2H2v-2H0V6h2V3h2z"/>
+        <path class="cutouts" d="M6 4h2v2h2v2H8v2H6V8H4V6h2zm9 3h2v2h-2zm3-3h2v2h-2z"/>
+      </svg>
+    </button>
+    <button id="fullscreen-toggle" type="button" aria-label="Fullscreen" aria-pressed="false" title="Enter fullscreen">
+      <svg viewBox="0 0 24 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3">
+        <path class="expand" d="M9 2H2v5m13-5h7v5M2 11v5h7m6 0h7v-5"/>
+        <path class="collapse" d="M2 7h7V1m6 0v6h7M2 11h7v6m6 0v-6h7"/>
+      </svg>
+    </button>
+  </div>
+  <div id="fullscreen-hint" role="status" hidden></div>
+  <div id="rotate"><div></div>Rotate your phone<br>to play</div>
+  <div id="error" role="alert" hidden></div>
+
+  <!-- How to play. Every number here comes from the game: Assets/Resources/Chaos/ChaosSettings.asset,
+       GrannyCharacter.cs, Grandmother.cs and the scene. Change them together. -->
+  <dialog id="help" aria-labelledby="help-heading">
+    <header class="help-bar">
+      <h2 id="help-heading">How to play</h2>
+      <nav aria-label="Sections">
+        <a href="#help-basics">Basics</a><a href="#help-keys">Controls</a><a href="#help-pickups">Pickups</a><a
+           href="#help-grannies">Grannies</a><a href="#help-night">Night</a><a href="#help-modes">Modes</a>
+      </nav>
+      <button type="button" class="help-close">Close</button>
+    </header>
+    <div class="help-body" tabindex="-1">
+
+      <section id="help-basics" aria-labelledby="help-basics-h">
+        <h3 id="help-basics-h" tabindex="-1">Cross the road</h3>
+        <p class="lead">Two grannies, one busy road. Hop across to your flag before the other granny reaches hers.</p>
+        <dl class="facts">
+          <div><dt>Flag</dt><dd><span class="chip purple">Purple</span> starts on the left and runs to the purple flag on the right. <span class="chip yellow">Yellow</span> does the opposite.</dd></div>
+          <div><dt>Win</dt><dd>The first granny to touch her flag wins the round. Play as many rounds as you like: rooms and vs Bot keep the score.</dd></div>
+          <div><dt>Cars</dt><dd>A car knocks you back to the last grass strip behind you.</dd></div>
+          <div><dt>Throw</dt><dd>Your aim arrow circles you by itself. Throw when it points at your rival. Each throw takes 1 second to reload.</dd></div>
+          <div><dt>Hit</dt><dd>A throw that hits sends a granny all the way back to her start.</dd></div>
+          <div><dt>Down</dt><dd>After any hit she can't hop or throw for 2 seconds.</dd></div>
+        </dl>
+      </section>
+
+      <section id="help-keys" aria-labelledby="help-keys-h">
+        <h3 id="help-keys-h" tabindex="-1">Controls</h3>
+        <div class="columns">
+          <div class="panel">
+            <h4>Keyboard</h4>
+            <table class="keys">
+              <tr><th scope="row"><span class="chip purple">Purple</span></th>
+                <td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> hop</td><td><kbd>G</kbd> throw</td></tr>
+              <tr><th scope="row"><span class="chip yellow">Yellow</span></th>
+                <td><kbd aria-label="Up">&uarr;</kbd><kbd aria-label="Left">&larr;</kbd><kbd aria-label="Down">&darr;</kbd><kbd aria-label="Right">&rarr;</kbd> hop</td><td><kbd>L</kbd> throw</td></tr>
+              <tr><th scope="row"><kbd class="wide">Space</kbd></th><td colspan="2">Start a round, then the next one</td></tr>
+            </table>
+            <p>One press is one hop. Online and against the bot you play with the keys of your side.</p>
+          </div>
+          <div class="panel">
+            <h4>Touch</h4>
+            <p>Arrows hop and the bag throws. Every tap is one hop. Two players on one phone: Purple's buttons are on the left, Yellow's on the right.</p>
+            <ul class="tools">
+              <li><span class="tool" data-copy="touch-toggle" aria-hidden="true"></span>Shows or hides the touch buttons</li>
+              <li><span class="tool" data-copy="fullscreen-toggle" aria-hidden="true"></span>Fullscreen. On iPhone: Share, then Add to Home Screen</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="help-rules" aria-labelledby="help-rules-h">
+        <h3 id="help-rules-h" tabindex="-1">Classic or Extended</h3>
+        <div class="rules-pair">
+          <div><strong>Classic</strong><p>The original game: cars, throws and the race. The granny you pick is only her look.</p></div>
+          <div class="on"><strong>Extended</strong><p>Everything below: pickups with powers and curses, a power for every granny, day and night, and traffic that comes in waves.</p></div>
+        </div>
+        <p class="note">Choose the rules in the menu. In a room, the host chooses.</p>
+      </section>
+
+      <section id="help-pickups" aria-labelledby="help-pickups-h">
+        <h3 id="help-pickups-h" tabindex="-1">Pickups <span class="tag">Extended</span></h3>
+        <ul class="points">
+          <li>Badges appear on the road and the grass strips. Get close to one to grab it. A badge nobody takes disappears after 14 seconds.</li>
+          <li>Your powers show in your bottom corner, each with a timer bar. Grab one you already have and its time starts over.</li>
+          <li>The busier the traffic, the more badges: at first about one every 8 seconds and 2 at most, at the busiest about one every 2.5 seconds and up to 6. Magnet, Slow-Mo and the curses only turn up once traffic builds.</li>
+        </ul>
+
+        <h4 class="kind">Powers <span>help you</span></h4>
+        <ul class="cards powers">
+          <li style="--x:0;--y:0"><span class="badge" aria-hidden="true"></span><div><strong>Car Buster</strong><span class="time">9 s</span>
+            <p>Your throws blow up every car they touch, and fly on. A car comes back 2.5 seconds later.</p></div></li>
+          <li style="--x:1;--y:0"><span class="badge" aria-hidden="true"></span><div><strong>Shield</strong><span class="time">12 s</span>
+            <p>Blocks 2 hits from cars or throws, then pops.</p></div></li>
+          <li style="--x:2;--y:0"><span class="badge" aria-hidden="true"></span><div><strong>Shotgun Purse</strong><span class="time">10 s</span>
+            <p>Every throw is a fan of 5.</p></div></li>
+          <li style="--x:0;--y:1"><span class="badge" aria-hidden="true"></span><div><strong>Turbo Hops</strong><span class="time">8 s</span>
+            <p>Your hops are 1.7 times as long.</p></div></li>
+          <li style="--x:1;--y:1"><span class="badge" aria-hidden="true"></span><div><strong>Magnet</strong><span class="time">9 s</span>
+            <p>Pulls nearby badges to you, and you grab them from further away.</p></div></li>
+          <li style="--x:2;--y:1"><span class="badge" aria-hidden="true"></span><div><strong>Slow-Mo</strong><span class="time">5 s</span>
+            <p>Cars, throws and aim arrows all move at half speed, for everyone.</p></div></li>
+        </ul>
+
+        <h4 class="kind curse">Curses <span>hit your rival, never you</span></h4>
+        <p class="note">Grab a curse and it lands on the nearest granny of the other side. In Teams it never hits a teammate.</p>
+        <ul class="cards curses">
+          <li style="--x:0;--y:2"><span class="badge" aria-hidden="true"></span><div><strong>Freeze!</strong><span class="time">3 s</span>
+            <p>She can't hop or throw.</p></div></li>
+          <li style="--x:1;--y:2"><span class="badge" aria-hidden="true"></span><div><strong>Wild Arrow!</strong><span class="time">6 s</span>
+            <p>Her aim arrow spins 3.3 times as fast and keeps changing direction.</p></div></li>
+          <li style="--x:2;--y:2"><span class="badge" aria-hidden="true"></span><div><strong>Backwards!</strong><span class="time">6 s</span>
+            <p>Her hops go the opposite way: up is down, left is right.</p></div></li>
+        </ul>
+      </section>
+
+      <section id="help-grannies" aria-labelledby="help-grannies-h">
+        <h3 id="help-grannies-h" tabindex="-1">Six grannies</h3>
+        <p class="lead">Pick yours with the arrows before a round. In Extended each one has her own power, which works by itself. In Classic she is only a look.</p>
+        <ul class="cards grannies">
+          <li style="--who:0"><span class="face" aria-hidden="true"></span><div><strong>Shoshana</strong>
+            <p>Powers she picks up last 50% longer. Curses on her don't.</p></div></li>
+          <li style="--who:1"><span class="face" aria-hidden="true"></span><div><strong>Zelda</strong>
+            <p>Every 8 seconds, her next hop is twice as long.</p></div></li>
+          <li style="--who:2"><span class="face" aria-hidden="true"></span><div><strong>Rosa</strong>
+            <p>Her aim arrow turns 25% slower while it points within 70&deg; of a rival.</p></div></li>
+          <li style="--who:3"><span class="face" aria-hidden="true"></span><div><strong>Pnina</strong>
+            <p>Every third throw is a pair. She reloads in 1.15 seconds instead of 1.</p></div></li>
+          <li style="--who:4"><span class="face" aria-hidden="true"></span><div><strong>Mazal</strong>
+            <p>Her helmet blocks one car, not throws. A new one every round and after every knock back.</p></div></li>
+          <li style="--who:5"><span class="face" aria-hidden="true"></span><div><strong>Tzipora</strong>
+            <p>Back on her feet in 1.2 seconds instead of 2.</p></div></li>
+        </ul>
+        <p class="note">Zelda, Pnina and Mazal show a small sign beside them while their power is ready. A pickup and her own power don't add up: with Turbo Hops Zelda's longer hop counts, a Shotgun Purse fan comes instead of Pnina's pair, and a Shield is used before Mazal's helmet.</p>
+      </section>
+
+      <section id="help-night" aria-labelledby="help-night-h">
+        <h3 id="help-night-h" tabindex="-1">Night and traffic <span class="tag">Extended</span></h3>
+        <div class="columns">
+          <figure class="panel">
+            <h4>A day in 2 minutes</h4>
+            <div class="day" aria-hidden="true">
+              <span style="--from:0;--to:13"><b>Day</b></span><span style="--from:13;--to:42"><b>Dusk</b></span><span style="--from:42;--to:74"><b>Night</b></span><span style="--from:74;--to:95"><b>Dawn</b></span><span style="--from:95;--to:100"></span>
+            </div>
+            <div class="ticks" aria-hidden="true"><span style="--at:0">0:00</span><span style="--at:25">0:30</span><span style="--at:50">1:00</span><span style="--at:75">1:30</span><span style="--at:100">2:00</span></div>
+            <figcaption>Every round starts at noon. Night falls after about 50 seconds and lasts about 40. Street lamps and headlights light the road, and cars, grannies and throws stay easy to see. The rules don't change.</figcaption>
+          </figure>
+          <figure class="panel">
+            <h4>Traffic in waves</h4>
+            <svg class="wave" viewBox="0 0 270 44" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div class="ticks" aria-hidden="true"><span style="--at:0">0:00</span><span style="--at:22.22">1:00</span><span style="--at:44.44">2:00</span><span style="--at:66.67">3:00</span><span class="in" style="--at:88.89">4:00</span></div>
+            <figcaption>The first 20 seconds are calm. Then over about 2 minutes 20 the cars get up to 40% faster and up to 6 more drive in. After a short peak it calms down in 40 seconds, stays calm for 42, and the next wave begins.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="help-modes" aria-labelledby="help-modes-h">
+        <h3 id="help-modes-h" tabindex="-1">Modes</h3>
+        <ul class="cards modes">
+          <li><span class="mode" data-copy="local" aria-hidden="true"></span><div><strong>Local 2P</strong>
+            <p>Two players on one device: one keyboard, or one phone with a set of buttons each.</p></div></li>
+          <li><span class="mode" data-copy="bot" aria-hidden="true"></span><div><strong>vs Bot</strong>
+            <p>Pick your side and a level: Easy takes her time, Medium is a fair race, Hard is quick and aims well. Choose the bot's granny with the arrows on her side, or Random.</p></div></li>
+          <li><span class="mode" data-copy="online" aria-hidden="true"></span><div><strong>Online</strong>
+            <p>One against one. Create a room and share its code. Your friend types it under &ldquo;Got a code?&rdquo; and joins.</p></div></li>
+          <li><span class="mode" data-copy="teams" aria-hidden="true"></span><div><strong>Teams</strong>
+            <p>Up to 4 against 4. Pick Random for even sides, Choose to let everyone pick a side, or With bots to play here without a room. The host can fill empty places with bots, and a friend who joins takes a bot's place. Teammates' throws never hit you.</p></div></li>
+        </ul>
+        <div class="help-end"><button type="button" class="help-close">Close</button></div>
+      </section>
+    </div>
+  </dialog>
+  <script src="room.js"></script>
+  <script src="Build/granny.loader.js"></script>
+  <script>
+    // The original title and win canvases use pixel coordinates at 1920 x 1080.
+    // Fit with CSS so their layouts stay intact at any device pixel ratio.
+    var canvas = document.getElementById('unity-canvas');
+    var loading = document.getElementById('loading');
+    createUnityInstance(canvas, {
+      dataUrl: 'Build/granny.data.unityweb',
+      frameworkUrl: 'Build/granny.framework.js.unityweb',
+      codeUrl: 'Build/granny.wasm.unityweb',
+      streamingAssetsUrl: 'StreamingAssets',
+      companyName: "DefaultCompany",
+      productName: "grandmothers",
+      productVersion: "1.0",
+      matchWebGLToCanvasSize: false,
+      showBanner: function (message, type) { if (type === 'error') showError(message); }
+    }, function (progress) { loading.value = progress; })
+      .then(function () { loading.hidden = true; })
+      .catch(showError);
+
+    function showError(message) {
+      var error = document.getElementById('error');
+      error.textContent = message;
+      error.hidden = false;
+    }
+  </script>
+</body>
+</html>
