@@ -68,6 +68,10 @@ jobs:
     permissions:
       contents: read
     name: Build Unity WebGL
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ${{ fromJSON(needs.admit.outputs.folder == 'preview' && '["gzip-fallback","gzip","disabled"]' || '["release"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -113,6 +117,17 @@ jobs:
           grep -q '^  webGLDecompressionFallback: 1' $f
           grep -q '^    WebGL: 3' $f
 
+      - name: Select preview compression
+        if: needs.admit.outputs.folder == 'preview'
+        run: |
+          case "${{ matrix.variant }}" in
+            gzip-fallback) format=1; fallback=1 ;;
+            gzip) format=1; fallback=0 ;;
+            disabled) format=2; fallback=0 ;;
+          esac
+          sed -i -e "s/^  webGLCompressionFormat: .*/  webGLCompressionFormat: $format/" \
+                 -e "s/^  webGLDecompressionFallback: .*/  webGLDecompressionFallback: $fallback/" ProjectSettings/ProjectSettings.asset
+
       - name: Build WebGL
         uses: game-ci/unity-builder@v4
         env:
@@ -139,7 +154,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: granny-crossing-webgl
+          name: granny-crossing-webgl-${{ matrix.variant }}
           path: ${{ steps.out.outputs.dir }}
 
   publish:
@@ -155,7 +170,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: granny-crossing-webgl
+          pattern: granny-crossing-webgl-*
           path: webgl-output
 
       - name: Publish to /next/ on the live site
@@ -163,7 +178,7 @@ jobs:
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           branch: gh-pages
-          folder: webgl-output
+          folder: webgl-output/granny-crossing-webgl-release
           target-folder: next
           clean: false # never delete other builds on the live site
           commit-message: "Build /next/ from ${{ needs.admit.outputs.ref }} (${{ needs.admit.outputs.sha }})"
