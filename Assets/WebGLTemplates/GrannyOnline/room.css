@@ -20,7 +20,25 @@ html, body {
   font-size: calc(var(--board) * .021375);
 }
 canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; outline: none; }
-#loading { position: absolute; top: 48%; left: 22%; width: 56%; height: 5%; accent-color: var(--yellow); }
+#arrival {
+  position: absolute; inset: 0; display: grid; justify-items: center; align-content: center;
+  gap: 1em; background: #fff9ea; color: #211833; text-align: center;
+}
+#arrival h1 { font-size: 3em; margin: 0; text-shadow: .05em .06em var(--yellow); }
+#arrival p { margin: 0; font-size: 1.25em; }
+#arrival .face { --who: 0; display: inline-block; width: 7em; height: 7em; image-rendering: pixelated; }
+#arrival .face + .face { --who: 1; transform: scaleX(-1); margin-left: 2em; }
+#arrival strong { display: none; }
+@media (orientation: portrait) {
+  #arrival strong { display: block; font-size: 1.65em; }
+}
+#loading {
+  appearance: none; width: 62%; height: 1.3em; border: var(--line) solid; background: white;
+  border-radius: 1em; overflow: hidden; box-shadow: 0 .16em #211833;
+}
+#loading::-webkit-progress-bar { background: white; }
+#loading::-webkit-progress-value { background: linear-gradient(100deg, var(--purple), var(--yellow)); }
+#loading::-moz-progress-bar { background: var(--purple); }
 .row {
   position: absolute; top: 29%; width: 80%; left: 10%; height: 13%;
   display: flex; align-items: center; justify-content: center; gap: 1.7%; background: white;
@@ -232,7 +250,16 @@ input {
 .band.bottom { bottom: 4%; }
 .choices, #join-form { display: flex; align-items: stretch; gap: 8px; min-width: 0; }
 #menu button { height: auto; min-width: 44px; line-height: 1.2; }
+/* Remember the bot level for keyboard focus without visually selecting it. */
+#menu [data-bot] { background: white; }
+#menu #rules small { max-width: 25ch; white-space: normal; text-wrap: balance; }
+#menu #rules label > span { padding-inline: .45em; }
 #menu small { display: block; font-size: max(10.5px, .68em); line-height: 1.3; }
+#menu [data-mode="teams"] small { white-space: normal; max-width: 16ch; text-wrap: balance; }
+#menu button[data-mode="teams"] { flex-grow: 1.35; }
+@media (max-height: 500px), (max-width: 850px) {
+  #menu [data-mode="teams"] svg { display: none; }
+}
 #menu [data-mode] {
   flex: 1 1 0; padding: 0 .4em; display: flex; align-items: center; justify-content: center; gap: .5em;
   text-align: left;
@@ -306,21 +333,52 @@ input {
 #game.extended-play #pad .fire { border-radius: 0; }
 
 /* The upper two atlas cells contain no sample scores, codes or player IDs. */
-#game.touch-card #round-card, #game.lobby.extended-card #round-card {
+#game.lobby.extended-card #round-card {
   padding: 0; border: none; image-rendering: pixelated;
   background: #fff9ea url(Cards.png) left top / 200% 200%;
 }
 #game.lobby.extended-card #round-card { background-position: right top; }
-#game.touch-card #advance {
-  left: 30.2%; top: 77.8%; width: 39.6%; height: 12.2%; padding: 0;
-  background: transparent; border: none; box-shadow: none;
+#game.lobby :is(#outcome,#power-help,#room-rules), #game:not(.extended-card) #power-help { display: none; }
+#game:not([data-view="title"]) #lesson { display: none; }
+#game > #lesson {
+  position: absolute; top: 19%; width: 100%; text-align: center;
+  color: #241f35; line-height: 1.5; pointer-events: none;
 }
-#game:is(.touch-card,.lobby) :is(#outcome,#power-help,#controls-help,#room-rules) {
-  position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden;
+#game[data-view="title"]:not(.lobby) #round-card { background: #fff9ea; }
+#game[data-view="title"]:not(.lobby) #power-help { top: 61%; }
+#game[data-view="title"]:not(.lobby) #advance { top: 77%; left: 28%; width: 44%; }
+#game[data-view="title"] #room-rules { top: 89%; }
+#game > #lesson #controls-help {
+  position: absolute; top: calc(13 * var(--u)); left: 30%; width: 40%; text-wrap: balance;
 }
-#game.touch-card #outcome {
-  clip-path: none; width: 100%; height: auto; top: 27%; left: 0; font-size: .95em;
+#game > #lesson #controls-help::before, #game > #lesson #controls-help::after {
+  position: absolute; top: 0; margin: 0;
 }
+#game.touch-input > #lesson #controls-help { padding: 0 2em; }
+#game > #lesson #controls-help::before { left: 0; }
+#game > #lesson #controls-help::after { right: 0; }
+#lesson b { background: #ffeb72; padding: 0 .2em; }
+#controls-help { display: block; margin-bottom: .25em; }
+.touch-input #controls-help::before, .touch-input #controls-help::after, .quick-tips i {
+  content: ""; display: inline-block; vertical-align: middle; width: 2em; height: 2em;
+  margin: 0 .45em; image-rendering: pixelated; font-style: normal;
+}
+.touch-input #controls-help::before, .hop-icon { background: url(Controls.png) 0 50% / 533.3333% 533.3333%; }
+.touch-input #controls-help::after, .bag-icon { background: url(Controls.png) 41.6667% 0 / 400% 400%; }
+#teams.room .names { line-height: 1.2; font-size: .94em; padding-top: 0; }
+#teams.room .names h2 { font-size: 1em; }
+#game[data-view="title"]:not(.extended-card,.lobby):has(#advance[hidden]) > #lesson::after {
+  content: "Press Space to start"; position: absolute; top: calc(34 * var(--u));
+  left: 0; width: 100%; font-size: 1.25em;
+}
+#teams #lesson { font-size: .9em; line-height: 1; }
+#teams #controls-help { margin: 0; }
+#teams #controls-help::before, #teams #controls-help::after { width: 1.55em; height: 1.55em; }
+#teams #lesson div { display: none; }
+.quick-tips { display: flex; gap: 8px; text-align: center; margin: 12px 0; }
+.quick-tips div { flex: 1; padding: 8px; background: #fff1bc; color: #241f35; border-radius: 8px; }
+.quick-tips strong { display: block; }
+.quick-tips i { font-size: 21px; line-height: 2; }
 
 /* Choosing a granny. A cell of Grannies.png is 48 pixels; its feet stand on row 47.
    --x, --y and --cell are percents of the board: the cell's centre, top and width. */
@@ -361,24 +419,12 @@ input {
 #game > .picker:is(.label,.bot) strong { background: black; color: white; }
 /* The bot's picker is black and white, so the coloured one is always yours. */
 #game > .picker.bot > button { background: white; }
-/* Classic: on the title drawing, where each granny's name fits above her keys. */
-#game > .picker { --paper: white; --cell: 19.54; --x: 32.8; --y: 23.4; }
-#game > .picker[data-side="2"] { --x: 68.6; --y: 23.6; }
+/* Both rulesets use the same page title layout. */
 #game:not(.extended-card) > .picker:not(.random) small, .picker.label small { display: none; }
-#game:not(.extended-card) > .picker.random :is(strong,small) { display: inline-block; white-space: nowrap; }
-#game:not(.extended-card) > .picker.random p { white-space: nowrap; }
-#game:not(.extended-card) > .picker.random small { padding: .24em .6em .24em 0; background: black; color: var(--yellow); }
-/* Extended: the illustrated card of a touch screen, and the plain one with the keys. */
-#game.touch-card > .picker { --paper: #fff9ea; --cell: 18.8; --x: 17.5; --y: 15.1; }
-#game.touch-card > .picker[data-side="2"] { --x: 82.1; --y: 15.2; }
-/* Between the card's own words: arrows under "reach your flag", her power beside the badges. */
-#game.touch-card > .picker > button { align-self: end; margin-bottom: calc(.8 * var(--u)); }
-#game.touch-card > .picker p { margin-left: calc(-11.4 * var(--u)); }
-#game.touch-card > .picker[data-side="2"] p { margin: 0 calc(-11.4 * var(--u)) 0 0; }
-#game.extended-card:not(.touch-card) > .picker { --paper: transparent; --cell: 15; --x: 15.5; --y: 24; }
-#game.extended-card:not(.touch-card) > .picker[data-side="2"] { --x: 84.5; }
-#game.extended-card:not(.touch-card) > .picker.label { --cell: 10; --y: 27; }
-#game.extended-card:not(.touch-card) > .picker.bot { --cell: 12; --y: 25.7; }
+#game[data-view="title"] > .picker { --paper: transparent; --cell: 15; --x: 15.5; --y: 24; }
+#game[data-view="title"] > .picker[data-side="2"] { --x: 84.5; }
+#game[data-view="title"] > .picker.label { --cell: 10; --y: 27; }
+#game[data-view="title"] > .picker.bot { --cell: 12; --y: 25.7; }
 #game.extended-card > .picker small { width: calc(21.5 * var(--u)); margin: .35em auto 0; }
 
 /* Very short windows, as in the start menu: everything still fits, a little smaller. */
@@ -482,8 +528,8 @@ input {
 }
 /* Larger screens keep the title drawing, or the top of the card, above it. */
 @media (min-width: 1100px) and (min-height: 640px) {
-  #game { --row: calc(5.1 * var(--u)); --lobby-top: 28.5%; --lobby-side: 3%; --lobby-bottom: 2%; --lobby-edge: var(--line); }
-  #game.extended-card { --row: calc(5.9 * var(--u)); --lobby-top: 16%; --lobby-bottom: 6.5%; }
+  #game { --row: calc(5.1 * var(--u)); --lobby-top: 20%; --lobby-side: 3%; --lobby-bottom: 2%; --lobby-edge: var(--line); }
+  #game.extended-card { --row: calc(5.9 * var(--u)); --lobby-top: 12%; --lobby-bottom: 3%; }
   #teams.room { --road: 0px !important; border: var(--line) solid var(--ink); grid-template-rows: auto 1fr var(--row); }
   .room .status { margin-right: .3em !important; }
 }
