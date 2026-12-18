@@ -15,6 +15,7 @@ internal sealed class KeyboardGrannyInput : IGrannyInput
 {
     private readonly bool first;
     private readonly Func<GrannyButtons> pad;
+    private readonly StepGate gate = new StepGate();
 
     public KeyboardGrannyInput(int id, Func<GrannyButtons> pad = null)
     {
@@ -30,7 +31,7 @@ internal sealed class KeyboardGrannyInput : IGrannyInput
         if (Input.GetKeyDown(first ? KeyCode.D : KeyCode.RightArrow)) keys |= GrannyButtons.Right;
         if (Input.GetKeyDown(first ? KeyCode.A : KeyCode.LeftArrow)) keys |= GrannyButtons.Left;
         if (Input.GetKeyDown(first ? KeyCode.G : KeyCode.L)) keys |= GrannyButtons.Fire;
-        return keys;
+        return gate.Pass(keys, Time.unscaledTime);
     }
 }
 
