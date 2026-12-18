@@ -7,10 +7,15 @@
     if (!frame || frame === previous) return;
     const raw = atob(frame[2].slice(1));
     const bytes = new DataView(Uint8Array.from(raw, c => c.charCodeAt(0)).buffer);
-    if (bytes.getUint8(4) !== 1) {
+    const flags = bytes.getUint8(4);
+    if ((flags & 3) !== 1) {
       clearInterval(timer);
       return;
     }
+    const mask = bytes.getUint8(13);
+    let players = 0;
+    for (let m = mask; m; m &= m - 1) players++;
+    const carStart = 18 + players * (12 + ((flags & 8) ? 1 : 0));
     const read = index => bytes.getInt16(index, true);
     const x = read(18), y = read(20);
     let key = 4;
@@ -18,7 +23,7 @@
       Math.abs(x + 600) < 300 || Math.abs(x - 3000) < 250;
     if (Math.abs(y) > 170 && safe) key = y < 0 ? 1 : 2;
     if (key === 4 && previous) {
-      for (let i = 42; i < 92; i += 5) {
+      for (let i = carStart; i < carStart + 50; i += 5) {
         const dx = read(i) - x, dy = read(i+2) - y;
         const step = read(i+2) - priorBytes.getInt16(i+2, true);
         if (dx > 290 && dx < 550 && Math.abs(dy + step*2) < 750 && Math.abs(step) < 1000) {

@@ -430,3 +430,140 @@ Console.WriteLine("PASS events play once and in order with up to 4 of 5 frames l
 Check(Math.Abs(ExtendedState.DayBetween(.98f, .02f, .25f) - .99f) < 1e-5 && Math.Abs(ExtendedState.DayBetween(.98f, .02f, .75f) - .01f) < 1e-5 &&
       Math.Abs(ExtendedState.DayBetween(.4f, .5f, .5f) - .45f) < 1e-5, "time of day goes the short way round midnight and noon");
 Console.WriteLine("PASS time of day across the end of the cycle, rules fixed for a room");
+
+// ---- Player names -------------------------------------------------------------------------------
+Check(PlayerNames.MaxSlots == MaxPlayers && PlayerNames.WireLimit == PacketLimit, "PlayerNames matches WorldSnapshot limits");
+Check(PlayerNames.Sanitize("  Savta\t\n  Bea  ") == "Savta Bea", "trim, collapse spaces and strip control chars");
+Check(PlayerNames.Sanitize("ABCDEFGHIJKLMNO") == "ABCDEFGHIJKL", "max 12 characters");
+Check(PlayerNames.Sanitize("12345678901   X") == "12345678901", "no trailing space after truncation");
+Check(PlayerNames.Sanitize("\x00\x1F\x7F   ", "Fallback") == "Fallback", "empty after sanitization uses fallback");
+foreach (GrannyCharacter ch in Enum.GetValues(typeof(GrannyCharacter)))
+{
+    string bn = PlayerNames.BotName(ch);
+    Check(bn == "Bot " + ch && bn.Length <= PlayerNames.MaxLength && PlayerNames.Sanitize(bn) == bn, "bot name " + bn);
+}
+{
+    var nameInput = new GuestInput();
+    Check(nameInput.Name == null, "no name before guest sends one");
+    Check(nameInput.Accept("Name:  Nana\nDot  ") && nameInput.Name == "Nana Dot", "guest name accepted and sanitized");
+    nameInput.BeginFrame();
+    Check(nameInput.Name == "Nana Dot", "guest name persists across frames");
+    Check(nameInput.Accept("Name:Bibi Ruth") && nameInput.Name == "Bibi Ruth", "guest name updates on change");
+    Check(!nameInput.Accept("Name:   \t\r\n") && nameInput.Name == "Bibi Ruth", "blank name rejected");
+    Check(!nameInput.Accept("Name:" + new string('A', 100)) && nameInput.Name == "Bibi Ruth", "oversized request rejected");
+
+    string[] sent = { "Savta Bea", "Bot Zelda", "Oma \"Ada\"", "Nonna\\Ida", "Mimi Fay", "Gigi Lou", "Yaya Mae", "Bot Shoshana" };
+    string wire = PlayerNames.Encode(sent);
+    Check(wire.Length < PacketLimit, "names wire packet stays tiny: " + wire.Length);
+    var decoded = new string[MaxPlayers];
+    Check(PlayerNames.TryDecode(wire, decoded), "names round trip");
+    for (int i = 0; i < MaxPlayers; i++) Check(decoded[i] == sent[i], "decoded slot " + i);
+    Check(!PlayerNames.TryDecode("Names:only\ttwo", decoded) && !PlayerNames.TryDecode("Bad:1\t2\t3\t4\t5\t6\t7\t8", decoded), "invalid names packets rejected");
+    string json = PlayerNames.ToJsonArray(sent);
+    Check(json.Contains("Oma \\\"Ada\\\"") && json.Contains("Nonna\\\\Ida"), "JSON escapes quotes and backslashes");
+}
+Console.WriteLine("PASS player names sanitization, GuestInput Name:, wire round-trip and JSON escaping");
+
+// ---- Match stats, session totals, team totals, awards and wire format ---------------------------
+{
+    var tracker = new MatchStatsTracker();
+    // Classic 1v1: pickups & curses ignored even if recorded.
+    tracker.StartRound(0b11, extended: false, teams: false);
+    tracker.RecordThrowKnockback(0, 1);
+    tracker.RecordThrowKnockback(0, 1);
+    tracker.RecordCarHit(1);
+    tracker.RecordPickup(0);
+    tracker.RecordCurseCast(0);
+    var r1 = tracker.FinishRound(0, 1, 12.34f, new[] { GrannyCharacter.Shoshana, GrannyCharacter.Zelda });
+    Check(!r1.extended && !r1.teams && r1.roundNumber == 1 && r1.winnerSlot == 0 && r1.winnerTeam == 1 && r1.crossTimeTenths == 123, "Classic round 1 header");
+    Check(r1.round[0].throwHits == 2 && r1.round[0].knockedByThrow == 0 && r1.round[0].hitByCar == 0 &&
+          r1.round[0].pickups == 0 && r1.round[0].curses == 0, "Classic ignores Extended counters");
+    Check(r1.round[1].knockedByThrow == 2 && r1.round[1].hitByCar == 1, "victim stats");
+    Check(r1.session[0].wins == 1 && r1.session[0].bestTimeTenths == 123 && r1.session[1].wins == 0 && r1.session[1].bestTimeTenths == 0, "session wins and best time");
+    // Events after FinishRound are ignored.
+    tracker.RecordCarHit(0);
+    tracker.RecordThrowKnockback(1, 0);
+    Check(r1.round[0].hitByCar == 0, "post-round events ignored");
+
+    var awards1 = r1.ComputeAwards();
+    Check(awards1.Count == 4 && awards1[0].title == "Speed Granny" && awards1[0].slot == 0 &&
+          awards1[1].title == "Sharpshooter" && awards1[1].slot == 0 &&
+          awards1[2].title == "Untouchable" && awards1[2].slot == 0 &&
+          awards1[3].title == "Car Magnet" && awards1[3].slot == 1, "Classic 1v1 awards");
+
+    // Round 2: Yellow wins faster; check session accumulation and ties suppressing awards.
+    tracker.StartRound(0b11, extended: false, teams: false);
+    tracker.RecordThrowKnockback(0, 1);
+    tracker.RecordThrowKnockback(1, 0); // tied 1-1 -> no Sharpshooter, neither Untouchable!
+    var r2 = tracker.FinishRound(1, 2, 9.8f, new[] { GrannyCharacter.Shoshana, GrannyCharacter.Rosa });
+    Check(r2.roundNumber == 2 && r2.winnerSlot == 1 && r2.crossTimeTenths == 98, "round 2 winner");
+    Check(r2.session[0].wins == 1 && r2.session[0].throwHits == 3 && r2.session[0].knockedByThrow == 1 &&
+          r2.session[1].wins == 1 && r2.session[1].bestTimeTenths == 98 && r2.session[1].throwHits == 1 && r2.session[1].knockedByThrow == 3, "cumulative session totals");
+    var awards2 = r2.ComputeAwards();
+    Check(awards2.Count == 1 && awards2[0].title == "Speed Granny" && awards2[0].slot == 1, "unearned/tied awards are omitted");
+
+    // Extended 8-player teams: team totals, pickups, curses, wire size & round-trip.
+    var teamTracker = new MatchStatsTracker();
+    teamTracker.StartRound(0xFF, extended: true, teams: true);
+    teamTracker.RecordThrowKnockback(0, 1);
+    teamTracker.RecordThrowKnockback(2, 3);
+    teamTracker.RecordThrowKnockback(2, 5); // slot 2 has 2 hits -> Sharpshooter
+    teamTracker.RecordCarHit(1);
+    teamTracker.RecordCarHit(3);
+    teamTracker.RecordCarHit(3); // slot 3 has 2 cars -> Car Magnet
+    teamTracker.RecordPickup(4);
+    teamTracker.RecordPickup(4);
+    teamTracker.RecordCurseCast(4); // slot 4 has 2 pickups, 1 curse -> Curse Caster (if room)
+    teamTracker.RecordPickup(7);
+    var chars = new[] {
+        GrannyCharacter.Shoshana, GrannyCharacter.Zelda, GrannyCharacter.Rosa, GrannyCharacter.Pnina,
+        GrannyCharacter.Mazal, GrannyCharacter.Tzipora, GrannyCharacter.Shoshana, GrannyCharacter.Zelda
+    };
+    var tr1 = teamTracker.FinishRound(6, 1, 18.7f, chars);
+    var pr = tr1.TeamRoundTotal(TeamRoster.Purple);
+    var yr = tr1.TeamRoundTotal(TeamRoster.Yellow);
+    Check(pr.throwHits == 3 && pr.pickups == 2 && pr.curses == 1 && pr.hitByCar == 0, "Purple team round totals");
+    Check(yr.knockedByThrow == 3 && yr.hitByCar == 3 && yr.pickups == 1, "Yellow team round totals");
+    var pt = tr1.TeamSessionTotal(TeamRoster.Purple);
+    Check(pt.wins == 1 && pt.bestTimeTenths == 187 && pt.throwHits == 3, "Purple team session totals");
+
+    string statsWire = tr1.Encode();
+    Check(statsWire.Length < PacketLimit, "8P Extended stats wire fits PacketLimit: " + statsWire.Length);
+    Check(MatchStatsSnapshot.TryDecode(statsWire, out var trCopy), "8P Extended stats round-trip");
+    Check(trCopy.extended && trCopy.teams && trCopy.roundNumber == 1 && trCopy.winnerSlot == 6 &&
+          trCopy.crossTimeTenths == 187 && trCopy.roundMask == 0xFF && trCopy.sessionMask == 0xFF, "decoded header");
+    Check(trCopy.round[2].throwHits == 2 && trCopy.round[3].hitByCar == 2 &&
+          trCopy.round[4].pickups == 2 && trCopy.round[4].curses == 1 &&
+          trCopy.session[6].wins == 1 && trCopy.session[5].character == (byte)GrannyCharacter.Tzipora, "decoded per-slot values");
+
+    string statsJson = trCopy.ToJson(new[] { "A", "B", "C", "D", "E", "F", "G", "H" }, 0);
+    Check(statsJson.Contains("\"teamTotals\"") && statsJson.Contains("\"awards\"") && statsJson.Contains("\"purpleWins\":1"), "stats JSON export");
+
+    // Hostile / malformed stats packets must never throw.
+    foreach (string bad in new[] { "", "Stats:", "Stats:1,2,3", "Stats:9,0,1,0,1,10,3,3;;", statsWire[..^5], "Other:1;2;3" })
+        Check(!MatchStatsSnapshot.TryDecode(bad, out _), "reject bad stats packet: " + bad);
+    Console.WriteLine($"PASS match stats, session & team totals, awards and wire format ({statsWire.Length} bytes for 8P Extended)");
+}
+
+// ---- LabelLayout non-overlap --------------------------------------------------------------------
+{
+    // 8 grannies stacked at the exact same position and near the top/right screen edge.
+    var boxes = new LabelBox[MaxPlayers];
+    for (int i = 0; i < MaxPlayers; i++)
+        boxes[i] = new LabelBox { active = true, x = 46f, y = 24f, width = 7.5f, height = 1.4f };
+    LabelLayout.Resolve(boxes);
+    for (int i = 0; i < MaxPlayers; i++)
+    {
+        Check(boxes[i].x - boxes[i].width * 0.5f >= LabelLayout.MinX - 0.01f &&
+              boxes[i].x + boxes[i].width * 0.5f <= LabelLayout.MaxX + 0.01f &&
+              boxes[i].y - boxes[i].height * 0.5f >= LabelLayout.MinY - 0.01f &&
+              boxes[i].y + boxes[i].height * 0.5f <= LabelLayout.MaxY + 0.01f, "label inside playfield " + i);
+        for (int j = i + 1; j < MaxPlayers; j++)
+        {
+            bool apartX = Math.Abs(boxes[i].x - boxes[j].x) >= (boxes[i].width + boxes[j].width) * 0.5f;
+            bool apartY = Math.Abs(boxes[i].y - boxes[j].y) >= (boxes[i].height + boxes[j].height) * 0.5f;
+            Check(apartX || apartY, $"labels {i} and {j} must not overlap");
+        }
+    }
+    Console.WriteLine("PASS label layout separates 8 stacked tags inside playfield bounds");
+}

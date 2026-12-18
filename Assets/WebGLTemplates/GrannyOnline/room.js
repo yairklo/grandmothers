@@ -66,7 +66,8 @@
     game.classList.toggle('with-pads', show);
     pad.hidden = !show;
     if (!show) clearPads();
-    byId('advance').hidden = (!game.classList.contains('extended-card') && pad.classList.contains('dual') && !(manual ?? mobile)) ||
+    byId('advance').hidden = (!game.classList.contains('extended-card') && !game.classList.contains('has-stats') &&
+      pad.classList.contains('dual') && !(manual ?? mobile)) ||
       (phase !== 'title' && phase !== 'win') || (team !== null && !team.host);
   }
 
@@ -217,6 +218,7 @@
     if (command.startsWith('bot:')) botAction = command;
     else action = command;
     code.blur();
+    for (const input of nameInputs) input.blur();
     canvas.focus({ preventScroll: true });
   }
 
@@ -335,7 +337,8 @@
       box.querySelector('.portrait').onclick = own || bot ? () => box.querySelector('[data-step="1"]').click() : null;
       box.style.setProperty('--who', who);
       // Classic has room for one line only.
-      describe(box, (own ? '' : rival) + grannies[who].name, who,
+      const onlineRival = !own && !bot && slotNames[slot] ? slotNames[slot] + ': ' : rival;
+      describe(box, (own ? '' : onlineRival) + grannies[who].name, who,
         random && (game.classList.contains('extended-card') ? 'Random every round' : 'Random'));
     });
     teamPicker.hidden = !title || team === null || team.you < 0;
@@ -392,9 +395,9 @@
   const kept = new Set();
   function keepKeys(event) {
     const key = event.code || event.key;
-    const box = event.target.closest && event.target.closest('.picker, #teams, #help-title');
+    const box = event.target.closest && event.target.closest('.picker, #teams, #help-title, #stats-screen');
     if (event.type === 'keydown') {
-      const choosing = [...game.querySelectorAll('.picker button, #teams button, #help-title')].some(one => one.getClientRects().length);
+      const choosing = [...game.querySelectorAll('.picker button, #teams button, #help-title, #stats-screen button')].some(one => one.getClientRects().length);
       if (box || (event.key === 'Tab' && choosing) || (event.repeat && kept.has(key))) kept.add(key);
       else kept.delete(key);
     }
@@ -418,8 +421,9 @@
   for (const type of ['keydown', 'keypress', 'keyup']) window.addEventListener(type, keepKeys, true);
   window.addEventListener('blur', () => kept.clear());
 
-  // A press on a picker or the lobby is never a press on the game, and leaves the keyboard with the game.
-  for (const box of [...pickers, teams]) {
+  // A press on a picker, the lobby or the stats card is never a press on the game, and leaves the keyboard with the game.
+  const statsScreen = byId('stats-screen');
+  for (const box of [...pickers, teams, statsScreen]) {
     for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click'])
       box.addEventListener(type, event => event.stopPropagation());
     box.addEventListener('mousedown', event => event.preventDefault());
@@ -427,6 +431,61 @@
       if (event.detail && box.contains(document.activeElement)) canvas.focus({ preventScroll: true });
     });
   }
+
+  // Player names: max 12 characters, trimmed, no control characters, saved in localStorage.
+  const defaultGrannyNames = [
+    'Savta Bea', 'Nana Dot', 'Bibi Ruth', 'Gigi Lou',
+    'Yaya Mae', 'Oma Ada', 'Nonna Ida', 'Grammy Jo',
+    'Mimi Fay', 'Bubbe Riv', 'Mema Eve', 'Abuela Sol'
+  ];
+  const nameInputs = [byId('player-name'), byId('player2-name')];
+  let slotNames = [];
+
+  function sanitizeName(raw) {
+    return String(raw || '')
+      .replace(/[\u0000-\u001F\u007F-\u009F]/g, c => /[\t\r\n]/.test(c) ? ' ' : '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 12)
+      .trim();
+  }
+
+  function randomGrannyName(avoid) {
+    const pool = defaultGrannyNames.filter(n => n !== avoid);
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function loadPlayerName(seat, avoid) {
+    try {
+      const saved = sanitizeName(localStorage.getItem('granny-crossing.name-' + (seat + 1)));
+      if (saved) return saved;
+    } catch { /* Storage may be disabled. */ }
+    const picked = randomGrannyName(avoid);
+    remember('name-' + (seat + 1), picked);
+    return picked;
+  }
+
+  const playerNameValues = [];
+  playerNameValues[0] = loadPlayerName(0, '');
+  playerNameValues[1] = loadPlayerName(1, playerNameValues[0]);
+  nameInputs.forEach((input, seat) => {
+    input.value = playerNameValues[seat];
+    input.addEventListener('input', () => {
+      const stripped = input.value.replace(/[\u0000-\u001F\u007F-\u009F]/g, c => /[\t\r\n]/.test(c) ? ' ' : '').slice(0, 12);
+      if (input.value !== stripped) input.value = stripped;
+      const clean = sanitizeName(stripped);
+      if (clean) {
+        playerNameValues[seat] = clean;
+        remember('name-' + (seat + 1), clean);
+      }
+    });
+    input.addEventListener('blur', () => {
+      const clean = sanitizeName(input.value) || randomGrannyName(playerNameValues[1 - seat]);
+      playerNameValues[seat] = clean;
+      input.value = clean;
+      remember('name-' + (seat + 1), clean);
+    });
+  });
 
   // The start menu: pick a mode, then its options. Every step has the rules
   // above and the buttons that start or open the game below.
@@ -542,13 +601,15 @@
   // the page (see fit) between the press and the click.
   byId('join').addEventListener('mousedown', event => event.preventDefault());
 
-  // Centre the input in the visible area above the mobile keyboard.
+  // Centre the active text input in the visible area above the mobile keyboard.
+  const textInputs = [code, ...nameInputs];
   function fit() {
     const viewport = window.visualViewport;
     const keyboardOpen = viewport && viewport.height < window.innerHeight - 1;
-    pageTools.hidden = keyboardOpen && document.activeElement === code;
+    const active = textInputs.includes(document.activeElement) ? document.activeElement : null;
+    pageTools.hidden = Boolean(keyboardOpen && active);
     if (pageTools.hidden) {
-      const field = code.getBoundingClientRect();
+      const field = active.getBoundingClientRect();
       const board = game.getBoundingClientRect();
       const offset = field.top + field.height / 2 - board.top - board.height / 2;
       game.style.top = viewport.offsetTop + viewport.height / 2 - offset + 'px';
@@ -556,7 +617,8 @@
       game.style.top = '';
     }
   }
-  code.onfocus = code.onblur = fit;
+  for (const input of textInputs) input.addEventListener('focus', fit);
+  for (const input of textInputs) input.addEventListener('blur', fit);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
 
   // The page root keeps Unity, the pads and both corner buttons in fullscreen.
@@ -631,7 +693,7 @@
   }
   window.addEventListener('blur', clearPads);
   game.addEventListener('contextmenu', event => {
-    if (event.target !== code) event.preventDefault();
+    if (!textInputs.includes(event.target)) event.preventDefault();
   });
 
   const rulesName = name => name === 'extended' ? 'Extended rules' : 'Classic rules';
@@ -719,8 +781,13 @@
   // The granny to show for a slot: in the lobby with the changes made here.
   const castOf = slot => game.dataset.view !== 'title' ? playing[slot] :
     slot === team.you ? mine() : isBot(slot) ? botPlays(slot) : playing[slot];
-  const seatText = slot => slotName(slot) + (known(castOf(slot)) ? ' ' + grannies[castOf(slot)].name : '') +
-    (slot === team.you ? ' (you)' : isBot(slot) ? ' (bot)' : '');
+  const resolvedName = slot => slotNames[slot] || (team && team.names && team.names[slot]) || '';
+  const seatText = slot => {
+    const custom = resolvedName(slot);
+    if (custom) return custom + (slot === team.you ? ' (you)' : '');
+    return slotName(slot) + (known(castOf(slot)) ? ' ' + grannies[castOf(slot)].name : '') +
+      (slot === team.you ? ' (you)' : isBot(slot) ? ' (bot)' : '');
+  };
 
   function lobbyStatus(controls, people) {
     if (team.you < 0) return 'Pick a side to join';
@@ -826,7 +893,7 @@
     const sides = { 1: [], 2: [] };
     for (let slot = 0; slot < 8; slot++)
       if (team.mask & (1 << slot)) sides[slot % 2 ? 2 : 1].push(slot);
-    const you = team.you >= 0 ? slotName(team.you) + ' ' + sideName(team.you % 2 ? 2 : 1) : 'no side yet';
+    const you = team.you >= 0 ? (resolvedName(team.you) || slotName(team.you) + ' ' + sideName(team.you % 2 ? 2 : 1)) : 'no side yet';
     teams.className = hud ? 'hud' : choosing ? 'room' : 'panel';
     teams.classList.toggle('host', team.host);
     teams.classList.toggle('extended', team.rules === 'extended');
@@ -840,8 +907,192 @@
       game.classList.contains('extended-card') ? 'Start room' : 'Start  /  You: ' + you;
     if (team.host && view === 'win') {
       const [, p1, p2] = (game.dataset.score || '').split(',');
-      button.textContent = sideName(1) + ' ' + p1 + ' - ' + p2 + ' ' + sideName(2) + '  /  Continue';
+      button.textContent = game.classList.contains('has-stats') ? 'Continue'
+        : sideName(1) + ' ' + p1 + ' - ' + p2 + ' ' + sideName(2) + '  /  Continue';
     }
+  }
+
+  // End-of-round stats screen: compact table, portrait, awards and This round / All rounds toggle.
+  let roundStats = null;
+  let statsScope = 'round';
+  const statsScopeButtons = [...byId('stats-scope').querySelectorAll('button')];
+  for (const button of statsScopeButtons) {
+    button.onclick = () => {
+      statsScope = button.dataset.scope;
+      renderStats();
+    };
+  }
+
+  function formatTenths(tenths) {
+    if (!tenths || tenths <= 0) return '—';
+    const whole = Math.floor(tenths / 10);
+    const frac = tenths % 10;
+    if (whole >= 60) {
+      const mins = Math.floor(whole / 60);
+      const secs = whole % 60;
+      return `${mins}:${secs < 10 ? '0' : ''}${secs}.${frac}`;
+    }
+    return `${whole}.${frac}s`;
+  }
+
+  function makeCell(tag, text, className) {
+    const cell = element(tag, '', className);
+    cell.textContent = text;
+    return cell;
+  }
+
+  function renderStats() {
+    const show = Boolean(roundStats && game.dataset.view === 'win');
+    game.classList.toggle('has-stats', show);
+    statsScreen.hidden = !show;
+    if (!show) {
+      updateControls();
+      return;
+    }
+
+    const s = roundStats;
+    const isTotal = statsScope === 'total';
+    const ext = Boolean(s.extended);
+    for (const button of statsScopeButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.scope === statsScope));
+    }
+
+    const winner = (s.players || []).find(p => p.slot === s.winnerSlot);
+    const winnerName = winner ? (slotNames[winner.slot] || winner.name) : sideName(s.winnerTeam || 1);
+    const youTeam = s.you >= 0 ? (s.you % 2 ? 2 : 1) : 0;
+    const outcomeText = s.teams
+      ? (youTeam ? (youTeam === s.winnerTeam ? 'Your team won' : 'Your team lost') + ' • ' : '') + sideName(s.winnerTeam) + ' wins'
+      : (youTeam ? (youTeam === s.winnerTeam ? 'You won' : 'You lost') + ' • ' : '') + winnerName + ' wins';
+    byId('stats-outcome').textContent = outcomeText;
+    byId('stats-sub').textContent = `Round ${s.round} • ${winnerName} crossed in ${formatTenths(s.crossTime)} • ${ext ? 'Extended' : 'Classic'}`;
+
+    const scoreBox = byId('stats-score');
+    scoreBox.replaceChildren(
+      element('span', `Purple ${s.purpleWins}`, 'chip side-1'),
+      element('span', '–', 'dash'),
+      element('span', `${s.yellowWins} Yellow`, 'chip side-2')
+    );
+
+    // Awards strip: only awards that someone actually earned.
+    const awardsBox = byId('stats-awards');
+    const awards = Array.isArray(s.awards) ? s.awards : [];
+    awardsBox.hidden = awards.length === 0;
+    awardsBox.replaceChildren(...awards.map(a => {
+      const pill = element('div', '', 'award side-' + a.team);
+      const name = slotNames[a.slot] || a.name;
+      pill.append(
+        element('strong', a.title),
+        element('span', `${name}${a.detail ? ' · ' + a.detail : ''}`)
+      );
+      return pill;
+    }));
+
+    // Stats table
+    const table = byId('stats-table');
+    const thead = table.tHead;
+    const tbody = table.tBodies[0];
+    const tfoot = table.tFoot;
+
+    const headers = isTotal
+      ? ['Player', 'Wins', 'Best', 'Hits', 'KO', 'Cars', ...(ext ? ['Pck', 'Cur'] : [])]
+      : ['Player', 'Time', 'Hits', 'KO', 'Cars', ...(ext ? ['Pck', 'Cur'] : [])];
+    const titlesMap = {
+      Player: 'Player', Time: 'Time to cross', Wins: 'Rounds won', Best: 'Fastest cross',
+      Hits: 'Throws that knocked a rival back', KO: 'Times knocked back by a throw',
+      Cars: 'Times hit by a car', Pck: 'Pickups collected', Cur: 'Curses cast'
+    };
+    const headRow = element('tr');
+    for (const label of headers) {
+      const th = makeCell('th', label, label === 'Player' ? 'col-player' : 'col-num');
+      th.scope = 'col';
+      if (titlesMap[label]) th.title = titlesMap[label];
+      headRow.append(th);
+    }
+    thead.replaceChildren(headRow);
+
+    const visiblePlayers = (s.players || [])
+      .filter(p => isTotal || p.inRound)
+      .slice()
+      .sort((a, b) => (a.team - b.team) || (a.slot - b.slot));
+    statsScreen.classList.toggle('dense', visiblePlayers.length > 4);
+    statsScreen.classList.toggle('extended', ext);
+
+    const bodyRows = visiblePlayers.map(p => {
+      const tr = element('tr', '', 'side-' + p.team + (p.slot === s.you ? ' you' : '') + (!isTotal && p.slot === s.winnerSlot ? ' winner' : ''));
+      const playerCell = element('td', '', 'col-player');
+      const inner = element('div', '', 'player-cell');
+      const face = element('span', '', 'portrait');
+      face.dataset.side = p.team;
+      face.style.setProperty('--who', known(p.character) ? p.character : 0);
+      face.setAttribute('aria-hidden', 'true');
+      const displayName = slotNames[p.slot] || p.name;
+      const nameSpan = element('span', displayName + (p.slot === s.you ? ' (you)' : ''), 'pname');
+      inner.append(face, nameSpan);
+      if (!isTotal && p.slot === s.winnerSlot) {
+        inner.append(element('span', '1ST', 'crown'));
+      }
+      playerCell.append(inner);
+      tr.append(playerCell);
+
+      if (isTotal) {
+        const t = p.total || {};
+        tr.append(
+          makeCell('td', String(t.wins ?? 0), 'col-num'),
+          makeCell('td', formatTenths(t.best), 'col-num col-time'),
+          makeCell('td', String(t.hits ?? 0), 'col-num'),
+          makeCell('td', String(t.ko ?? 0), 'col-num'),
+          makeCell('td', String(t.cars ?? 0), 'col-num')
+        );
+        if (ext) tr.append(makeCell('td', String(t.pickups ?? 0), 'col-num'), makeCell('td', String(t.curses ?? 0), 'col-num'));
+      } else {
+        const r = p.round || {};
+        const timeCell = p.slot === s.winnerSlot ? formatTenths(s.crossTime) : '—';
+        tr.append(
+          makeCell('td', timeCell, 'col-num col-time'),
+          makeCell('td', String(r.hits ?? 0), 'col-num'),
+          makeCell('td', String(r.ko ?? 0), 'col-num'),
+          makeCell('td', String(r.cars ?? 0), 'col-num')
+        );
+        if (ext) tr.append(makeCell('td', String(r.pickups ?? 0), 'col-num'), makeCell('td', String(r.curses ?? 0), 'col-num'));
+      }
+      return tr;
+    });
+    tbody.replaceChildren(...bodyRows);
+
+    if (s.teams && s.teamTotals) {
+      const footRows = [1, 2].map(side => {
+        const key = side === 1 ? 'purple' : 'yellow';
+        const data = s.teamTotals[key] ? (isTotal ? s.teamTotals[key].total : s.teamTotals[key].round) : {};
+        const tr = element('tr', '', 'team-total side-' + side);
+        tr.append(makeCell('th', sideName(side) + ' team', 'col-player'));
+        if (isTotal) {
+          tr.append(
+            makeCell('td', String(data.wins ?? 0), 'col-num'),
+            makeCell('td', formatTenths(data.best), 'col-num col-time'),
+            makeCell('td', String(data.hits ?? 0), 'col-num'),
+            makeCell('td', String(data.ko ?? 0), 'col-num'),
+            makeCell('td', String(data.cars ?? 0), 'col-num')
+          );
+          if (ext) tr.append(makeCell('td', String(data.pickups ?? 0), 'col-num'), makeCell('td', String(data.curses ?? 0), 'col-num'));
+        } else {
+          tr.append(
+            makeCell('td', side === s.winnerTeam ? formatTenths(s.crossTime) : '—', 'col-num col-time'),
+            makeCell('td', String(data.hits ?? 0), 'col-num'),
+            makeCell('td', String(data.ko ?? 0), 'col-num'),
+            makeCell('td', String(data.cars ?? 0), 'col-num')
+          );
+          if (ext) tr.append(makeCell('td', String(data.pickups ?? 0), 'col-num'), makeCell('td', String(data.curses ?? 0), 'col-num'));
+        }
+        return tr;
+      });
+      tfoot.replaceChildren(...footRows);
+    } else {
+      tfoot.replaceChildren();
+    }
+
+    byId('stats-wait').hidden = !(team !== null && !team.host);
+    byId('advance').textContent = 'Continue';
+    updateControls();
   }
 
   window.GrannyUI = {
@@ -856,6 +1107,28 @@
       const you = team ? playing[team.you] : -1;
       if (!asking || you === wishes[0] || takenBy(team ? team.you : 0).includes(wishes[0])) answered();
       else renderCharacters();
+    },
+    name(seat) { return playerNameValues[seat] || ''; },
+    names(json) {
+      try {
+        const parsed = JSON.parse(json);
+        if (Array.isArray(parsed)) slotNames = parsed.map(sanitizeName);
+      } catch { /* Ignore malformed list. */ }
+      renderCharacters();
+      if (roundStats && game.dataset.view === 'win') renderStats();
+    },
+    stats(json) {
+      if (!json) {
+        roundStats = null;
+      } else {
+        try {
+          roundStats = JSON.parse(json);
+          statsScope = 'round';
+        } catch {
+          roundStats = null;
+        }
+      }
+      renderStats();
     },
     bot() { const result = botAction; botAction = null; return result; },
     action() {
@@ -898,6 +1171,7 @@
       action = botAction = null;
       if (phase !== 'title' || team === null) taps.length = 0; // a change of side only shows the lobby again
       game.dataset.view = phase;
+      if (phase !== 'win') roundStats = null;
       // The "?" belongs to the screen before a round. A round that starts closes the page.
       const ask = byId('help-title');
       ask.hidden = phase !== 'title';
@@ -909,7 +1183,7 @@
       rival = botGame ? 'Bot: ' : 'Rival: ';
       menu.hidden = view !== 'menu';
       if (!online) team = null;
-      if (view === 'menu' || view === 'waiting') playing = [];
+      if (view === 'menu' || view === 'waiting') { playing = []; slotNames = []; }
       game.dataset.score = detail;
       byId('advance').disabled = false;
       byId('waiting').hidden = view !== 'waiting';
@@ -933,13 +1207,16 @@
       if (view === 'win') byId('advance').textContent = 'P1 ' + p1 + ' - ' + p2 + ' P2  /  Continue';
       if (illustrated) byId('advance').textContent = 'Continue';
       renderCharacters();
+      renderStats();
     },
     team(info) {
       // An older Unity sends nothing about bots.
       team = info ? { bots: 0, level: '', solo: false, ...JSON.parse(info) } : null;
+      if (team && Array.isArray(team.names)) slotNames = team.names.map(sanitizeName);
       for (const slot of [...botAsks.keys()]) if (!isBot(slot)) botAsks.delete(slot);
       updateControls();
       renderCharacters();
+      if (roundStats && game.dataset.view === 'win') renderStats();
     }
   };
 })();

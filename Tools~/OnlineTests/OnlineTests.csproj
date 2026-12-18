@@ -10,6 +10,9 @@
     <Compile Include="../../Assets/Online/TeamRoster.cs" />
     <Compile Include="../../Assets/Online/ExtendedState.cs" />
     <Compile Include="../../Assets/Online/RoundEvents.cs" />
+    <Compile Include="../../Assets/Online/PlayerNames.cs" />
+    <Compile Include="../../Assets/Online/MatchStats.cs" />
+    <Compile Include="../../Assets/Online/LabelLayout.cs" />
     <Compile Include="../../Assets/Scripts/Chaos/PowerKind.cs" />
   </ItemGroup>
 </Project>

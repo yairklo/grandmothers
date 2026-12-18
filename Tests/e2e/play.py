@@ -191,17 +191,80 @@ async def duel(h,g,extended=True):
     await g.click('#leave')
     await phase(h,'menu')
 
+async def set_name(p, value):
+    await p.fill('#player-name', value)
+    await p.locator('#player-name').blur()
+
+async def read_stats_table(p):
+    return await p.evaluate("""() => {
+        const rows = [...document.querySelectorAll('#stats-table tbody tr')].map(tr => ({
+            name: tr.querySelector('.pname')?.textContent?.replace(/ \\(you\\)$/, '') || '',
+            cells: [...tr.querySelectorAll('td.col-num')].map(td => td.textContent.trim())
+        }));
+        const totals = [...document.querySelectorAll('#stats-table tfoot tr')].map(tr => ({
+            team: tr.querySelector('th')?.textContent?.trim() || '',
+            cells: [...tr.querySelectorAll('td.col-num')].map(td => td.textContent.trim())
+        }));
+        const awards = [...document.querySelectorAll('#stats-awards .award')].map(a => a.textContent.trim());
+        const score = document.getElementById('stats-score')?.textContent?.trim() || '';
+        return { rows, totals, awards, score };
+    }""")
+
+async def names_stats(h, g, t):
+    # Host + 2 guests: names arrive in lobby, appear during play, and end-of-round stats match on all 3 screens.
+    names = ('Host Bea', 'Guest Dot', 'Guest Lou')
+    for page, name in zip((h, g, t), names):
+        await set_name(page, name)
+    await host(h, teams=True, extended=False)
+    await join(h, g)
+    await join(h, t)
+    for page in (h, g, t):
+        await phase(page, 'title')
+        await page.wait_for_function(
+            "expected => expected.every(n => document.getElementById('teams').textContent.includes(n))",
+            arg=list(names), timeout=30000
+        )
+    await shots('names-lobby', h, g, t)
+    await start(h, g, t)
+    await asyncio.sleep(5)
+    await shots('names-play', h, g, t)
+    # Drive host (P1) across to win while guests stay active.
+    await h.evaluate((root/'cross.js').read_text())
+    await asyncio.gather(*(p.wait_for_selector('#stats-screen:not([hidden])', timeout=600000) for p in (h, g, t)))
+    await asyncio.sleep(0.5)
+    await shots('names-stats-round', h, g, t)
+    round_views = await asyncio.gather(*(read_stats_table(p) for p in (h, g, t)))
+    assert round_views[0] == round_views[1] == round_views[2], f"round stats mismatch: {round_views}"
+    assert set(r['name'] for r in round_views[0]['rows']) == set(names), f"missing names: {round_views[0]['rows']}"
+    assert len(round_views[0]['totals']) == 2, f"expected team totals: {round_views[0]['totals']}"
+    assert len(round_views[0]['awards']) >= 1, f"expected awards: {round_views[0]['awards']}"
+    # Switch all 3 screens to All rounds and verify session totals also match.
+    for page in (h, g, t):
+        await page.click('#stats-scope [data-scope="total"]')
+    await shots('names-stats-total', h, g, t)
+    total_views = await asyncio.gather(*(read_stats_table(p) for p in (h, g, t)))
+    assert total_views[0] == total_views[1] == total_views[2], f"total stats mismatch: {total_views}"
+    print('PASS names_stats: 3 screens matched names, round stats, awards and session totals', round_views[0])
+    await h.evaluate('dropQA()')
+    await asyncio.gather(phase(g, 'menu'), phase(t, 'menu'))
+
 async def main():
     await init()
+    scenarios = os.getenv('SCENARIOS', 'extended,teams,classic,names_stats').split(',')
     try:
-        for scenario in ('extended','teams','classic'):
+        for scenario in scenarios:
+            scenario = scenario.strip()
+            if not scenario:
+                continue
             pages = await asyncio.gather(*(new(scenario+str(i), i==1)
-                                           for i in range(3 if scenario=='teams' else 2)))
+                                           for i in range(3 if scenario in ('teams', 'names_stats') else 2)))
             try:
-                if scenario=='teams':
+                if scenario == 'teams':
                     await teams(*pages)
+                elif scenario == 'names_stats':
+                    await names_stats(*pages)
                 else:
-                    await duel(*pages,extended=scenario=='extended')
+                    await duel(*pages, extended=scenario=='extended')
             finally:
                 await asyncio.gather(*(p.close() for p in pages))
     finally:

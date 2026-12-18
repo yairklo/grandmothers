@@ -249,7 +249,25 @@ input {
   /* Still there for screen readers. */
   [data-step="teams"] .choices i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-#local { width: 14em; font-size: 1.15em; }
+#local { width: 8.5em; font-size: 1.1em; }
+#name-fields { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
+.name-field { display: flex; align-items: stretch; gap: 5px; min-width: 0; }
+.name-field label {
+  display: flex; align-items: center; text-align: right; line-height: 1.15;
+  font-size: max(10.5px, .74em); max-width: 4.5em; white-space: normal;
+}
+#name-fields input {
+  width: 7.4em; height: auto; padding: 0 .4em; text-align: left;
+  font-size: max(13px, .9em); letter-spacing: 0; text-transform: none;
+}
+[data-step="home"] #name-fields { padding-right: 1%; border-right: var(--line) solid #000; }
+[data-step="local"] #player-name { border-left: calc(var(--line) * 2.5) solid var(--purple); }
+[data-step="local"] #player2-name { border-left: calc(var(--line) * 2.5) solid var(--yellow); }
+@media (max-width: 900px), (max-height: 440px) {
+  #help-menu small { display: none; }
+  [data-step="home"] #join-form { gap: 5px; padding-left: 1%; }
+  [data-step="home"] #join-form input { width: 5.6em; }
+}
 
 /* Classic | Extended: two halves of one box, the chosen one is inverted. */
 .pair { display: flex; min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -290,6 +308,10 @@ input {
   .choices button, #join { min-width: 0; padding: 0 .4em; }
   .choices, #join-form { gap: 4px; }
   #menu:not([data-step="home"]) #join-form label { display: none; }
+  .name-field label { display: none; }
+  #name-fields input { width: 6.8em; font-size: 12px; padding: 0 .35em; }
+  #help-menu { padding: 0 .45em; }
+  #local { width: 5.5em; }
   #join-form input { width: 5.4em; }
 }
 
@@ -429,7 +451,10 @@ input {
 }
 #teams.room li > * { grid-row: 1; grid-column: 1; }
 #teams.room li .portrait { width: 88%; margin: auto; image-rendering: pixelated; }
-#teams.room .name { grid-column: 2 / 4; padding-left: .5em; text-align: left; letter-spacing: -.03em; }
+#teams.room .name {
+  grid-column: 2 / 4; padding-left: .5em; text-align: left; letter-spacing: -.03em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 /* People stand out: a white card and larger words. Bots are small print on the team's colour. */
 .room li:not(.bot)::before {
   content: ""; grid-area: 1 / 1 / 2 / 4; align-self: stretch; margin: 2px 0;
@@ -499,7 +524,7 @@ input {
 
 /* How to play: the ways in. On the start menu beside the room code, a "?" beside the rules
    of every mode, and a "?" in the top left corner of the screen before a round. */
-#help-menu { padding: 0 .8em; }
+#help-menu { padding: 0 .6em; }
 [data-step="home"] #join-form { padding-left: 1.5%; border-left: var(--line) solid #000; }
 .band.top .help-open { min-width: 44px; padding: 0 .55em; font-size: 1.2em; }
 #help-title {
@@ -668,4 +693,151 @@ figcaption { margin-top: 10px; font-size: 14px; }
   .help-bar h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .help-bar nav { justify-content: flex-start; }
   .rules-pair { grid-template-columns: 1fr; }
+}
+
+/* End-of-round stats screen: compact, retro paper-and-ink board fitting 667x375..1920x1080 with up to 8 players. */
+#game.has-stats[data-view="win"] :is(#round-card, .champion, #teams) { display: none !important; }
+#game.has-stats[data-view="win"] #leave { z-index: 4; }
+#game.has-stats[data-view="win"] #advance {
+  z-index: 4; top: auto; left: auto;
+  bottom: calc(1.6 * var(--u)); right: calc(1.8 * var(--u));
+  width: 32%; height: max(44px, calc(7.2 * var(--u)));
+  background: var(--yellow); border: var(--line) solid #000;
+  box-shadow: inset 0 calc(-1 * var(--line)) #0003;
+  font-size: max(13px, 1em); padding: 0 .6em;
+}
+#stats-screen {
+  --ink: #18122b; --paper: #fff9ea; --row-h: max(44px, calc(7.2 * var(--u)));
+  position: absolute; inset: 0; z-index: 2;
+  display: flex; flex-direction: column; gap: calc(.8 * var(--u));
+  padding: calc(1.4 * var(--u)) calc(1.8 * var(--u)) calc(1.6 * var(--u));
+  background: var(--paper); color: var(--ink); border: var(--line) solid var(--ink);
+  font-size: max(11px, .82em); line-height: 1.15;
+}
+.stats-head {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding-right: max(92px, 15%); min-height: max(46px, calc(6.5 * var(--u)));
+}
+.stats-title-group { min-width: 0; text-align: left; }
+#stats-outcome {
+  margin: 0; font-size: max(13px, 1.25em); line-height: 1.1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#stats-sub {
+  display: block; margin-top: 2px; font-size: max(9.5px, .74em); color: #4c4663;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.stats-score { flex: none; display: flex; align-items: center; gap: 4px; font-size: max(10.5px, .86em); }
+.stats-score .chip {
+  padding: .18em .45em; border: var(--line) solid var(--ink); white-space: nowrap;
+}
+.stats-score .side-1 { background: var(--purple); }
+.stats-score .side-2 { background: var(--yellow); }
+.stats-score .dash { font-weight: bold; }
+
+.stats-awards {
+  flex: none; display: flex; gap: calc(.6 * var(--u)); align-items: stretch;
+}
+.stats-awards .award {
+  flex: 1 1 0; min-width: 0; padding: calc(.35 * var(--u)) calc(.55 * var(--u));
+  background: white; border: var(--line) solid var(--ink);
+  border-left-width: calc(var(--line) * 2.5);
+  display: flex; flex-direction: column; justify-content: center; gap: 1px;
+  text-align: left;
+}
+.stats-awards .award.side-1 { border-left-color: var(--purple); }
+.stats-awards .award.side-2 { border-left-color: var(--yellow); }
+.stats-awards strong {
+  font-size: max(9.5px, .76em); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.stats-awards span {
+  font-size: max(9px, .68em); color: #3a3450; text-transform: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.stats-table-wrap {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center;
+  overflow: hidden;
+}
+#stats-table {
+  width: 100%; border-collapse: collapse; background: white; border: var(--line) solid var(--ink);
+  font-size: max(11px, .86em);
+}
+#stats-table th, #stats-table td {
+  padding: calc(.42 * var(--u)) calc(.45 * var(--u));
+  border-bottom: 1px solid #d8d2c2; white-space: nowrap;
+}
+#stats-table thead th {
+  background: var(--ink); color: white; font-size: .84em; border-bottom: var(--line) solid var(--ink);
+}
+#stats-table .col-player { text-align: left; width: 38%; }
+#stats-screen.extended #stats-table .col-player { width: 35%; }
+#stats-table .col-num { text-align: center; font-variant-numeric: tabular-nums; }
+#stats-table .col-time { min-width: 4em; }
+#stats-table tbody td.col-player {
+  border-left: calc(var(--line) * 2.5) solid transparent;
+}
+#stats-table .player-cell {
+  display: flex; align-items: center; gap: calc(.5 * var(--u)); min-width: 0;
+}
+#stats-table tbody tr.side-1 td.col-player { border-left-color: var(--purple); }
+#stats-table tbody tr.side-2 td.col-player { border-left-color: var(--yellow); }
+#stats-table tbody tr.winner { background: #fffbe0; }
+#stats-table tbody tr.you .pname { text-decoration: underline; }
+#stats-table .portrait {
+  flex: none; width: calc(3.6 * var(--u)); height: calc(3.6 * var(--u));
+}
+#stats-table .pname {
+  text-transform: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+}
+#stats-table .crown {
+  flex: none; padding: 0 .35em; background: var(--ink); color: var(--yellow);
+  font-size: .72em; line-height: 1.35;
+}
+#stats-table tfoot tr.team-total th, #stats-table tfoot tr.team-total td {
+  border-top: var(--line) solid var(--ink); border-bottom: 0; font-size: .88em;
+}
+#stats-table tfoot tr.side-1 { background: #eeebf9; }
+#stats-table tfoot tr.side-2 { background: #fff9c8; }
+#stats-table tfoot tr.team-total th { padding-left: calc(.8 * var(--u)); }
+
+/* Compact mode for 5-8 players (Teams): fits 667x375 and 844x390 with zero scrolling. */
+#stats-screen.dense { gap: calc(.45 * var(--u)); padding-top: calc(1 * var(--u)); padding-bottom: calc(1.2 * var(--u)); }
+#stats-screen.dense .stats-head { min-height: max(46px, calc(6 * var(--u))); }
+#stats-screen.dense .stats-awards .award { padding: 2px 5px; }
+#stats-screen.dense #stats-table { font-size: max(9.5px, .68em); }
+#stats-screen.dense #stats-table th, #stats-screen.dense #stats-table td {
+  padding: calc(.16 * var(--u)) calc(.32 * var(--u));
+}
+#stats-screen.dense #stats-table .portrait { width: calc(2.45 * var(--u)); height: calc(2.45 * var(--u)); }
+
+.stats-foot {
+  flex: none; height: var(--row-h); display: flex; align-items: stretch;
+  justify-content: flex-start; gap: 8px; padding-right: 34%;
+}
+#stats-scope { display: flex; align-items: stretch; }
+#stats-scope button {
+  height: 100%; min-width: 44px; min-height: 44px; padding: 0 .75em;
+  background: white; color: var(--ink); border: var(--line) solid var(--ink);
+  clip-path: none; box-shadow: none; font-size: max(11px, .88em);
+}
+#stats-scope button + button { border-left: 0; }
+#stats-scope button[aria-pressed="true"] { background: var(--ink); color: white; }
+#stats-wait {
+  align-self: center; margin-left: auto; font-size: max(10.5px, .82em); color: #4c4663; white-space: nowrap;
+}
+
+@media (max-height: 400px) {
+  #stats-screen.dense { gap: 3px; padding: 5px 8px 6px; }
+  #stats-screen.dense .stats-head { min-height: 46px; }
+  #stats-screen.dense #stats-outcome { font-size: 12px; }
+  #stats-screen.dense #stats-sub { font-size: 9px; }
+  #stats-screen.dense .stats-awards .award { padding: 1px 4px; }
+  #stats-screen.dense .stats-awards strong { font-size: 8.5px; }
+  #stats-screen.dense .stats-awards span { font-size: 8px; }
+  #stats-screen.dense #stats-table { font-size: 9.5px; }
+  #stats-screen.dense #stats-table th, #stats-screen.dense #stats-table td { padding: 1px 3px; }
+  #stats-screen.dense #stats-table .portrait { width: 13px; height: 13px; }
+  #stats-screen.dense .stats-foot { height: 44px; }
+  #game.has-stats[data-view="win"] #advance { height: 44px; bottom: 6px; }
 }
