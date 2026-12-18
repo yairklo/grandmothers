@@ -68,11 +68,6 @@ jobs:
     permissions:
       contents: read
     name: Build Unity WebGL
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        variant: ${{ fromJSON(needs.admit.outputs.folder == 'preview' && '["gzip-fallback","gzip","disabled"]' || '["release"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -118,17 +113,6 @@ jobs:
           grep -q '^  webGLDecompressionFallback: 1' $f
           grep -q '^    WebGL: 3' $f
 
-      - name: Select preview compression
-        if: needs.admit.outputs.folder == 'preview'
-        run: |
-          case "${{ matrix.variant }}" in
-            gzip-fallback) format=1; fallback=1 ;;
-            gzip) format=1; fallback=0 ;;
-            disabled) format=2; fallback=0 ;;
-          esac
-          sed -i -e "s/^  webGLCompressionFormat: .*/  webGLCompressionFormat: $format/" \
-                 -e "s/^  webGLDecompressionFallback: .*/  webGLDecompressionFallback: $fallback/" ProjectSettings/ProjectSettings.asset
-
       - name: Build WebGL
         uses: game-ci/unity-builder@v4
         env:
@@ -150,12 +134,17 @@ jobs:
           dir=$(dirname "$index")
           sudo chown -R "$USER" build
           ls -la "$dir" "$dir/Build"
-          wc -c "$dir"/Build/* >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo '### WebGL build files (bytes before HTTP compression)'
+            echo '~~~'
+            (cd "$dir/Build" && wc -c ./*)
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
           echo "dir=$dir" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: granny-crossing-webgl-${{ matrix.variant }}
+          name: granny-crossing-webgl
           path: ${{ steps.out.outputs.dir }}
 
   publish:
@@ -171,7 +160,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          pattern: granny-crossing-webgl-*
+          name: granny-crossing-webgl
           path: webgl-output
 
       - name: Publish to /next/ on the live site
@@ -179,7 +168,7 @@ jobs:
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           branch: gh-pages
-          folder: webgl-output/granny-crossing-webgl-release
+          folder: webgl-output
           target-folder: next
           clean: false # never delete other builds on the live site
           commit-message: "Build /next/ from ${{ needs.admit.outputs.ref }} (${{ needs.admit.outputs.sha }})"
@@ -193,4 +182,3 @@ jobs:
           target-folder: ${{ needs.admit.outputs.ref }}
           clean: false
           commit-message: "Preview of ${{ needs.admit.outputs.ref }} (${{ needs.admit.outputs.sha }})"
-
