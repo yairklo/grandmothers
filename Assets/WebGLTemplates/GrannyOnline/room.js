@@ -96,6 +96,104 @@
   }, { capture: true, passive: true });
   updateControls();
 
+  // How to play. Unity listens on the whole page: it starts a Classic round on any key or click
+  // and leaves a room on Escape. While the page is open none of that reaches it, and a key that
+  // went down before it opened still reports its release. Registered before every other key
+  // listener, so that it comes first.
+  const help = byId('help');
+  const helpBody = help.querySelector('.help-body');
+  const helpKeys = new Set();
+  let helpReturn = null;
+  for (const type of ['keydown', 'keypress', 'keyup']) window.addEventListener(type, event => {
+    const key = event.code || event.key;
+    if (help.open && type === 'keydown') helpKeys.add(key);
+    if (!helpKeys.has(key)) return;
+    event.stopImmediatePropagation();
+    if (type === 'keyup') helpKeys.delete(key);
+    if (help.open && type === 'keydown' && event.key === 'Escape') {
+      event.preventDefault();
+      closeHelp();
+    }
+  }, true);
+  window.addEventListener('blur', () => helpKeys.clear());
+
+  function openHelp(at, opener, byKeyboard) {
+    if (help.open) return;
+    // The keyboard goes back where it came from, or to the game.
+    helpReturn = opener && (byKeyboard || opener.closest('#menu')) ? opener : canvas;
+    if (help.showModal) help.showModal();
+    else help.setAttribute('open', '');
+    const section = at && byId('help-' + at);
+    helpBody.scrollTop = section ? section.offsetTop - helpBody.offsetTop : 0;
+    (section ? section.querySelector('h3') : helpBody).focus({ preventScroll: true });
+    markSection();
+  }
+
+  // The focus goes back at once: the dialog's own close event comes later than the next key.
+  function closeHelp() {
+    if (!help.open) return;
+    if (help.close) help.close();
+    else help.removeAttribute('open');
+    const back = helpReturn && helpReturn.getClientRects().length ? helpReturn : canvas;
+    helpReturn = null;
+    back.focus({ preventScroll: true });
+  }
+  // A press in the page is never a press on the game. One outside it, on the dark backdrop, closes it.
+  for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click'])
+    help.addEventListener(type, event => event.stopPropagation());
+  help.addEventListener('click', event => { if (event.target === help) closeHelp(); });
+  for (const button of help.querySelectorAll('.help-close')) button.onclick = closeHelp;
+  for (const link of help.querySelectorAll('nav a')) link.onclick = event => {
+    event.preventDefault();
+    const section = document.querySelector(link.getAttribute('href'));
+    helpBody.scrollTo({ top: section.offsetTop - helpBody.offsetTop, behavior: calm.matches ? 'auto' : 'smooth' });
+    section.querySelector('h3').focus({ preventScroll: true });
+  };
+  // The bar shows where the reader is.
+  function markSection() {
+    const links = [...help.querySelectorAll('nav a')];
+    const end = helpBody.scrollTop + helpBody.clientHeight >= helpBody.scrollHeight - 2;
+    let current = links[0];
+    if (end) current = links[links.length - 1];
+    else for (const link of links)
+      if (document.querySelector(link.getAttribute('href')).offsetTop - helpBody.offsetTop <= helpBody.scrollTop + 40) current = link;
+    for (const link of links) link.toggleAttribute('aria-current', link === current);
+  }
+  helpBody.addEventListener('scroll', markSection, { passive: true });
+
+  for (const opener of document.querySelectorAll('.help-open')) {
+    opener.addEventListener('click', event => openHelp(opener.dataset.help, opener, event.detail === 0));
+    if (!game.contains(opener) || opener.closest('#menu')) continue;
+    // The "?" before a round is no press on the game either, and leaves the keyboard with it.
+    for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click'])
+      opener.addEventListener(type, event => event.stopPropagation());
+    opener.addEventListener('mousedown', event => event.preventDefault());
+  }
+
+  // Pictures the page already draws: the mode icons of the menu and the two corner buttons.
+  for (const spot of help.querySelectorAll('[data-copy]')) {
+    const source = document.querySelector(`[data-mode="${spot.dataset.copy}"] svg, #${spot.dataset.copy} svg`);
+    if (source) spot.append(source.cloneNode(true));
+  }
+
+  // One wave of traffic, from ChaosMath.TrafficWave with the numbers of ChaosSettings.asset.
+  (function drawWave() {
+    const delay = 20, rise = 140, hold = 8, fall = 40, rest = 42, span = 270;
+    const smooth = (x, length) => { const t = Math.min(1, Math.max(0, x / length)); return t * t * (3 - 2 * t); };
+    const level = time => {
+      let x = time - delay;
+      if (x <= 0) return 0;
+      x %= rise + hold + fall + rest;
+      const up = x < rise + hold ? smooth(x, rise) : 1 - smooth(x - rise - hold, fall);
+      return up * up;
+    };
+    let path = 'M0 44';
+    for (let time = 0; time < span; time += 3) path += `V${(44 - 40 * level(time + 1.5)).toFixed(1)}H${time + 3}`;
+    const shape = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    shape.setAttribute('d', path + 'V44Z');
+    help.querySelector('.wave').append(shape);
+  })();
+
   function notify(message) {
     byId('notice').textContent = message;
     byId('notice').hidden = !message;
@@ -294,9 +392,9 @@
   const kept = new Set();
   function keepKeys(event) {
     const key = event.code || event.key;
-    const box = event.target.closest && event.target.closest('.picker, #teams');
+    const box = event.target.closest && event.target.closest('.picker, #teams, #help-title');
     if (event.type === 'keydown') {
-      const choosing = [...game.querySelectorAll('.picker button, #teams button')].some(one => one.getClientRects().length);
+      const choosing = [...game.querySelectorAll('.picker button, #teams button, #help-title')].some(one => one.getClientRects().length);
       if (box || (event.key === 'Tab' && choosing) || (event.repeat && kept.has(key))) kept.add(key);
       else kept.delete(key);
     }
@@ -800,6 +898,11 @@
       action = botAction = null;
       if (phase !== 'title' || team === null) taps.length = 0; // a change of side only shows the lobby again
       game.dataset.view = phase;
+      // The "?" belongs to the screen before a round. A round that starts closes the page.
+      const ask = byId('help-title');
+      ask.hidden = phase !== 'title';
+      if (ask.hidden && document.activeElement === ask) canvas.focus({ preventScroll: true });
+      if (phase === 'play') closeHelp();
       game.dataset.player = online ? player : '';
       // vs Bot has no room, so its Classic title comes without the name of the rules.
       botGame = online && (mode === 'bot' || !roomRules);
