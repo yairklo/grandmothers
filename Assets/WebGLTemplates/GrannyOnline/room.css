@@ -446,7 +446,7 @@ input {
   display: grid; gap: calc(.4 * var(--u)) calc(1 * var(--u));
   grid-template: calc(8.4 * var(--u)) 1fr var(--row) / minmax(0, 1fr) auto minmax(0, 1fr);
 }
-#teams.room.extended { --ink: #18122b; --paper: #fff9ea; --gold: #ffdf45; --road: calc(2.7 * var(--u)); }
+#teams.room.extended { --ink: #18122b; --paper: #fff9ea; --gold: #ffdf45; --road: 0px; }
 #game:not(.extended-card) #teams.room { --road: 0px; }
 #teams.room :is(h2, p) { margin: 0; }
 .room .names { grid-area: 1 / 1 / 2 / 4; align-self: center; text-align: left; padding: var(--road) 0 0 .3em; }
@@ -529,7 +529,7 @@ input {
 /* Larger screens keep the title drawing, or the top of the card, above it. */
 @media (min-width: 1100px) and (min-height: 640px) {
   #game { --row: calc(5.1 * var(--u)); --lobby-top: 20%; --lobby-side: 3%; --lobby-bottom: 2%; --lobby-edge: var(--line); }
-  #game.extended-card { --row: calc(5.9 * var(--u)); --lobby-top: 12%; --lobby-bottom: 3%; }
+  #game.extended-card { --row: calc(5.9 * var(--u)); --lobby-top: 16%; --lobby-bottom: 3%; }
   #teams.room { --road: 0px !important; border: var(--line) solid var(--ink); grid-template-rows: auto 1fr var(--row); }
   .room .status { margin-right: .3em !important; }
 }
