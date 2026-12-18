@@ -11,6 +11,7 @@ internal enum GrannyButtons { None = 0, Up = 1, Down = 2, Right = 4, Left = 8, F
 internal sealed class StepGate
 {
     public const float Gap = 0.1f; // 10 steps a second. The bots step every 0.15 s or more.
+    private const float Slack = 0.004f; // frames come a little early or late: 60 fps still gives every sixth frame
     private const GrannyButtons Steps = GrannyButtons.Up | GrannyButtons.Down | GrannyButtons.Right | GrannyButtons.Left;
     private float next = float.NegativeInfinity;
     private GrannyButtons waiting;
@@ -20,7 +21,7 @@ internal sealed class StepGate
         GrannyButtons step = keys & Steps;
         if (step != GrannyButtons.None) waiting = step;
         keys &= ~Steps;
-        if (waiting == GrannyButtons.None || now < next) return keys;
+        if (waiting == GrannyButtons.None || now < next - Slack) return keys;
         keys |= waiting;
         waiting = GrannyButtons.None;
         next = now + Gap;
