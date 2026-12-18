@@ -25,7 +25,13 @@
   </svg>
   <main id="game">
     <canvas id="unity-canvas" width="1920" height="1080" tabindex="-1" aria-label="Granny Crossing"></canvas>
-    <progress id="loading" max="1" value="0" aria-label="Loading game"></progress>
+    <div id="arrival">
+      <h1>Granny Crossing</h1>
+      <div aria-hidden="true"><i class="face"></i><i class="face"></i></div>
+      <p>Cross the road. Throw stuff. Beat your friend.</p>
+      <progress id="loading" max="1" value="0" aria-label="Loading game"></progress>
+      <strong>Turn your phone to landscape</strong>
+    </div>
     <!-- The start menu frames the title drawing: choices above the grannies,
          actions below them, and the space between the grannies stays free. -->
     <section id="menu" aria-label="Start menu" data-step="home" hidden>
@@ -44,7 +50,7 @@
         </button>
         <button type="button" data-mode="teams">
           <svg viewBox="0 0 29 16" aria-hidden="true"><use href="#granny" class="p1" x="5"/><use href="#granny" class="p2" x="14"/><use href="#granny" class="p1" y="4"/><use href="#granny" class="p2" x="19" y="4"/></svg>
-          <span>Teams<small>Up to 4v4</small></span>
+          <span>Teams<small>Solo or with friends + bots</small></span>
         </button>
       </div>
 
@@ -54,7 +60,7 @@
           <legend>Rules</legend>
           <label>
             <input type="radio" name="rules" value="classic" checked>
-            <span>Classic<small>The original game</small></span>
+            <span>Classic<small>Race, dodge cars and throw stuff</small></span>
           </label>
           <label>
             <input type="radio" name="rules" value="extended">
@@ -85,7 +91,7 @@
           <button type="button" id="local" class="yellow">Play</button>
         </div>
         <div class="choices" role="group" aria-label="Bot level" data-steps="bot">
-          <button type="button" data-bot="easy"><span>Easy<small>Takes her time</small></span></button>
+          <button type="button" data-bot="easy"><span>Easy<small>Good to start</small></span></button>
           <button type="button" data-bot="medium"><span>Medium<small>A fair race</small></span></button>
           <button type="button" data-bot="hard"><span>Hard<small>Quick, aims well</small></span></button>
         </div>
@@ -113,9 +119,13 @@
     <section id="round-card" role="status" hidden>
       <span id="purple-score"></span><span id="yellow-score"></span>
       <strong id="outcome"></strong>
-      <span id="controls-help"></span>
       <div id="power-help">Collect badges • Dodge thrown items<br>Curses target the nearest opponent</div>
     </section>
+    <div id="lesson">
+      <span id="controls-help"></span>
+      <div><b>TAP TO HOP:</b> each press is one step</div>
+      <div><b>TIME YOUR THROW:</b> throw when the spinning arrow points at your rival</div>
+    </div>
     <div id="room-rules" hidden></div>
     <div id="notice" role="alert" hidden></div>
     <!-- Choosing a granny before a round. room.js copies the first one for the yellow side.
@@ -181,6 +191,11 @@
     <div class="help-body" tabindex="-1">
 
       <section id="help-basics" aria-labelledby="help-basics-h">
+        <div class="quick-tips">
+          <div><i class="hop-icon"></i><strong>Tap to hop</strong>Each press moves you one step.</div>
+          <div><i class="bag-icon"></i><strong>Time your throw</strong>Throw when the arrow points at your rival.</div>
+          <div><i aria-hidden="true">🏁</i><strong>Reach your flag</strong>Cross the road to the far flag first.</div>
+        </div>
         <h3 id="help-basics-h" tabindex="-1">Cross the road</h3>
         <p class="lead">Two grannies, one busy road. Hop across to your flag before the other granny reaches hers.</p>
         <dl class="facts">
@@ -342,7 +357,7 @@
       matchWebGLToCanvasSize: false,
       showBanner: function (message, type) { if (type === 'error') showError(message); }
     }, function (progress) { loading.value = progress; })
-      .then(function () { loading.hidden = true; })
+      .then(function () { document.getElementById('arrival').hidden = true; })
       .catch(showError);
 
     function showError(message) {
