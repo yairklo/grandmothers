@@ -363,7 +363,7 @@ input {
   content: ""; display: inline-block; vertical-align: middle; width: 2em; height: 2em;
   margin: 0 .45em; image-rendering: pixelated; font-style: normal;
 }
-.touch-input #controls-help::before, .hop-icon { background: url(Controls.png) 0 50% / 533.3333% 533.3333%; }
+.touch-input #controls-help::before, .step-icon { background: url(Controls.png) 0 50% / 533.3333% 533.3333%; }
 .touch-input #controls-help::after, .bag-icon { background: url(Controls.png) 41.6667% 0 / 400% 400%; }
 #teams.room .names { line-height: 1.2; font-size: .94em; padding-top: 0; }
 #teams.room .names h2 { font-size: 1em; }
