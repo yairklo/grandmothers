@@ -127,6 +127,7 @@
     helpBody.scrollTop = section ? section.offsetTop - helpBody.offsetTop : 0;
     (section ? section.querySelector('h3') : helpBody).focus({ preventScroll: true });
     markSection();
+    window.GrannyAnalytics?.helpOpen();
   }
 
   // The focus goes back at once: the dialog's own close event comes later than the next key.
@@ -216,6 +217,7 @@
     if (command === 'leave') taps.length = 0;
     if (command.startsWith('bot:')) botAction = command;
     else action = command;
+    window.GrannyAnalytics?.command(command);
     code.blur();
     canvas.focus({ preventScroll: true });
   }
@@ -484,6 +486,7 @@
   for (const button of menu.querySelectorAll('[data-mode]')) button.onclick = () => {
     notify('');
     showStep(button.dataset.mode);
+    window.GrannyAnalytics?.mode(button.dataset.mode);
     modes[button.dataset.mode].focus().focus({ preventScroll: true });
   };
   for (const rule of rules) rule.onchange = () => remember('rules', ruleset = rule.value);
@@ -933,10 +936,12 @@
       if (view === 'win') byId('advance').textContent = 'P1 ' + p1 + ' - ' + p2 + ' P2  /  Continue';
       if (illustrated) byId('advance').textContent = 'Continue';
       renderCharacters();
+      window.GrannyAnalytics?.screen(view, detail, team !== null);
     },
     team(info) {
       // An older Unity sends nothing about bots.
       team = info ? { bots: 0, level: '', solo: false, ...JSON.parse(info) } : null;
+      window.GrannyAnalytics?.team(team);
       for (const slot of [...botAsks.keys()]) if (!isBot(slot)) botAsks.delete(slot);
       updateControls();
       renderCharacters();

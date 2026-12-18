@@ -14,7 +14,7 @@ const html = readFileSync(join(root, 'index.html'), 'utf8')
     .replace(/\{\{\{ JSON.stringify\(.+?\) \}\}\}/g, '"test"')
     .replace(/\{\{\{ .*? \}\}\}/g, 'test');
 
-async function loadTemplate(t, touch, { isMobile = touch, userAgent, pointers } = {}) {
+async function loadTemplate(t, touch, { isMobile = touch, userAgent, pointers, url = 'https://granny.test/online/', initScript } = {}) {
     const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
     t.after(() => browser.close());
     const page = await browser.newPage({
@@ -25,6 +25,7 @@ async function loadTemplate(t, touch, { isMobile = touch, userAgent, pointers } 
     const errors = [];
     page.on('pageerror', e => errors.push(e));
     t.after(() => assert.deepEqual(errors, []));
+    if (initScript) await page.addInitScript(initScript);
     if (pointers) await page.addInitScript(initial => {
         // Emulate a touchscreen laptop or a tablet gaining/losing a trackpad.
         // Keep the browser's real orientation and viewport queries.
@@ -41,21 +42,22 @@ async function loadTemplate(t, touch, { isMobile = touch, userAgent, pointers } 
         };
         window.setPointers(initial);
     }, pointers);
+    const base = new URL(url).pathname.replace(/[^/]*$/, '');
     await page.route('**/*', route => {
         const path = new URL(route.request().url()).pathname;
-        if (path === '/online/') return route.fulfill({ body: html, contentType: 'text/html' });
-        if (path === '/online/Build/loader.js') return route.fulfill({
+        if (path === base) return route.fulfill({ body: html, contentType: 'text/html' });
+        if (path === base + 'Build/loader.js') return route.fulfill({
             contentType: 'application/javascript',
             body: 'var LibraryManager = {library:{}}, mergeInto = Object.assign, UTF8ToString = s => s,\n' +
                 'lengthBytesUTF8 = s => s.length, _malloc = () => [], stringToUTF8 = (s, p) => p.push(s);\n' + bridge +
                 '\nwindow.showMenu = text => { LibraryManager.library.Granny_Screen("menu", text); LibraryManager.library.Granny_BotMenu(); };' +
                 '\nwindow.createUnityInstance = async () => showMenu("");'
         });
-        if (/^\/online\/(room\.(js|css)|manifest\.webmanifest|(apple-touch-icon|icon-192|icon-512|Controls|Cards|Grannies|Pickups)\.png)$/.test(path))
-            return route.fulfill({ path: join(root, path.slice('/online/'.length)) });
+        if (path.startsWith(base) && /^(analytics\.js|room\.(js|css)|manifest\.webmanifest|(apple-touch-icon|icon-192|icon-512|Controls|Cards|Grannies|Pickups)\.png)$/.test(path.slice(base.length)))
+            return route.fulfill({ path: join(root, path.slice(base.length)) });
         return route.abort();
     });
-    await page.goto('https://granny.test/online/');
+    await page.goto(url);
     const screen = (view, detail = '') => page.evaluate(([v, d]) => LibraryManager.library.Granny_Screen(v, d), [view, detail]);
     // As in OnlineGame.Update: the page's command, then the vs Bot choice.
     const action = () => page.evaluate(() => GrannyUI.action());
@@ -1932,4 +1934,328 @@ test('how to play: fits, scrolls and has big targets on phones and the desktop',
         await page[touch ? 'tap' : 'click']('.help-end .help-close');
         assert.ok(!await helpOpen(page), where);
     }
+});
+
+test('analytics: every event fires once on yairklo.github.io with no personal data', async t => {
+    const mock = () => {
+        window.__events = [];
+        window.goatcounter = { count(opts) { window.__events.push({ ...opts }); } };
+    };
+    const { page, screen, action } = await loadTemplate(t, false, {
+        url: 'https://yairklo.github.io/grandmothers/',
+        initScript: mock
+    });
+    const events = () => page.evaluate(() => window.__events);
+    const paths = async () => (await events()).map(e => e.path);
+    const team = info => page.evaluate(data => LibraryManager.library.Granny_Team(JSON.stringify(data)), info);
+
+    // Official async GoatCounter script tag is present with the owner endpoint.
+    const tag = await page.evaluate(() => {
+        const s = document.querySelector('script[data-goatcounter]');
+        return s ? { endpoint: s.dataset.goatcounter, src: s.getAttribute('src'), async: s.async } : null;
+    });
+    assert.deepEqual(tag, {
+        endpoint: 'https://grannycrossing.goatcounter.com/count',
+        src: '//gc.zgo.at/count.js',
+        async: true
+    });
+
+    // menu-open fired once on initial load.
+    assert.deepEqual(await paths(), ['menu-open']);
+
+    // How to play shows the privacy note and counts help-open once per open.
+    await page.click('#help-menu');
+    assert.match(await page.textContent('#help'), /We count visits anonymously, without cookies\./);
+    assert.deepEqual(await paths(), ['menu-open', 'help-open']);
+    await page.click('.help-bar .help-close');
+
+    // Local 2P Classic: mode button Back + reopen does not double-fire mode-local.
+    await page.click('[data-mode="local"]');
+    await page.click('#menu-back');
+    await page.click('[data-mode="local"]');
+    await page.click('#local');
+    await action();
+    await screen('local', 'title');
+    await screen('local', 'play');
+    await screen('local', 'win,classic,1,duel');
+    // Round 2 left mid-round via Leave button: leave-mid-round fires once (not again on menu screen).
+    await screen('local', 'title');
+    await screen('local', 'play');
+    await page.click('#leave');
+    await action();
+    await screen('menu', '');
+
+    // vs Bot Extended: leaving from win screen does not fire leave-mid-round.
+    await page.click('[data-mode="bot"]');
+    await page.click('input[name="rules"][value="extended"]');
+    await page.click('[data-bot="medium"]');
+    await screen('title', '1,0,0,extended,0,bot');
+    await screen('play', '1,0,0,extended,0,bot');
+    await screen('win', '1,1,0,extended,1,bot');
+    await page.click('#leave');
+    await action();
+    await screen('menu', '');
+
+    // Online 1v1 host: room-create fires once when the room code arrives, not again on title.
+    await page.click('[data-mode="online"]');
+    await page.click('#create');
+    await action();
+    await screen('waiting', '');
+    await screen('waiting', 'HG7UE2,extended');
+    await screen('title', '1,0,0,extended,0,duel');
+    await screen('play', '1,0,0,extended,0,duel');
+    await screen('win', '1,1,0,extended,1,duel');
+    await screen('menu', '');
+
+    // Join failure, user cancel (not a fail), and join success.
+    await page.fill('#code', 'BAD123');
+    await page.click('#join');
+    await action();
+    await screen('waiting', '');
+    await screen('menu', 'Room not found.');
+
+    await page.fill('#code', 'CAN123');
+    await page.click('#join');
+    await action();
+    await screen('waiting', '');
+    await page.click('#cancel');
+    await action();
+    await screen('menu', '');
+
+    await page.fill('#code', 'OK1234');
+    await page.click('#join');
+    await action();
+    await screen('waiting', '');
+    await screen('title', '2,0,0,classic');
+    await screen('play', '2,0,0,classic');
+    // Rival disconnect during play is neither leave-mid-round nor room-join-fail.
+    await screen('menu', 'The other player left the room.');
+
+    // Teams host: room-create fires once, duplicate play screen (seat change) does not double-fire round-start.
+    await page.click('[data-mode="teams"]');
+    await page.click('input[name="rules"][value="classic"]');
+    await page.click('#team-choose');
+    await action();
+    await screen('waiting', '');
+    await screen('title', '1,0,0,classic');
+    await team({ mode: 'choose', rules: 'classic', code: 'TEAM99', you: 0, mask: 1, picks: [2], host: true, ready: true, winner: 0, bots: 0, level: 'medium', solo: false });
+    await screen('play', '1,0,0,classic');
+    await screen('play', '1,0,0,classic');
+    await screen('win', '1,1,0,classic,1,team');
+    await screen('menu', '');
+
+    // Teams with bots (solo) does not fire room-create.
+    await page.click('[data-mode="teams"]');
+    await page.click('#team-solo');
+    await action();
+    await screen('title', '1,0,0,classic');
+    await team({ mode: 'choose', rules: 'classic', code: '', you: 0, mask: 3, picks: [], host: true, ready: true, winner: 0, bots: 2, level: 'medium', solo: true });
+    await screen('menu', '');
+
+    // Invite hook ready for the invite button.
+    await page.evaluate(() => window.GrannyAnalytics.inviteShare());
+
+    assert.deepEqual(await paths(), [
+        'menu-open',
+        'help-open',
+        'mode-local', 'rules-classic', 'round-start-local', 'round-end-local', 'rounds-1',
+        'round-start-local', 'leave-mid-round',
+        'mode-bot', 'rules-extended', 'round-start-bot', 'round-end-bot',
+        'mode-online', 'rules-extended', 'room-create', 'round-start-online', 'round-end-online', 'rounds-3',
+        'room-join-fail',
+        'room-join-ok', 'round-start-online',
+        'mode-teams', 'rules-classic', 'room-create', 'round-start-teams', 'round-end-teams',
+        'mode-teams', 'rules-classic',
+        'invite-share'
+    ]);
+
+    const recorded = await events();
+    for (const entry of recorded) {
+        assert.deepEqual(Object.keys(entry).sort(), ['event', 'path']);
+        assert.equal(entry.event, true);
+        assert.doesNotMatch(entry.path, /HG7UE2|BAD123|CAN123|OK1234|TEAM99|Room not found/i);
+    }
+});
+
+test('analytics: /next/ prefix, round milestones (1, 3, 10), visit length and left-at once on pagehide', async t => {
+    const mockWithClockAndBeacon = () => {
+        window.__now = 1000000;
+        Date.now = () => window.__now;
+        window.__events = [];
+        window.__beacons = [];
+        window.goatcounter = {
+            count(opts) { window.__events.push({ via: 'count', ...opts }); },
+            url(opts) { return 'https://grannycrossing.goatcounter.com/count?p=' + encodeURIComponent(opts.path) + '&e=' + opts.event; }
+        };
+        navigator.sendBeacon = url => { window.__beacons.push(url); return true; };
+    };
+    const { page, screen, action } = await loadTemplate(t, false, {
+        url: 'https://yairklo.github.io/grandmothers/next/',
+        initScript: mockWithClockAndBeacon
+    });
+
+    await page.click('[data-mode="local"]');
+    await page.click('#local');
+    await action();
+    for (let round = 1; round <= 12; round++) {
+        await screen('local', 'title');
+        await screen('local', 'play');
+        await screen('local', 'win,classic,1,duel');
+    }
+
+    const milestones = await page.evaluate(() =>
+        window.__events.map(e => e.path).filter(p => /rounds-/.test(p)));
+    assert.deepEqual(milestones, ['next/rounds-1', 'next/rounds-3', 'next/rounds-10']);
+
+    // Advance 3 minutes, then trigger pagehide twice and visibilitychange to hidden: must fire once via sendBeacon.
+    await page.evaluate(() => {
+        window.__now += 3 * 60 * 1000;
+        window.dispatchEvent(new Event('pagehide'));
+        window.dispatchEvent(new Event('pagehide'));
+        Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    const beacons = await page.evaluate(() => window.__beacons.map(u => new URL(u).searchParams.get('p')));
+    assert.deepEqual(beacons, ['next/time-1-5m', 'next/left-at-win']);
+
+    // Check all time buckets and all left-at-* screens, plus fallback to goatcounter.count when url/beacon is absent.
+    const scenarios = [
+        { elapsed: 30 * 1000, bucket: 'time-under-1m', screenName: 'menu', setup: async () => {} },
+        { elapsed: 2 * 60 * 1000, bucket: 'time-1-5m', screenName: 'mode', setup: async ({ page }) => { await page.click('[data-mode="online"]'); } },
+        { elapsed: 10 * 60 * 1000, bucket: 'time-5-15m', screenName: 'lobby', setup: async ({ screen }) => { await screen('waiting', 'ABC123,classic'); } },
+        { elapsed: 20 * 60 * 1000, bucket: 'time-over-15m', screenName: 'lobby', setup: async ({ page, screen }) => {
+            await screen('title', '1,0,0,classic');
+            await page.evaluate(() => LibraryManager.library.Granny_Team(JSON.stringify({
+                mode: 'choose', rules: 'classic', code: 'ABC123', you: 0, mask: 1, picks: [2], host: true, ready: false, winner: 0, bots: 0, level: 'medium', solo: false
+            })));
+        } },
+        { elapsed: 10 * 1000, bucket: 'time-under-1m', screenName: 'title', setup: async ({ screen }) => { await screen('local', 'title'); } },
+        { elapsed: 10 * 1000, bucket: 'time-under-1m', screenName: 'play', setup: async ({ screen }) => { await screen('local', 'title'); await screen('local', 'play'); } }
+    ];
+    for (const sCase of scenarios) {
+        const ctx = await loadTemplate(t, false, {
+            url: 'https://yairklo.github.io/grandmothers/',
+            initScript: () => {
+                window.__now = 2000000;
+                Date.now = () => window.__now;
+                window.__events = [];
+                window.goatcounter = { count(opts) { window.__events.push(opts.path); } };
+            }
+        });
+        await sCase.setup(ctx);
+        const before = await ctx.page.evaluate(() => window.__events.length);
+        await ctx.page.evaluate(ms => {
+            window.__now += ms;
+            Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+            document.dispatchEvent(new Event('visibilitychange'));
+            window.dispatchEvent(new Event('pagehide'));
+        }, sCase.elapsed);
+        const added = await ctx.page.evaluate(start => window.__events.slice(start), before);
+        assert.deepEqual(added, [sCase.bucket, 'left-at-' + sCase.screenName]);
+    }
+});
+
+test('analytics: nothing fires on localhost or webgl-previews, and missing goatcounter causes no errors', async t => {
+    for (const url of [
+        'http://localhost:8000/',
+        'http://127.0.0.1:8000/',
+        'https://yairklo.github.io/grandmothers/webgl-previews/test/'
+    ]) {
+        const { page, screen, action } = await loadTemplate(t, false, {
+            url,
+            initScript: () => {
+                window.__events = [];
+                window.goatcounter = { count(opts) { window.__events.push(opts); } };
+            }
+        });
+        await page.click('#help-menu');
+        await page.click('.help-bar .help-close');
+        await page.click('[data-mode="local"]');
+        await page.click('#local');
+        await action();
+        await screen('local', 'title');
+        await screen('local', 'play');
+        await screen('local', 'win,classic,1,duel');
+        await screen('local', 'title');
+        await screen('local', 'play');
+        await page.click('#leave');
+        await action();
+        await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+        assert.deepEqual(await page.evaluate(() => window.__events), [], 'no events on ' + url);
+    }
+
+    // file: protocol also sends nothing.
+    {
+        const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+        t.after(() => browser.close());
+        const page = await browser.newPage();
+        await page.addInitScript(() => {
+            window.__events = [];
+            window.goatcounter = { count(opts) { window.__events.push(opts); } };
+        });
+        const fileUrl = 'file:///' + join(root, 'index.html').replace(/\\/g, '/').replace(/^\//, '');
+        await page.goto(fileUrl, { waitUntil: 'domcontentloaded' });
+        await page.evaluate(() => {
+            window.GrannyAnalytics.mode('local');
+            window.GrannyAnalytics.helpOpen();
+            window.dispatchEvent(new Event('pagehide'));
+        });
+        assert.deepEqual(await page.evaluate(() => window.__events), [], 'no events on file:');
+    }
+
+    // Async count.js finishing after menu-open flushes queued events once.
+    {
+        const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+        t.after(() => browser.close());
+        const page = await browser.newPage();
+        const errors = [];
+        page.on('pageerror', e => errors.push(e));
+        t.after(() => assert.deepEqual(errors, []));
+        let releaseCountJs;
+        const countJsPaused = new Promise(resolve => { releaseCountJs = resolve; });
+        await page.route('**/*', async route => {
+            const reqUrl = route.request().url();
+            if (reqUrl.includes('gc.zgo.at/count.js')) {
+                await countJsPaused;
+                return route.fulfill({
+                    contentType: 'application/javascript',
+                    body: 'window.__events = []; window.goatcounter = { count(opts) { window.__events.push(opts.path); } };'
+                });
+            }
+            const path = new URL(reqUrl).pathname;
+            if (path === '/grandmothers/') return route.fulfill({ body: html, contentType: 'text/html' });
+            if (path === '/grandmothers/Build/loader.js') return route.fulfill({
+                contentType: 'application/javascript',
+                body: 'var LibraryManager = {library:{}}, mergeInto = Object.assign, UTF8ToString = s => s,\n' +
+                    'lengthBytesUTF8 = s => s.length, _malloc = () => [], stringToUTF8 = (s, p) => p.push(s);\n' + bridge +
+                    '\nwindow.showMenu = text => { LibraryManager.library.Granny_Screen("menu", text); LibraryManager.library.Granny_BotMenu(); };' +
+                    '\nwindow.createUnityInstance = async () => showMenu("");'
+            });
+            if (path.startsWith('/grandmothers/') && /^(analytics\.js|room\.(js|css)|manifest\.webmanifest|(apple-touch-icon|icon-192|icon-512|Controls|Cards|Grannies|Pickups)\.png)$/.test(path.slice('/grandmothers/'.length)))
+                return route.fulfill({ path: join(root, path.slice('/grandmothers/'.length)) });
+            return route.abort();
+        });
+        await page.goto('https://yairklo.github.io/grandmothers/', { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('#menu:not([hidden])');
+        await page.click('#help-menu');
+        releaseCountJs();
+        await page.waitForFunction(() => Array.isArray(window.__events) && window.__events.length === 2);
+        assert.deepEqual(await page.evaluate(() => window.__events), ['menu-open', 'help-open']);
+    }
+
+    // Missing window.goatcounter (e.g. ad blocker or offline) on yairklo.github.io: game works with zero pageerrors.
+    const { page, screen, action } = await loadTemplate(t, false, {
+        url: 'https://yairklo.github.io/grandmothers/'
+    });
+    assert.equal(await page.evaluate(() => typeof window.goatcounter), 'undefined');
+    await page.click('#help-menu');
+    await page.click('.help-bar .help-close');
+    await page.click('[data-mode="local"]');
+    await page.click('#local');
+    assert.equal(await action(), 'local');
+    await screen('local', 'title');
+    await screen('local', 'play');
+    await screen('local', 'win,classic,1,duel');
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
 });
