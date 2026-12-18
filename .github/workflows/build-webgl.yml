@@ -134,6 +134,7 @@ jobs:
           dir=$(dirname "$index")
           sudo chown -R "$USER" build
           ls -la "$dir" "$dir/Build"
+          wc -c "$dir"/Build/* >> "$GITHUB_STEP_SUMMARY"
           echo "dir=$dir" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
@@ -176,3 +177,4 @@ jobs:
           target-folder: ${{ needs.admit.outputs.ref }}
           clean: false
           commit-message: "Preview of ${{ needs.admit.outputs.ref }} (${{ needs.admit.outputs.sha }})"
+
