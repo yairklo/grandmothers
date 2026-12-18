@@ -53,12 +53,13 @@
     // A team player without a side yet has no pad.
     const show = enabled && landscape.matches && phase === 'play' && game.dataset.player !== '0';
     const side = game.dataset.player;
+    game.classList.toggle('touch-input', enabled);
     game.classList.toggle('touch-card', enabled && phase === 'title' &&
       game.classList.contains('extended-card') && ['duel', 'bot'].includes(game.dataset.match));
     byId('controls-help').textContent = enabled
-      ? 'Tap arrows to hop • Tap the bag to throw'
-      : side === '1' ? 'WASD to hop • G to throw'
-      : side === '2' ? 'Arrows to hop • L to throw'
+      ? 'Tap arrows to step. Tap the bag to throw.'
+      : side === '1' ? 'WASD to step • G to throw'
+      : side === '2' ? 'Arrows to step • L to throw'
       : 'Purple: WASD + G • Yellow: Arrows + L';
     toggle.setAttribute('aria-pressed', String(enabled));
     toggle.title = enabled ? 'Hide touch controls' : 'Show touch controls';
@@ -225,7 +226,7 @@
   // Choosing a granny. Same order as GrannyCharacter in Unity and the columns of Grannies.png.
   const grannies = [
     { name: 'Shoshana', power: 'Good pickups last 50% longer' },
-    { name: 'Zelda', power: 'A double hop every 8 seconds' },
+    { name: 'Zelda', power: 'A double step every 8 seconds' },
     { name: 'Rosa', power: 'Aim arrow slows near a rival' },
     { name: 'Pnina', power: 'Every third throw is a pair, slower reload' },
     { name: 'Mazal', power: 'Helmet blocks a car, new after every fall' },
@@ -818,6 +819,10 @@
     byId('room-rules').hidden = shown || !roomTag; // the lobby names them itself
     game.classList.toggle('teams', shown);
     game.classList.toggle('lobby', choosing);
+    // The lobby fills the board on small screens. Keep instructions in its header.
+    const lesson = byId('lesson');
+    const parent = choosing ? lobby.names : game;
+    if (lesson.parentNode !== parent) parent.append(lesson);
     game.classList.remove('hosting');
     teams.hidden = !shown;
     if (!choosing) {
@@ -884,12 +889,12 @@
       game.classList.toggle('yellow-won', illustrated && winner === '2');
       byId('purple-score').textContent = !illustrated ? '' : local ? 'Purple' : 'Purple ' + p1;
       byId('yellow-score').textContent = !illustrated ? '' : local ? 'Yellow' : 'Yellow ' + p2;
-      byId('round-card').hidden = !card;
+      byId('round-card').hidden = !card && phase !== 'title';
       byId('controls-help').hidden = phase !== 'title';
       const result = byId('outcome');
       result.textContent = '';
-      if (card && phase === 'title') {
-        result.textContent = mode === 'bot' ? `You: ${sideName(Number(player))} • Bot: ${sideName(3 - player)}` : 'Reach the far flag first';
+      if (phase === 'title') {
+        result.textContent = mode === 'bot' || (!local && !roomRules) ? `You: ${sideName(Number(player))} • Bot: ${sideName(3 - player)}` : 'Reach the far flag first';
       } else if (card && (winner === '1' || winner === '2')) {
         const side = sideName(Number(winner));
         result.textContent = local || player === '0' ? side + ' wins'
