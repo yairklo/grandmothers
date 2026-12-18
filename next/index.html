@@ -25,7 +25,13 @@
   </svg>
   <main id="game">
     <canvas id="unity-canvas" width="1920" height="1080" tabindex="-1" aria-label="Granny Crossing"></canvas>
-    <progress id="loading" max="1" value="0" aria-label="Loading game"></progress>
+    <div id="arrival">
+      <h1>Granny Crossing</h1>
+      <div aria-hidden="true"><i class="face"></i><i class="face"></i></div>
+      <p>Cross the road. Throw stuff. Beat your friend.</p>
+      <progress id="loading" max="1" value="0" aria-label="Loading game"></progress>
+      <strong>Turn your phone to landscape</strong>
+    </div>
     <!-- The start menu frames the title drawing: choices above the grannies,
          actions below them, and the space between the grannies stays free. -->
     <section id="menu" aria-label="Start menu" data-step="home" hidden>
@@ -44,7 +50,7 @@
         </button>
         <button type="button" data-mode="teams">
           <svg viewBox="0 0 29 16" aria-hidden="true"><use href="#granny" class="p1" x="5"/><use href="#granny" class="p2" x="14"/><use href="#granny" class="p1" y="4"/><use href="#granny" class="p2" x="19" y="4"/></svg>
-          <span>Teams<small>Up to 4v4</small></span>
+          <span>Teams<small>Solo or with friends + bots</small></span>
         </button>
       </div>
 
@@ -54,7 +60,7 @@
           <legend>Rules</legend>
           <label>
             <input type="radio" name="rules" value="classic" checked>
-            <span>Classic<small>The original game</small></span>
+            <span>Classic<small>Race, dodge cars and throw stuff</small></span>
           </label>
           <label>
             <input type="radio" name="rules" value="extended">
@@ -85,7 +91,7 @@
           <button type="button" id="local" class="yellow">Play</button>
         </div>
         <div class="choices" role="group" aria-label="Bot level" data-steps="bot">
-          <button type="button" data-bot="easy"><span>Easy<small>Takes her time</small></span></button>
+          <button type="button" data-bot="easy"><span>Easy<small>Good to start</small></span></button>
           <button type="button" data-bot="medium"><span>Medium<small>A fair race</small></span></button>
           <button type="button" data-bot="hard"><span>Hard<small>Quick, aims well</small></span></button>
         </div>
@@ -113,9 +119,13 @@
     <section id="round-card" role="status" hidden>
       <span id="purple-score"></span><span id="yellow-score"></span>
       <strong id="outcome"></strong>
-      <span id="controls-help"></span>
       <div id="power-help">Collect badges • Dodge thrown items<br>Curses target the nearest opponent</div>
     </section>
+    <div id="lesson">
+      <span id="controls-help"></span>
+      <div><b>TAP TO STEP:</b> each press moves you one step</div>
+      <div><b>TIME YOUR THROW:</b> throw when the spinning arrow points at your rival</div>
+    </div>
     <div id="room-rules" hidden></div>
     <div id="notice" role="alert" hidden></div>
     <!-- Choosing a granny before a round. room.js copies the first one for the yellow side.
@@ -181,15 +191,20 @@
     <div class="help-body" tabindex="-1">
 
       <section id="help-basics" aria-labelledby="help-basics-h">
+        <div class="quick-tips">
+          <div><i class="step-icon"></i><strong>Tap to step</strong>Each press moves you one step.</div>
+          <div><i class="bag-icon"></i><strong>Time your throw</strong>Throw when the arrow points at your rival.</div>
+          <div><i aria-hidden="true">🏁</i><strong>Reach your flag</strong>Cross the road to the far flag first.</div>
+        </div>
         <h3 id="help-basics-h" tabindex="-1">Cross the road</h3>
-        <p class="lead">Two grannies, one busy road. Hop across to your flag before the other granny reaches hers.</p>
+        <p class="lead">Two grannies, one busy road. Step across to your flag before the other granny reaches hers.</p>
         <dl class="facts">
           <div><dt>Flag</dt><dd><span class="chip purple">Purple</span> starts on the left and runs to the purple flag on the right. <span class="chip yellow">Yellow</span> does the opposite.</dd></div>
           <div><dt>Win</dt><dd>The first granny to touch her flag wins the round. Play as many rounds as you like: rooms and vs Bot keep the score.</dd></div>
           <div><dt>Cars</dt><dd>A car knocks you back to the last grass strip behind you.</dd></div>
           <div><dt>Throw</dt><dd>Your aim arrow circles you by itself. Throw when it points at your rival. Each throw takes 1 second to reload.</dd></div>
           <div><dt>Hit</dt><dd>A throw that hits sends a granny all the way back to her start.</dd></div>
-          <div><dt>Down</dt><dd>After any hit she can't hop or throw for 2 seconds.</dd></div>
+          <div><dt>Down</dt><dd>After any hit she can't step or throw for 2 seconds.</dd></div>
         </dl>
       </section>
 
@@ -200,16 +215,16 @@
             <h4>Keyboard</h4>
             <table class="keys">
               <tr><th scope="row"><span class="chip purple">Purple</span></th>
-                <td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> hop</td><td><kbd>G</kbd> throw</td></tr>
+                <td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> step</td><td><kbd>G</kbd> throw</td></tr>
               <tr><th scope="row"><span class="chip yellow">Yellow</span></th>
-                <td><kbd aria-label="Up">&uarr;</kbd><kbd aria-label="Left">&larr;</kbd><kbd aria-label="Down">&darr;</kbd><kbd aria-label="Right">&rarr;</kbd> hop</td><td><kbd>L</kbd> throw</td></tr>
+                <td><kbd aria-label="Up">&uarr;</kbd><kbd aria-label="Left">&larr;</kbd><kbd aria-label="Down">&darr;</kbd><kbd aria-label="Right">&rarr;</kbd> step</td><td><kbd>L</kbd> throw</td></tr>
               <tr><th scope="row"><kbd class="wide">Space</kbd></th><td colspan="2">Start a round, then the next one</td></tr>
             </table>
-            <p>One press is one hop. Online and against the bot you play with the keys of your side.</p>
+            <p>One press is one step. Online and against the bot you play with the keys of your side.</p>
           </div>
           <div class="panel">
             <h4>Touch</h4>
-            <p>Arrows hop and the bag throws. Every tap is one hop. Two players on one phone: Purple's buttons are on the left, Yellow's on the right.</p>
+            <p>Tap arrows to step. Tap the bag to throw. Every tap is one step. Two players on one phone: Purple's buttons are on the left, Yellow's on the right.</p>
             <ul class="tools">
               <li><span class="tool" data-copy="touch-toggle" aria-hidden="true"></span>Shows or hides the touch buttons</li>
               <li><span class="tool" data-copy="fullscreen-toggle" aria-hidden="true"></span>Fullscreen. On iPhone: Share, then Add to Home Screen</li>
@@ -244,7 +259,7 @@
           <li style="--x:2;--y:0"><span class="badge" aria-hidden="true"></span><div><strong>Shotgun Purse</strong><span class="time">10 s</span>
             <p>Every throw is a fan of 5.</p></div></li>
           <li style="--x:0;--y:1"><span class="badge" aria-hidden="true"></span><div><strong>Turbo Hops</strong><span class="time">8 s</span>
-            <p>Your hops are 1.7 times as long.</p></div></li>
+            <p>Your steps are 1.7 times as long.</p></div></li>
           <li style="--x:1;--y:1"><span class="badge" aria-hidden="true"></span><div><strong>Magnet</strong><span class="time">9 s</span>
             <p>Pulls nearby badges to you, and you grab them from further away.</p></div></li>
           <li style="--x:2;--y:1"><span class="badge" aria-hidden="true"></span><div><strong>Slow-Mo</strong><span class="time">5 s</span>
@@ -255,11 +270,11 @@
         <p class="note">Grab a curse and it lands on the nearest granny of the other side. In Teams it never hits a teammate.</p>
         <ul class="cards curses">
           <li style="--x:0;--y:2"><span class="badge" aria-hidden="true"></span><div><strong>Freeze!</strong><span class="time">3 s</span>
-            <p>She can't hop or throw.</p></div></li>
+            <p>She can't step or throw.</p></div></li>
           <li style="--x:1;--y:2"><span class="badge" aria-hidden="true"></span><div><strong>Wild Arrow!</strong><span class="time">6 s</span>
             <p>Her aim arrow spins 3.3 times as fast and keeps changing direction.</p></div></li>
           <li style="--x:2;--y:2"><span class="badge" aria-hidden="true"></span><div><strong>Backwards!</strong><span class="time">6 s</span>
-            <p>Her hops go the opposite way: up is down, left is right.</p></div></li>
+            <p>Her steps go the opposite way: up is down, left is right.</p></div></li>
         </ul>
       </section>
 
@@ -270,7 +285,7 @@
           <li style="--who:0"><span class="face" aria-hidden="true"></span><div><strong>Shoshana</strong>
             <p>Powers she picks up last 50% longer. Curses on her don't.</p></div></li>
           <li style="--who:1"><span class="face" aria-hidden="true"></span><div><strong>Zelda</strong>
-            <p>Every 8 seconds, her next hop is twice as long.</p></div></li>
+            <p>Every 8 seconds, her next step is twice as long.</p></div></li>
           <li style="--who:2"><span class="face" aria-hidden="true"></span><div><strong>Rosa</strong>
             <p>Her aim arrow turns 25% slower while it points within 70&deg; of a rival.</p></div></li>
           <li style="--who:3"><span class="face" aria-hidden="true"></span><div><strong>Pnina</strong>
@@ -280,7 +295,7 @@
           <li style="--who:5"><span class="face" aria-hidden="true"></span><div><strong>Tzipora</strong>
             <p>Back on her feet in 1.2 seconds instead of 2.</p></div></li>
         </ul>
-        <p class="note">Zelda, Pnina and Mazal show a small sign beside them while their power is ready. A pickup and her own power don't add up: with Turbo Hops Zelda's longer hop counts, a Shotgun Purse fan comes instead of Pnina's pair, and a Shield is used before Mazal's helmet.</p>
+        <p class="note">Zelda, Pnina and Mazal show a small sign beside them while their power is ready. A pickup and her own power don't add up: with Turbo Hops Zelda's longer step counts, a Shotgun Purse fan comes instead of Pnina's pair, and a Shield is used before Mazal's helmet.</p>
       </section>
 
       <section id="help-night" aria-labelledby="help-night-h">
@@ -315,10 +330,15 @@
           <li><span class="mode" data-copy="teams" aria-hidden="true"></span><div><strong>Teams</strong>
             <p>Up to 4 against 4. Pick Random for even sides, Choose to let everyone pick a side, or With bots to play here without a room. The host can fill empty places with bots, and a friend who joins takes a bot's place. Teammates' throws never hit you.</p></div></li>
         </ul>
+        <p class="note">We count visits anonymously, without cookies.</p>
         <div class="help-end"><button type="button" class="help-close">Close</button></div>
       </section>
     </div>
   </dialog>
+  <script data-goatcounter="https://grannycrossing.goatcounter.com/count"
+          data-goatcounter-settings='{"no_onload":true}'
+          async src="//gc.zgo.at/count.js"></script>
+  <script src="analytics.js"></script>
   <script src="room.js"></script>
   <script src="Build/granny.loader.js"></script>
   <script>
@@ -337,7 +357,7 @@
       matchWebGLToCanvasSize: false,
       showBanner: function (message, type) { if (type === 'error') showError(message); }
     }, function (progress) { loading.value = progress; })
-      .then(function () { loading.hidden = true; })
+      .then(function () { document.getElementById('arrival').hidden = true; })
       .catch(showError);
 
     function showError(message) {
@@ -346,5 +366,7 @@
       error.hidden = false;
     }
   </script>
+  <link rel="stylesheet" href="coach.css">
+  <script src="coach.js"></script>
 </body>
 </html>
