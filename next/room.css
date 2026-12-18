@@ -496,3 +496,176 @@ input {
 .champion .portrait { width: 100%; }
 #game.illustrated .champion { left: 50%; top: 31%; width: 21%; background: #fff9ea; }
 #teams .winners .portrait { width: 21%; }
+
+/* How to play: the ways in. On the start menu beside the room code, a "?" beside the rules
+   of every mode, and a "?" in the top left corner of the screen before a round. */
+#help-menu { padding: 0 .8em; }
+[data-step="home"] #join-form { padding-left: 1.5%; border-left: var(--line) solid #000; }
+.band.top .help-open { min-width: 44px; padding: 0 .55em; font-size: 1.2em; }
+#help-title {
+  position: absolute; z-index: 2; top: 2%; left: 1.5%; height: max(9%, min(44px, 14%));
+  aspect-ratio: 1; padding: 0; font-size: 1.15em;
+}
+/* A phone's team lobby covers the board: the room's name moves aside for the "?". The long name of
+   a Classic room has no room to spare, so there the "?" waits in the menu. */
+#game.lobby.extended-card #teams.room .names { padding-left: calc(max(44px, 5.06 * var(--u)) + .6em); }
+#game.lobby:not(.extended-card) #help-title { display: none; }
+@media (min-width: 1100px) and (min-height: 640px) {
+  #game.lobby.extended-card #teams.room .names { padding-left: .3em; }
+  #game.lobby:not(.extended-card) #help-title { display: block; }
+}
+
+/* The page itself: paper under a strip of road, in the words and colours of the menu. */
+#help {
+  --line: 2px; --ink: #181329; --paper: #fff9ea; --curse: #ff839e; --purple: #b1a9db; --yellow: #ffeb12;
+  --pad: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+  position: fixed; inset: 0; width: min(100%, 1040px); height: 100%; max-width: none; max-height: none;
+  margin: 0 auto; padding: 0; border: 0; background: var(--paper); color: var(--ink);
+  font: 15px/1.45 "Courier New", Courier, monospace; text-transform: none; letter-spacing: 0;
+  user-select: text; -webkit-user-select: text; overscroll-behavior: contain;
+}
+#help[open] { display: flex; flex-direction: column; animation: help-in .16s ease-out; }
+#help::backdrop { background: rgba(0, 0, 0, .78); }
+@keyframes help-in { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { #help[open] { animation: none; } }
+#help :is(h2, h3, h4, strong, dt, nav, button, .chip, .tag) { text-transform: uppercase; }
+:where(#help) :is(h2, h3, h4, p, ul, dl, dd, figure) { margin: 0; }
+
+.help-bar {
+  flex: none; display: flex; align-items: center; gap: 12px; min-height: 52px;
+  padding: max(4px, env(safe-area-inset-top)) var(--pad) 6px; color: white;
+  /* The middle line of a road, and the grass beyond it. */
+  background: linear-gradient(90deg, #fff 0 22px, transparent 22px) 0 calc(100% - 7px) / 36px 2px repeat-x,
+    linear-gradient(#8dc73f 0 0) bottom / 100% 4px no-repeat, #55565d;
+}
+.help-bar h2 { font-size: 19px; letter-spacing: .04em; white-space: nowrap; }
+.help-bar nav {
+  flex: 1; display: flex; justify-content: center; min-width: 0; overflow-x: auto; scrollbar-width: none;
+}
+.help-bar nav::-webkit-scrollbar { display: none; }
+.help-bar a {
+  display: grid; place-items: center; min-height: 44px; padding: 0 9px; color: white;
+  font-weight: bold; font-size: 13px; text-decoration: none; white-space: nowrap;
+}
+.help-bar a:hover, .help-bar a[aria-current] { color: var(--yellow); }
+.help-bar a:focus-visible { outline: 2px solid var(--yellow); outline-offset: -4px; }
+#help button { height: 44px; padding: 0 14px; font-weight: bold; font-size: 15px; }
+#help button:focus-visible { outline: 3px solid #5146b3; outline-offset: -6px; }
+
+.help-body {
+  flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+  padding: 0 var(--pad) calc(20px + env(safe-area-inset-bottom)); outline: none;
+}
+.help-body > section { padding: 22px 0 24px; scroll-margin-top: 0; }
+/* Sections part like lanes, with a dashed line. */
+.help-body > section + section {
+  background: linear-gradient(90deg, var(--ink) 0 18px, transparent 18px) 0 0 / 30px 2px repeat-x;
+}
+.help-body h3 { display: flex; align-items: center; gap: 10px; font-size: 21px; margin-bottom: 12px; outline: none; }
+.help-body h4 { font-size: 15px; margin-bottom: 8px; }
+.help-body p + p, .help-body .note { margin-top: 8px; }
+.lead { max-width: 64ch; margin-bottom: 14px; font-size: 16px; }
+.note { max-width: 72ch; font-size: 14px; }
+.tag { padding: 1px 7px; background: var(--ink); color: white; font-size: 12px; letter-spacing: .04em; }
+.chip { display: inline-block; padding: 0 6px; border: var(--line) solid var(--ink); font-weight: bold; font-size: 13px; line-height: 1.5; }
+.chip.purple { background: var(--purple); }
+.chip.yellow { background: var(--yellow); }
+
+/* Basics: a short word, then what happens. */
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 8px 28px; }
+.facts > div { display: grid; grid-template-columns: 5.5em 1fr; gap: 12px; align-items: baseline; }
+.facts dt { font-weight: bold; }
+
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+.panel { padding: 12px 14px 14px; background: white; border: var(--line) solid var(--ink); }
+.panel p { font-size: 14px; }
+kbd {
+  display: inline-grid; place-items: center; min-width: 30px; height: 30px; margin-right: 3px; padding: 0 5px;
+  border: var(--line) solid var(--ink); background: white; box-shadow: inset 0 -3px #0002;
+  font: bold 14px/1 "Courier New", monospace;
+}
+kbd.wide { min-width: 70px; margin: 0; }
+.keys { border-collapse: collapse; margin: 2px 0 10px; font-size: 14px; }
+.keys th { padding: 4px 14px 4px 0; text-align: left; }
+.keys td { padding: 4px 14px 4px 0; white-space: nowrap; }
+.keys td[colspan] { white-space: normal; }
+.tools { list-style: none; padding: 0; margin-top: 10px; display: grid; gap: 8px; font-size: 14px; }
+.tools li { display: flex; align-items: center; gap: 10px; }
+.tool { flex: none; display: grid; place-items: center; width: 42px; height: 32px; background: #18181e; color: #bcbcc7; }
+.tool svg { width: 24px; }
+.tool .cutouts { fill: #18181e; }
+.tool .collapse { display: none; }
+
+/* Classic | Extended: the two halves of the menu's box, Extended chosen. */
+.rules-pair { display: grid; grid-template-columns: 1fr 1fr; border: var(--line) solid var(--ink); max-width: 860px; }
+.rules-pair > div { padding: 12px 14px; }
+.rules-pair .on { background: var(--ink); color: white; }
+.rules-pair strong { font-size: 16px; }
+.rules-pair p { margin-top: 4px; font-size: 14px; }
+
+.points { padding-left: 1.2em; display: grid; gap: 6px; max-width: 86ch; margin-bottom: 18px; }
+.points li::marker { content: "\25A0  "; font-size: 10px; }
+.kind { display: flex; align-items: baseline; gap: 10px; margin: 18px 0 10px; font-size: 17px; }
+#help .kind span { font-size: 13px; text-transform: none; font-weight: normal; }
+.kind + .note { margin: -4px 0 10px; }
+
+/* Icon, name, how long, what it does. */
+.cards { list-style: none; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.cards > li {
+  display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: center; padding: 10px 12px;
+  background: white; border: var(--line) solid var(--ink);
+}
+.cards > li > div { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 8px; min-width: 0; }
+.cards strong { font-size: 15px; }
+.cards p { grid-column: 1 / -1; font-size: 14px; line-height: 1.4; }
+.time { padding: 0 6px; background: var(--ink); color: white; font-weight: bold; font-size: 13px; white-space: nowrap; }
+.curses > li { background: #ffeef1; border-color: var(--ink); box-shadow: inset 6px 0 var(--curse); padding-left: 16px; }
+.badge, .face { width: 64px; aspect-ratio: 1; image-rendering: pixelated; }
+.badge { background: url(Pickups.png) calc(var(--x) * 50%) calc(var(--y) * 50%) / 300% 300%; }
+.face { background: url(Grannies.png) calc(var(--who) * 20%) 0 / 600% 200%; }
+.mode { display: grid; place-items: center; width: 64px; height: 44px; }
+.mode svg { height: 100%; max-width: 100%; shape-rendering: crispEdges; }
+.modes { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+.modes > li { align-items: start; }
+
+/* A day, and a wave of traffic, on the same kind of strip. */
+figure.panel h4 { margin-bottom: 10px; }
+.day { position: relative; height: 30px; border: var(--line) solid var(--ink);
+  background: linear-gradient(90deg, #8dc73f 0 13%, #a7bd3b 22%, #85813c 31%, #3a4a2a 40%, #1f2e1c 42% 74%, #779b48 87%, #8dc73f 95%);
+}
+.day span {
+  position: absolute; top: 0; bottom: 0; left: calc(var(--from) * 1%); width: calc((var(--to) - var(--from)) * 1%);
+  display: grid; place-items: center; font-size: 12px; text-transform: uppercase;
+}
+.day b { padding: 0 5px; background: var(--paper); line-height: 1.4; }
+.wave { display: block; width: 100%; height: 56px; border-bottom: var(--line) solid var(--ink); }
+.wave path { fill: #6d6e72; }
+.ticks { position: relative; height: 18px; margin-top: 3px; font-size: 12px; }
+.ticks span { position: absolute; left: calc(var(--at) * 1%); transform: translateX(-50%); }
+.ticks span:first-child { transform: none; }
+.ticks span:last-child:not(.in) { transform: translateX(-100%); }
+figcaption { margin-top: 10px; font-size: 14px; }
+
+.help-end { display: flex; justify-content: center; padding-top: 22px; }
+.help-end button { background: var(--yellow); }
+
+/* Small landscape phones: less around everything, the same sizes to touch. */
+@media (max-width: 720px), (max-height: 430px) {
+  #help { font-size: 14px; }
+  .help-bar { min-height: 48px; gap: 6px; padding-bottom: 6px; }
+  .help-bar h2 { font-size: 16px; }
+  .help-bar a { padding: 0 6px; font-size: 12px; }
+  #help .help-bar button { padding: 0 10px; font-size: 13px; }
+  .help-body > section { padding: 16px 0 18px; }
+  .help-body h3 { font-size: 18px; margin-bottom: 10px; }
+  .lead { font-size: 15px; }
+  .cards > li { grid-template-columns: 48px 1fr; gap: 10px; padding: 8px 10px; }
+  .curses > li { padding-left: 14px; }
+  .badge, .face { width: 48px; }
+  .mode { width: 48px; height: 36px; }
+}
+@media (max-width: 600px) {
+  .help-bar h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .help-bar nav { justify-content: flex-start; }
+  .rules-pair { grid-template-columns: 1fr; }
+}
