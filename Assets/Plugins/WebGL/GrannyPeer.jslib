@@ -27,6 +27,26 @@ mergeInto(LibraryManager.library, {
     if (window.GrannyUI.characters) window.GrannyUI.characters(UTF8ToString(list));
   },
 
+  // Player name chosen on this device: seat 0, or 1 for player 2 in local play.
+  Granny_Name: function (seat) {
+    var name = window.GrannyUI.name ? window.GrannyUI.name(seat) : '';
+    if (!name) return 0;
+    var size = lengthBytesUTF8(name) + 1;
+    var ptr = _malloc(size);
+    stringToUTF8(name, ptr, size);
+    return ptr;
+  },
+
+  // Resolved names for all 8 slots as a JSON array.
+  Granny_Names: function (json) {
+    if (window.GrannyUI.names) window.GrannyUI.names(UTF8ToString(json));
+  },
+
+  // End-of-round stats, session totals and awards as JSON.
+  Granny_Stats: function (json) {
+    if (window.GrannyUI.stats) window.GrannyUI.stats(UTF8ToString(json));
+  },
+
   // Team rooms: roster, sides and winner for the lobby, HUD and end screen.
   Granny_Team: function (info) {
     window.GrannyUI.team(UTF8ToString(info));

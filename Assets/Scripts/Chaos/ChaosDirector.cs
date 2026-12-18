@@ -399,6 +399,7 @@ namespace GrannyChaos
             // A curse hits the nearest granny of another side. With none in play it fizzles out.
             bool curse = PowerInfo.IsCurse(kind);
             Grandmother target = curse ? NearestOpponent(collector) : grannies[collector];
+            game.RecordPickup(grannies[collector]);
             // One byte already reserved for collection feedback. Zero means no recipient.
             int recipient = target == null ? 0 : 1 + System.Array.IndexOf(game.Everyone, target);
             if (target != null && target.Powers.Has(kind)) recipient |= 16;
@@ -406,7 +407,10 @@ namespace GrannyChaos
             if (target == null) return;
             target.Powers.Grant(kind, target.Powers.DurationOf(kind));
             if (curse)
+            {
+                game.RecordCurseCast(grannies[collector]);
                 Raise(RoundEventKind.CurseLanded, kind, System.Array.IndexOf(game.Everyone, target), target.transform.position);
+            }
         }
 
         private Grandmother NearestOpponent(int collector)

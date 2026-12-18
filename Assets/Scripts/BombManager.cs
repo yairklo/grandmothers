@@ -109,6 +109,14 @@ public class BombManager : MonoBehaviour
         shooterId = other;
     }
 
+    internal Grandmother Shooter => parentGrandma;
+
+    internal void SetShooter(Grandmother owner)
+    {
+        parentGrandma = owner;
+        if (owner != null) shooterId = owner.Id;
+    }
+
     private void OnTriggerExit2D(Collider2D col)
     {
         if (col.gameObject.name.Equals("Grass"))

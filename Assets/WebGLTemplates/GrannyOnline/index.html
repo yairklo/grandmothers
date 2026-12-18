@@ -70,6 +70,16 @@
       </div>
 
       <div class="band bottom">
+        <div id="name-fields" data-steps="home local">
+          <div class="name-field">
+            <label for="player-name">Your name</label>
+            <input id="player-name" type="text" autocomplete="nickname" autocorrect="off" spellcheck="false" maxlength="12" placeholder="Your name" aria-label="Your name">
+          </div>
+          <div class="name-field" data-steps="local">
+            <label for="player2-name">Player 2</label>
+            <input id="player2-name" type="text" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="12" placeholder="Player 2" aria-label="Player 2 name">
+          </div>
+        </div>
         <fieldset id="bot-side" class="pair" data-steps="bot">
           <legend>Your side</legend>
           <label>
@@ -131,6 +141,30 @@
         <div role="radiogroup" aria-label="Choose your granny"></div>
         <p><strong></strong><small></small></p>
       </div>
+    </section>
+    <section id="stats-screen" aria-label="Round statistics" hidden>
+      <header class="stats-head">
+        <div class="stats-title-group">
+          <h2 id="stats-outcome"></h2>
+          <span id="stats-sub"></span>
+        </div>
+        <div id="stats-score" class="stats-score"></div>
+      </header>
+      <div id="stats-awards" class="stats-awards" aria-label="Round awards"></div>
+      <div class="stats-table-wrap">
+        <table id="stats-table">
+          <thead></thead>
+          <tbody></tbody>
+          <tfoot></tfoot>
+        </table>
+      </div>
+      <footer class="stats-foot">
+        <div id="stats-scope" class="pair" role="group" aria-label="Stats scope">
+          <button type="button" data-scope="round" aria-pressed="true">This round</button>
+          <button type="button" data-scope="total" aria-pressed="false">All rounds</button>
+        </div>
+        <span id="stats-wait" hidden>Waiting for host...</span>
+      </footer>
     </section>
     <button id="advance" hidden></button>
     <button id="leave" hidden>Leave</button>

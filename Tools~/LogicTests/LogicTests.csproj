@@ -11,6 +11,7 @@
     <Compile Include="../../Assets/Scripts/Chaos/Night/NightPace.cs" />
     <Compile Include="../../Assets/Scripts/Bot/ReversedKeys.cs" />
     <Compile Include="../../Assets/Online/GuestInput.cs" />
+    <Compile Include="../../Assets/Online/PlayerNames.cs" />
     <Compile Include="../../Assets/Scripts/Characters/GrannyCharacter.cs" />
   </ItemGroup>
 </Project>

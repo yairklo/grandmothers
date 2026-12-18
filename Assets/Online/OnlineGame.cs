@@ -14,6 +14,9 @@ public sealed class OnlineGame : MonoBehaviour
     [DllImport("__Internal")] private static extern void Granny_Team(string info);
     [DllImport("__Internal")] private static extern int Granny_Character(int seat);
     [DllImport("__Internal")] private static extern void Granny_Characters(string list);
+    [DllImport("__Internal")] private static extern string Granny_Name(int seat);
+    [DllImport("__Internal")] private static extern void Granny_Names(string json);
+    [DllImport("__Internal")] private static extern void Granny_Stats(string json);
     [DllImport("__Internal")] private static extern void Granny_BotMenu();
     [DllImport("__Internal")] private static extern string Granny_BotAction();
 #else
@@ -23,6 +26,9 @@ public sealed class OnlineGame : MonoBehaviour
     private static void Granny_Team(string info) { }
     private static int Granny_Character(int seat) => 0;
     private static void Granny_Characters(string list) { }
+    private static string Granny_Name(int seat) => null;
+    private static void Granny_Names(string json) { }
+    private static void Granny_Stats(string json) { }
     private static void Granny_BotMenu() { }
     private static string Granny_BotAction() => null;
 #endif
@@ -64,6 +70,11 @@ public sealed class OnlineGame : MonoBehaviour
     private bool betweenRounds;
     private int wishSent = -1;
     private string castShown;
+
+    // Player names (up to 8 slots) and end-of-round stats sync.
+    private readonly string[] playerNames = new string[TeamRoster.Slots];
+    private string nameSent, namesWireSent, namesJsonSent;
+    private int guestNamesVersion = -1, guestStatsVersion = -1;
 
     internal bool Simulate { get; private set; }
     internal bool Advance { get; private set; }
@@ -122,7 +133,12 @@ public sealed class OnlineGame : MonoBehaviour
             guest = new GuestBoard(game);
             guestInput = teams.HasValue ? SeatInput(seat) : KeyboardAndPad(2);
         }
+        if (labels == null) labels = new TeamLabels(game.Everyone);
+        labels.SetLocal(LocalSeat());
     }
+
+    private int LocalSeat() =>
+        local ? -1 : teams.HasValue ? seat : bot.HasValue ? human : room != null ? (room.IsHost ? 0 : 1) : -1;
 
     // A team player uses their side's keys and touch pad: purple WASD + G, yellow arrows + L.
     private static IGrannyInput SeatInput(int slot) =>
@@ -156,6 +172,9 @@ public sealed class OnlineGame : MonoBehaviour
             {
                 roster.Join(id);
                 room.SendTo(id, TeamRoster.SeatMessage(roster.Mode, roster.SlotOf(id)));
+                if (namesWireSent != null) room.SendTo(id, namesWireSent);
+                if ((game.Phase == MatchPhase.PurpleWon || game.Phase == MatchPhase.YellowWon) && game.LastRoundStats != null)
+                    room.SendTo(id, game.LastRoundStats.Encode());
                 changed = true;
             }
             foreach (int id in room.Left) changed |= roster.Leave(id) != TeamRoster.Free;
@@ -286,6 +305,52 @@ public sealed class OnlineGame : MonoBehaviour
         if (now != castShown) Granny_Characters(castShown = now);
     }
 
+    // Host / local / bot / solo: resolve every active slot's name and broadcast to guests only on change.
+    private void UpdateNames()
+    {
+        for (int slot = 0; slot < playerNames.Length; slot++) playerNames[slot] = "";
+        if (local)
+        {
+            playerNames[0] = PlayerNames.Sanitize(Granny_Name(0), "Player 1");
+            playerNames[1] = PlayerNames.Sanitize(Granny_Name(1), "Player 2");
+        }
+        else if (bot.HasValue)
+        {
+            playerNames[human] = PlayerNames.Sanitize(Granny_Name(0), "You");
+            playerNames[1 - human] = PlayerNames.BotName(game.Players[1 - human].Character);
+        }
+        else if (roster != null)
+        {
+            for (int slot = 0; slot < TeamRoster.Slots; slot++)
+            {
+                int owner = roster.OwnerOf(slot);
+                if (owner == TeamRoster.Free) continue;
+                playerNames[slot] = owner == TeamRoster.Bot
+                    ? PlayerNames.BotName(game.TeamSlots[slot].Character)
+                    : owner == TeamRoster.Host
+                        ? PlayerNames.Sanitize(Granny_Name(0), TeamRoster.Name(slot))
+                        : PlayerNames.Sanitize(room?.InputOf(owner)?.Name, TeamRoster.Name(slot));
+            }
+        }
+        else if (room != null && room.IsHost)
+        {
+            playerNames[0] = PlayerNames.Sanitize(Granny_Name(0), "Player 1");
+            playerNames[1] = PlayerNames.Sanitize(room.Guest.Name, "Player 2");
+        }
+
+        if (Hosting)
+        {
+            string wire = PlayerNames.Encode(playerNames);
+            if (wire != namesWireSent) room.Broadcast(namesWireSent = wire);
+        }
+    }
+
+    private void ShowNames()
+    {
+        string json = PlayerNames.ToJsonArray(playerNames);
+        if (json != namesJsonSent) Granny_Names(namesJsonSent = json);
+    }
+
     // Slots played by bots: known to the host, and to guests from the snapshots.
     private int BotMask()
     {
@@ -315,7 +380,8 @@ public sealed class OnlineGame : MonoBehaviour
                "\",\"you\":" + seat + ",\"mask\":" + teamMask + ",\"picks\":[" + picks + "],\"host\":" +
                (TeamHost ? "true" : "false") + ",\"ready\":" + (ready ? "true" : "false") +
                ",\"winner\":" + winner + ",\"bots\":" + bots + ",\"level\":\"" +
-               (TeamHost ? teamLevel.ToString().ToLowerInvariant() : "") + "\",\"solo\":" + (solo ? "true" : "false") + "}";
+               (TeamHost ? teamLevel.ToString().ToLowerInvariant() : "") + "\",\"solo\":" + (solo ? "true" : "false") +
+               ",\"names\":" + PlayerNames.ToJsonArray(playerNames) + "}";
     }
 
     private void UpdateSimulationControls(string action)
@@ -351,6 +417,7 @@ public sealed class OnlineGame : MonoBehaviour
                 teamMask = roster.Mask;
             }
             UpdateCast();
+            UpdateNames();
             UpdateSimulationControls(action);
             return;
         }
@@ -455,10 +522,18 @@ public sealed class OnlineGame : MonoBehaviour
                 teamMask = roster.Mask;
             }
             UpdateCast();
+            UpdateNames();
             UpdateSimulationControls(action);
         }
         else
         {
+            if (room.NamesVersion != guestNamesVersion)
+            {
+                guestNamesVersion = room.NamesVersion;
+                for (int i = 0; i < playerNames.Length; i++) playerNames[i] = room.Names[i];
+                if ((game.Phase == MatchPhase.PurpleWon || game.Phase == MatchPhase.YellowWon) && room.LatestStats != null)
+                    Granny_Stats(room.LatestStats.ToJson(playerNames, LocalSeat()));
+            }
             room.Sample(out var a, out var b, out float blend);
             guest.Render(a, b, blend);
             while (room.TakeEvent(out RoundEvent item)) game.Director.Play(item);
@@ -481,8 +556,11 @@ public sealed class OnlineGame : MonoBehaviour
             }
             else if (Input.GetKeyDown(KeyCode.Space) || action == "restart") request = "Restart";
             int wish = Granny_Character(0);
+            string myName = PlayerNames.Sanitize(Granny_Name(0));
             if (request == null && keys == GrannyButtons.None && wish != wishSent)
                 request = "Char" + (int)CharacterByte.Valid(wishSent = wish);
+            else if (request == null && keys == GrannyButtons.None && myName.Length > 0 && myName != nameSent)
+                request = PlayerNames.RequestPrefix + (nameSent = myName);
             room.SendInput(keys, request);
         }
     }
@@ -512,16 +590,33 @@ public sealed class OnlineGame : MonoBehaviour
                 bot.HasValue ? (human + 1).ToString() : room.IsHost ? "1" : "2") + "," + purpleWins + "," + yellowWins +
                 (extra.Length != 0 ? extra : room == null && !solo ? "" : "," + RulesName(game.Rules)));
             teamInfo = null;
+            if ((phase == MatchPhase.PurpleWon || phase == MatchPhase.YellowWon) &&
+                (local || bot.HasValue || solo || Hosting) && game.LastRoundStats != null)
+            {
+                if (Hosting) room.Broadcast(game.LastRoundStats.Encode());
+                Granny_Stats(game.LastRoundStats.ToJson(playerNames, LocalSeat()));
+            }
+        }
+        if (room != null && !room.IsHost && room.StatsVersion != guestStatsVersion && room.LatestStats != null)
+        {
+            guestStatsVersion = room.StatsVersion;
+            Granny_Stats(room.LatestStats.ToJson(playerNames, LocalSeat()));
+        }
+        int bots = teams.HasValue ? BotMask() : bot.HasValue ? 1 << (1 - human) : 0;
+        if (labels != null)
+        {
+            labels.SetLocal(LocalSeat());
+            labels.SetBots(bots);
+            labels.SetNames(playerNames);
+            labels.Follow(phase == MatchPhase.Play);
         }
         if (teams.HasValue)
         {
-            int bots = BotMask();
-            labels.SetBots(bots);
-            labels.Follow();
             string info = TeamInfo(phase, bots);
             if (info != teamInfo) Granny_Team(teamInfo = info);
         }
         ShowCast();
+        ShowNames();
         if (Hosting) room.Publish(game, purpleWins, yellowWins);
     }
 

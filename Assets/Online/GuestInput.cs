@@ -39,6 +39,7 @@ internal sealed class GuestInput
     public bool Start { get; private set; }
     public bool Restart { get; private set; }
     public int Character { get; private set; } = -1; // who they want to play, -1 until they say
+    public string Name { get; private set; } // sanitized player name, null until they say
     public int Pick { get; private set; } // team rooms: 1 purple, 2 yellow, 0 none this frame
 
     public static string Encode(GrannyButtons keys)
@@ -62,6 +63,14 @@ internal sealed class GuestInput
             int wish = data[4] - '0';
             if (wish < 0 || wish >= CharacterPower.Count) return false;
             Character = wish;
+            return true;
+        }
+        if (data.StartsWith(PlayerNames.RequestPrefix, StringComparison.Ordinal))
+        {
+            if (data.Length > PlayerNames.MaxRequestLength) return false;
+            string clean = PlayerNames.Sanitize(data.Substring(PlayerNames.RequestPrefix.Length));
+            if (clean.Length == 0) return false;
+            Name = clean;
             return true;
         }
         if (data.Length > 8 || pending.Count >= 32) return false;

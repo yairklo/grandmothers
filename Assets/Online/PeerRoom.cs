@@ -56,6 +56,12 @@ internal sealed class PeerRoom
     public TeamPick? Teams { get; private set; }
     public int Seat { get; private set; } = TeamRoster.Free;
 
+    // Guest: names and end-of-round stats from the host (not in every snapshot).
+    public readonly string[] Names = new string[WorldSnapshot.MaxPlayers];
+    public int NamesVersion { get; private set; }
+    public MatchStatsSnapshot LatestStats { get; private set; }
+    public int StatsVersion { get; private set; }
+
     // guests > 1 opens a team room for that many guests. Guests ignore it.
     public PeerRoom(string code, int guests = 1)
     {
@@ -66,6 +72,7 @@ internal sealed class PeerRoom
     }
 
     public void SendTo(int member, string data) => Granny_SendTo(member, data);
+    public void Broadcast(string data) => Granny_Send(data);
 
     public void Poll()
     {
@@ -109,6 +116,17 @@ internal sealed class PeerRoom
                 {
                     Teams = mode;
                     Seat = seat;
+                    deadline = now + SilenceTimeout;
+                }
+                else if (!IsHost && PlayerNames.TryDecode(data, Names))
+                {
+                    NamesVersion++;
+                    deadline = now + SilenceTimeout;
+                }
+                else if (!IsHost && MatchStatsSnapshot.TryDecode(data, out var stats))
+                {
+                    LatestStats = stats;
+                    StatsVersion++;
                     deadline = now + SilenceTimeout;
                 }
                 else if (IsHost ? input.Accept(data) :

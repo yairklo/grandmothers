@@ -98,6 +98,7 @@ public class Grandmother : MonoBehaviour
 
     public Animator animator;
     private bool isLongPress;
+    private GameController controller;
 
     static void LoadSprites()
     {
@@ -132,7 +133,8 @@ public class Grandmother : MonoBehaviour
         moveDirection = Vector3.zero;
         startPosition = t.position;
         isBeaten = false;
-        isLongPress = t.parent.parent.GetComponentInParent<GameController>().IsLongPress();
+        controller = t.parent.parent.GetComponentInParent<GameController>();
+        isLongPress = controller.IsLongPress();
 
         // Initializing the Bombs for each Grandma
         curBombs = 0;
@@ -153,7 +155,7 @@ public class Grandmother : MonoBehaviour
             bombs[i].SetId(Random.Range(0, NumBombsEffects));
             
             // Sets each bomb's shooter, blue grandma ot red one
-            bombs[i].SetShooterId(id);
+            bombs[i].SetShooter(this);
         }
         StartCoroutine(Move());
     }
@@ -383,7 +385,7 @@ public class Grandmother : MonoBehaviour
         freezeOrNot = false;
     }
 
-    private void HitByBomb(int bombId)
+    private void HitByBomb(int bombId, Grandmother shooter = null)
     {
         if (powers != null && powers.TryAbsorbBombHit()) return; // shield
         switch (bombId)
@@ -403,6 +405,7 @@ public class Grandmother : MonoBehaviour
             case GoBackToStart:
                 //dizzySound.Play();
                 bombHit = true;
+                controller?.RecordThrowKnockback(shooter, this);
                 if (powers != null) powers.Character.Knocked();
                 hitByBombSound.Play();
                 //animator.SetBool("Dead", true);
@@ -488,6 +491,7 @@ public class Grandmother : MonoBehaviour
         {
             if (powers != null && powers.TryAbsorbCarHit(collision.collider)) return; // shield
             bombHit = false;
+            controller?.RecordCarHit(this);
             if (powers != null) powers.Character.Knocked();
             hitByCarSound.Play();
             // return to last island
@@ -504,7 +508,7 @@ public class Grandmother : MonoBehaviour
     {
         BombManager curBomb = col.gameObject.GetComponent<BombManager>();
         if (col.gameObject.CompareTag("Bomb") && curBomb.GetShooterId() != id)
-            HitByBomb(curBomb.GetId());
+            HitByBomb(curBomb.GetId(), curBomb.Shooter);
 
         string objectName = col.gameObject.name;
         if (!won && objectName.EndsWith("flag HD"))

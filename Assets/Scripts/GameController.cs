@@ -43,6 +43,9 @@ public class GameController : MonoBehaviour
     private bool isGameOver;
     private OnlineGame online;
     private int winner;
+    private float roundClock;
+    internal MatchStatsTracker Stats { get; } = new MatchStatsTracker();
+    internal MatchStatsSnapshot LastRoundStats { get; private set; }
     internal Grandmother[] Players => grandmothers;
     // Team rooms only: eight slots, even purple and odd yellow (see TeamRoster).
     internal Grandmother[] TeamSlots { get; private set; }
@@ -217,6 +220,7 @@ public class GameController : MonoBehaviour
 
             isGameRunning = false;
             isGameOver = false;
+            Stats.CancelRound();
             if (director != null) director.OnBackToTitle();
             return;
         }
@@ -254,13 +258,24 @@ public class GameController : MonoBehaviour
             }*/
 
             isGameRunning = true;
+            roundClock = -Grandmother.HeldSeconds;
+            StartRoundStats();
             if (director != null) director.OnRoundStarted();
         }
 
+        if (isGameRunning && !isGameOver)
+            roundClock += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+
         // Any granny reaching her flag wins the round for her side (purple first).
         int won = 0;
-        foreach (var granny in Everyone)
-            if (won == 0 && InPlay(granny)) won = granny.WhoWon();
+        int winnerSlot = -1;
+        Grandmother[] all = Everyone;
+        for (int slot = 0; slot < all.Length; slot++)
+        {
+            if (won != 0 || !InPlay(all[slot])) continue;
+            won = all[slot].WhoWon();
+            if (won != 0) winnerSlot = slot;
+        }
         if (won != 0 && !isGameOver)
         {
             winningSound.Play();
@@ -268,6 +283,7 @@ public class GameController : MonoBehaviour
             /*foreach (var car in cars)
                 car.EndGame();*/
             winner = won;
+            FinishRoundStats(winnerSlot, won);
             if (director != null) director.OnRoundWon();
             StartCoroutine(FadeIn(won == 1 ? imagePlayer1Won : imagePlayer2Won));
         }
@@ -308,6 +324,7 @@ public class GameController : MonoBehaviour
         Grandmother granny = TeamSlots[slot];
         if (granny.gameObject.activeSelf) return;
         granny.Respawn();
+        if (isGameRunning && !isGameOver) Stats.MarkActive(slot, granny.Character);
         // Teammates walk through each other.
         foreach (var own in granny.GetComponents<Collider2D>())
             for (int mate = slot % 2; mate < TeamSlots.Length; mate += 2)
@@ -316,6 +333,54 @@ public class GameController : MonoBehaviour
                 foreach (var other in TeamSlots[mate].GetComponents<Collider2D>())
                     Physics2D.IgnoreCollision(own, other);
             }
+    }
+
+    internal int SlotOf(Grandmother granny) => granny == null ? -1 : Array.IndexOf(Everyone, granny);
+
+    private bool CountingStats => isGameRunning && !isGameOver && (online == null || online.Simulate);
+
+    private void StartRoundStats()
+    {
+        Grandmother[] all = Everyone;
+        int mask = 0;
+        for (int slot = 0; slot < all.Length; slot++)
+            if (InPlay(all[slot])) mask |= 1 << slot;
+        Stats.StartRound(mask, Rules == GameRules.Extended, TeamSlots != null);
+        for (int slot = 0; slot < all.Length; slot++)
+            if ((mask & (1 << slot)) != 0) Stats.MarkActive(slot, all[slot].Character);
+    }
+
+    private void FinishRoundStats(int winnerSlot, int winnerTeam)
+    {
+        Grandmother[] all = Everyone;
+        var chars = new GrannyCharacter[all.Length];
+        for (int slot = 0; slot < all.Length; slot++)
+            chars[slot] = all[slot].Character;
+        LastRoundStats = Stats.FinishRound(winnerSlot, winnerTeam, Math.Max(0f, roundClock), chars);
+    }
+
+    internal void RecordThrowKnockback(Grandmother shooter, Grandmother victim)
+    {
+        if (!CountingStats) return;
+        Stats.RecordThrowKnockback(SlotOf(shooter), SlotOf(victim));
+    }
+
+    internal void RecordCarHit(Grandmother victim)
+    {
+        if (!CountingStats) return;
+        Stats.RecordCarHit(SlotOf(victim));
+    }
+
+    internal void RecordPickup(Grandmother collector)
+    {
+        if (!CountingStats) return;
+        Stats.RecordPickup(SlotOf(collector));
+    }
+
+    internal void RecordCurseCast(Grandmother caster)
+    {
+        if (!CountingStats) return;
+        Stats.RecordCurseCast(SlotOf(caster));
     }
 
     internal void Despawn(int slot)

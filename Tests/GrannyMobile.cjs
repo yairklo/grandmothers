@@ -620,7 +620,7 @@ test('start menu: touch sizes, no overlaps and room for the title and grannies',
                 return {
                     board: rect(document.querySelector('canvas')),
                     targets: shown('#menu button, #menu input').map(e => ({ name: e.id || e.value || e.textContent, ...rect(e) })),
-                    texts: shown('#join-form label').map(rect),
+                    texts: shown('#join-form label, #name-fields label').map(rect),
                     title: shown('#menu-title > *').map(rect),
                     tools: shown('#page-tools button').map(rect),
                     spills: shown('#menu button, #menu input, #rules label > span, #bot-side label > span, .band')
@@ -629,8 +629,8 @@ test('start menu: touch sizes, no overlaps and room for the title and grannies',
                 };
             });
             assert.deepEqual(spills, [], 'text must fit: ' + where);
-            // Every step has How to play: a button at home, a "?" beside the rules.
-            assert.equal(targets.length, { home: 7, local: 5, bot: 9, online: 7, teams: 9 }[mode], where);
+            // Every step has How to play: a button at home, a "?" beside the rules. Home has Your name; Local has both names.
+            assert.equal(targets.length, { home: 8, local: 7, bot: 9, online: 7, teams: 9 }[mode], where);
             const y = part => board.top + board.height * part;
             const x = part => board.left + board.width * part;
             for (const [index, target] of targets.entries()) {
@@ -665,10 +665,12 @@ test('start menu: keyboard only, with Escape and Back returning to the chosen mo
         assert.equal(await focused(), mode);
     }
     await press('Tab');
+    assert.equal(await focused(), 'player-name');
+    await press('Tab');
     assert.equal(await focused(), 'help-menu');
     await press('Tab');
     assert.equal(await focused(), 'code');
-    await press('Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Enter');
+    await press('Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Enter');
     assert.equal(await step(page), 'bot');
     assert.equal(await focused(), 'medium');
     const ring = selector => page.evaluate(s => getComputedStyle(document.querySelector(s)).outlineStyle, selector);
@@ -1932,4 +1934,167 @@ test('how to play: fits, scrolls and has big targets on phones and the desktop',
         await page[touch ? 'tap' : 'click']('.help-end .help-close');
         assert.ok(!await helpOpen(page), where);
     }
+});
+
+// ---- Player names & end-of-round stats screen ----------------------------------------------------
+
+test('player names: random default granny name, sanitized, max 12 chars, saved in localStorage and local 2P', async t => {
+    const { page, screen } = await loadTemplate(t, true);
+    const name1 = () => page.evaluate(() => (LibraryManager.library.Granny_Name(0) || [''])[0]);
+    const name2 = () => page.evaluate(() => (LibraryManager.library.Granny_Name(1) || [''])[0]);
+
+    const def1 = await name1();
+    const def2 = await name2();
+    assert.ok(def1.length > 0 && def1.length <= 12, 'default player 1 name: ' + def1);
+    assert.ok(def2.length > 0 && def2.length <= 12 && def2 !== def1, 'distinct default player 2 name: ' + def2);
+    assert.equal(await page.inputValue('#player-name'), def1);
+
+    // Edit player 1 name: trims, strips control chars, caps at 12.
+    await page.fill('#player-name', 'SavtaMiriam12345');
+    await page.locator('#player-name').blur();
+    assert.equal(await page.inputValue('#player-name'), 'SavtaMiriam1');
+    await page.evaluate(() => {
+        const el = document.getElementById('player-name');
+        el.value = '  Savta\x07\tBea   Extra ';
+        el.dispatchEvent(new Event('input'));
+        el.dispatchEvent(new Event('blur'));
+    });
+    assert.equal(await page.inputValue('#player-name'), 'Savta Bea');
+    assert.equal(await name1(), 'Savta Bea');
+    assert.equal(await stored(page, 'name-1'), 'Savta Bea');
+
+    // Local 2P exposes Player 2 name field too.
+    await open(page, 'local');
+    assert.ok(await page.isVisible('#player-name'));
+    assert.ok(await page.isVisible('#player2-name'));
+    await page.fill('#player2-name', '  Nana Jo  ');
+    await page.locator('#player2-name').blur();
+    assert.equal(await name2(), 'Nana Jo');
+
+    // Persists across reloads.
+    await page.reload();
+    assert.equal(await name1(), 'Savta Bea');
+    assert.equal(await name2(), 'Nana Jo');
+
+    // Clearing to empty restores a random default granny name.
+    await page.fill('#player-name', '   ');
+    await page.locator('#player-name').blur();
+    const restored = await name1();
+    assert.ok(restored.length > 0 && restored.length <= 12, 'restored default: ' + restored);
+
+    // Names appear in the team lobby and online rival picker.
+    await screen('title', '1,0,0,classic');
+    await setTeam(page, {
+        you: 0, mask: 0b1111, bots: 0b1010, host: true, level: 'medium',
+        names: ['Savta Bea', 'Bot Zelda', 'Nana Jo', 'Bot Rosa', '', '', '', '']
+    });
+    await plays(page, 0, 1, 2, 3);
+    assert.deepEqual(await page.locator('#teams li').allTextContents(), [
+        'Savta Bea (you)', 'Nana Jo', 'Bot Zelda', 'Bot Rosa'
+    ]);
+});
+
+function sampleStats({ extended = true, teams = false, count = 2 } = {}) {
+    const sampleNames = ['Savta Bea', 'Bot Zelda', 'Nana Dot', 'Bibi Ruth', 'Gigi Lou', 'Oma Ada', 'Yaya Mae', 'Bot Shoshana'];
+    const players = Array.from({ length: count }, (_, slot) => ({
+        slot, team: slot % 2 ? 2 : 1, name: sampleNames[slot], character: slot % 6, inRound: true,
+        round: { hits: (slot * 2 + 1) % 5, ko: slot % 3, cars: slot % 4, pickups: extended ? (slot + 1) % 5 : 0, curses: extended ? slot % 3 : 0 },
+        total: { wins: slot === 0 ? 2 : slot === 1 ? 1 : 0, best: slot === 0 ? 114 : slot === 1 ? 148 : 0,
+            hits: 3 + slot, ko: 2 + slot, cars: 1 + slot, pickups: extended ? 5 + slot : 0, curses: extended ? 2 + (slot % 3) : 0 }
+    }));
+    const sum = (side, key) => players.filter(p => p.team === side).reduce((acc, p) => {
+        for (const k of ['wins', 'hits', 'ko', 'cars', 'pickups', 'curses']) acc[k] = (acc[k] || 0) + (p[key][k] || 0);
+        if (p[key].best > 0 && (!acc.best || p[key].best < acc.best)) acc.best = p[key].best;
+        return acc;
+    }, { wins: 0, best: 0, hits: 0, ko: 0, cars: 0, pickups: 0, curses: 0 });
+    return {
+        extended, teams, round: 3, winnerSlot: 0, winnerTeam: 1, crossTime: 114, you: 0,
+        purpleWins: 2, yellowWins: 1, players,
+        ...(teams ? { teamTotals: { purple: { round: sum(1, 'round'), total: sum(1, 'total') }, yellow: { round: sum(2, 'round'), total: sum(2, 'total') } } } : {}),
+        awards: [
+            { title: 'Speed Granny', detail: '11.4s', slot: 0, team: 1, name: sampleNames[0] },
+            { title: 'Sharpshooter', detail: '4 hits', slot: count > 2 ? 2 : 0, team: 1, name: sampleNames[count > 2 ? 2 : 0] },
+            { title: 'Untouchable', detail: 'Clean run', slot: 0, team: 1, name: sampleNames[0] },
+            { title: 'Car Magnet', detail: '3 cars', slot: count > 3 ? 3 : 1, team: 2, name: sampleNames[count > 3 ? 3 : 1] }
+        ]
+    };
+}
+
+test('win stats screen: table, awards, This round / All rounds toggle, Classic vs Extended, and fits 8 players on phones', async t => {
+    const { page, screen, action } = await loadTemplate(t, true);
+    const sendStats = data => page.evaluate(j => LibraryManager.library.Granny_Stats(j), JSON.stringify(data));
+
+    for (const [width, height] of [[667, 375], [844, 390], [1280, 720]]) {
+        await page.setViewportSize({ width, height });
+        for (const [label, opts, view, detail] of [
+            ['2P Classic', { extended: false, teams: false, count: 2 }, 'local', 'win,classic,1,duel'],
+            ['2P Extended', { extended: true, teams: false, count: 2 }, 'win', '1,2,1,extended,1,duel'],
+            ['8P Teams Extended', { extended: true, teams: true, count: 8 }, 'win', '1,2,1,extended,1,team'],
+            ['8P Teams Classic', { extended: false, teams: true, count: 8 }, 'win', '1,2,1,classic,1,team']
+        ]) {
+            const where = `${label} at ${width}x${height}`;
+            await screen(view, detail);
+            if (opts.teams) {
+                await setTeam(page, { rules: opts.extended ? 'extended' : 'classic', host: true, mask: 255, you: 0, winner: 1 });
+            }
+            await sendStats(sampleStats(opts));
+            assert.ok(await page.isVisible('#stats-screen'), where);
+            assert.equal(await page.locator('#stats-table tbody tr').count(), opts.count, where);
+            assert.equal(await page.locator('#stats-table tbody .portrait').count(), opts.count, where);
+            assert.equal(await page.locator('#stats-table tfoot tr').count(), opts.teams ? 2 : 0, where);
+            assert.equal(await page.locator('#stats-awards .award').count(), 4, where);
+
+            // Classic has 5 columns (no Pck/Cur), Extended has 7 in This round.
+            assert.equal(await page.locator('#stats-table thead th').count(), opts.extended ? 7 : 5, where);
+
+            // Toggle to All rounds without triggering Continue!
+            await page.locator('#stats-scope [data-scope="total"]').tap();
+            assert.equal(await action(), null, 'toggling scope must not trigger Continue: ' + where);
+            assert.equal(await page.locator('#stats-table thead th').count(), opts.extended ? 8 : 6, where);
+            assert.match(await page.locator('#stats-table thead').textContent(), /Wins.*Best/);
+
+            // Check layout: zero scrolling, targets >= 44px, zero overlaps with Leave or Advance, all inside board.
+            for (const scope of ['round', 'total']) {
+                await page.locator(`#stats-scope [data-scope="${scope}"]`).tap();
+                const layout = await page.evaluate(() => {
+                    const rect = e => e.getBoundingClientRect().toJSON();
+                    const board = rect(document.querySelector('canvas'));
+                    const card = document.getElementById('stats-screen');
+                    const head = rect(card.querySelector('.stats-head'));
+                    const leave = rect(document.getElementById('leave'));
+                    const adv = rect(document.getElementById('advance'));
+                    const scopeBtns = [...card.querySelectorAll('#stats-scope button')].map(b => ({ name: b.textContent, ...rect(b) }));
+                    const table = rect(document.getElementById('stats-table'));
+                    const foot = rect(card.querySelector('.stats-foot'));
+                    const awards = rect(document.getElementById('stats-awards'));
+                    return {
+                        board, head, leave, adv, scopeBtns, table, foot, awards,
+                        scrollY: card.scrollHeight > card.clientHeight + 1,
+                        scrollX: card.scrollWidth > card.clientWidth + 1,
+                        tableCut: document.querySelector('.stats-table-wrap').scrollHeight > document.querySelector('.stats-table-wrap').clientHeight + 1
+                    };
+                });
+                const at = `${where} (${scope})`;
+                assert.ok(!layout.scrollY && !layout.scrollX, 'stats screen must not scroll: ' + at);
+                assert.ok(!layout.tableCut, 'stats table must fit without clipping: ' + at);
+                for (const btn of [...layout.scopeBtns, { name: 'Continue', ...layout.adv }, { name: 'Leave', ...layout.leave }]) {
+                    assert.ok(btn.width >= 43.9 && btn.height >= 43.9, `${btn.name} ${btn.width}x${btn.height} < 44px: ${at}`);
+                    assert.ok(btn.left >= layout.board.left - 1 && btn.right <= layout.board.right + 1 &&
+                              btn.top >= layout.board.top - 1 && btn.bottom <= layout.board.bottom + 1, `${btn.name} inside board: ${at}`);
+                }
+                const apart = (a, b) => a.right <= b.left + 1 || a.left >= b.right - 1 || a.bottom <= b.top + 1 || a.top >= b.bottom - 1;
+                for (const btn of layout.scopeBtns) assert.ok(apart(btn, layout.adv), 'scope button overlaps Continue: ' + at);
+                assert.ok(apart(layout.awards, layout.leave), 'awards overlap Leave: ' + at);
+                assert.ok(apart(layout.awards, layout.table), 'awards overlap table: ' + at);
+                assert.ok(apart(layout.table, layout.adv), 'table overlaps Continue: ' + at);
+                assert.ok(apart(layout.table, layout.leave), 'table overlaps Leave: ' + at);
+            }
+        }
+    }
+
+    // Pressing Continue sends restart; next play screen hides stats.
+    await page.tap('#advance');
+    assert.equal(await action(), 'restart');
+    await screen('play', '1,2,1,extended,0,team');
+    assert.ok(!await page.isVisible('#stats-screen'));
 });
