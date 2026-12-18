@@ -5,12 +5,14 @@
   <title>Granny Crossing</title>
   <link rel="canonical" href="../">
   <script>
+    // Old address: straight to the home menu. An invite (?join=CODE) still opens the join screen.
     const query = new URLSearchParams(location.search);
-    if (!query.has('mode')) query.set('mode', 'online');
-    location.replace('../?' + query + location.hash);
+    if (query.has('join')) query.set('mode', 'online');
+    else query.delete('mode');
+    const rest = String(query);
+    location.replace('../' + (rest ? '?' + rest : '') + location.hash);
   </script>
-  <!-- for browsers where the script does not run -->
-  <meta http-equiv="refresh" content="1; url=../?mode=online">
+  <meta http-equiv="refresh" content="1; url=../">
 </head>
-<body><a href="../?mode=online">Granny Crossing</a></body>
+<body><a href="../">Granny Crossing</a></body>
 </html>
