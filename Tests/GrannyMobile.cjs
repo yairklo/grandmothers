@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 
 const root = join(__dirname, '../Assets/WebGLTemplates/GrannyOnline');
-const bridge = ['GrannyPeer', 'GrannyBot'].map(name =>
+const bridge = ['GrannyPeer', 'GrannyBot', 'GrannyAudio'].map(name =>
     readFileSync(join(__dirname, '../Assets/Plugins/WebGL/' + name + '.jslib'), 'utf8')).join('\n');
 const html = readFileSync(join(root, 'index.html'), 'utf8')
     .replace('{{{ LOADER_FILENAME }}}', 'loader.js')
@@ -897,7 +897,7 @@ test('local play has Leave on every screen, clear of the pads, the drawing and t
                 assert.ok(leave.width > 0 && leave.left >= 0 && leave.top >= 0 && leave.right <= width && leave.bottom <= height, where);
                 for (const other of others) assert.ok(apart(other), 'Leave overlaps a button: ' + where);
                 if (phase === 'play') {
-                    assert.equal(others.length, touch ? 12 : 2, where);
+                    assert.equal(others.length, touch ? 13 : 3, where); // pads, and touch, fullscreen and music
                     // Extended draws each player's powers in the corners of the canvas.
                     assert.ok(apart(canvas), 'Leave covers the playfield: ' + where);
                 } else {
@@ -1289,7 +1289,7 @@ test('pickers: touch sizes, and nothing overlaps at any size', async t => {
                 for (const [index, box] of everything.entries()) {
                     if (buttons.includes(box))
                         assert.ok(box.width >= least && box.height >= least, `${box.width}x${box.height} is too small: ${where}`);
-                    if (box.width && !/touch-toggle|fullscreen/.test(box.name) && height > 330)
+                    if (box.width && !/touch-toggle|fullscreen|music-toggle/.test(box.name) && height > 330)
                         assert.ok(box.left >= board.left - .5 && box.right <= board.right + .5 && box.bottom <= board.bottom + .5,
                             `${box.name} leaves the board: ${where}`);
                     for (const other of everything.slice(0, index))
@@ -1708,11 +1708,11 @@ test('team lobby: eight names and every control fit, apart and big enough', asyn
                 });
                 assert.deepEqual(spills, [], where);
                 assert.ok(!scroll, 'no scrolling: ' + where);
-                const teamButtons = boxes.filter(b => b.button && !/touch|fullscreen/i.test(b.name)).length;
+                const teamButtons = boxes.filter(b => b.button && !/touch|fullscreen|music/i.test(b.name)).length;
                 // Leave, Start, six grannies, three levels, fill, remove, two adds, and what each bot has.
                 assert.equal(teamButtons, { solo: 15 + 14 + 1, host: 15 + 8, alone: 15 + 1, guest: 1 + 6 + 1, newcomer: 1 + 2 }[who], where);
                 for (const [index, box] of boxes.entries()) {
-                    if (/touch controls|fullscreen/i.test(box.name)) continue;
+                    if (/touch controls|fullscreen|^music$/i.test(box.name)) continue;
                     if (box.button && height >= 375) assert.ok(box.width >= 43.9 && box.height >= 43.9, `${box.name} ${box.width}x${box.height} is too small: ${where}`);
                     assert.ok(box.left >= board.left - .5 && box.right <= board.right + .5 && box.top >= board.top - .5 && box.bottom <= board.bottom + .5,
                         `${box.name} leaves the board: ${where}`);
@@ -1847,7 +1847,7 @@ test('how to play: every pickup, curse and granny, with the numbers of the game'
         image.src = src;
     }))));
     assert.deepEqual(loaded, [192, 288]);
-    assert.equal(await page.locator('#help [data-copy] svg').count(), 6, 'the menu and corner icons are copied in');
+    assert.equal(await page.locator('#help [data-copy] svg').count(), 7, 'the menu and corner icons are copied in');
     assert.equal(await page.locator('#help .wave path').count(), 1);
 });
 
@@ -2258,4 +2258,48 @@ test('analytics: nothing fires on localhost or webgl-previews, and missing goatc
     await screen('local', 'play');
     await screen('local', 'win,classic,1,duel');
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+});
+
+test('music: the corner button and M turn it off and on, remembered, and the game never sees M', async t => {
+    const { page } = await loadTemplate(t, false);
+    await page.waitForSelector('#menu:not([hidden])');
+    const music = () => page.evaluate(() => LibraryManager.library.Granny_MusicOn());
+    const button = page.getByRole('button', { name: 'Music' });
+    assert.equal(await music(), 1, 'on by default');
+    assert.equal(await button.getAttribute('aria-pressed'), 'true');
+    // Stands in for Unity, which listens on the whole page after the template.
+    await page.evaluate(() => { window.gameKeys = []; window.addEventListener('keydown', e => gameKeys.push(e.code)); });
+
+    await button.click();
+    assert.equal(await music(), 0);
+    assert.equal(await button.getAttribute('aria-pressed'), 'false');
+    assert.equal(await button.getAttribute('title'), 'Music on (M)');
+    await page.keyboard.press('m');
+    assert.equal(await music(), 1, 'M turns it back on');
+    await page.keyboard.press('KeyW');
+    assert.deepEqual(await page.evaluate(() => gameKeys), ['KeyW'], 'M stays with the page, other keys reach the game');
+    await page.keyboard.press('Control+m');
+    assert.equal(await music(), 1, 'not with a modifier');
+
+    // Typing a room code is not a music key.
+    await page.click('#code');
+    await page.keyboard.type('MM');
+    assert.equal(await music(), 1);
+    assert.equal(await page.inputValue('#code'), 'MM');
+
+    await page.keyboard.press('Escape');
+    await button.click();
+    await page.reload();
+    await page.waitForSelector('#menu:not([hidden])');
+    assert.equal(await music(), 0, 'remembered after a reload');
+    assert.equal(await page.getByRole('button', { name: 'Music' }).getAttribute('aria-pressed'), 'false');
+});
+
+test('music: works for the page even when storage is blocked', async t => {
+    const { page } = await loadTemplate(t, true, { initScript: () => {
+        Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } });
+    } });
+    await page.waitForSelector('#menu:not([hidden])');
+    await page.tap('#music-toggle');
+    assert.equal(await page.evaluate(() => LibraryManager.library.Granny_MusicOn()), 0);
 });

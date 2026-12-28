@@ -75,6 +75,7 @@ public class GameController : MonoBehaviour
     // Start is called before the first frame update
     void Start()
     {
+        gameObject.AddComponent<MusicSwitch>();
         isGameOver = false;
         isGameRunning = false;
         if (!_hasLoaded)
