@@ -71,6 +71,32 @@
       (phase !== 'title' && phase !== 'win') || (team !== null && !team.host);
   }
 
+  // Background music, on unless the player turned it off. Unity asks GrannyUI.music() every frame.
+  const musicButton = byId('music-toggle');
+  const musicKey = 'granny-crossing.music';
+  let musicOn = true;
+  try { musicOn = localStorage.getItem(musicKey) !== 'off'; } catch { /* Storage may be disabled. */ }
+  function setMusic(on) {
+    musicOn = on;
+    musicButton.setAttribute('aria-pressed', String(on));
+    musicButton.title = on ? 'Music off (M)' : 'Music on (M)';
+    try { localStorage.setItem(musicKey, on ? 'on' : 'off'); } catch { /* Keep it for this page. */ }
+  }
+  setMusic(musicOn);
+  musicButton.addEventListener('click', () => {
+    setMusic(!musicOn);
+    canvas.focus({ preventScroll: true });
+  });
+  // M toggles the music anywhere but a text field. Unity never sees the key, so it
+  // can't start a round or count as a step.
+  for (const type of ['keydown', 'keypress', 'keyup']) window.addEventListener(type, event => {
+    if (event.code !== 'KeyM' || event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target;
+    if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+    event.stopImmediatePropagation();
+    if (type === 'keydown' && !event.repeat) setMusic(!musicOn);
+  }, true);
+
   toggle.addEventListener('click', () => {
     manual = toggle.getAttribute('aria-pressed') !== 'true';
     try {
@@ -854,6 +880,7 @@
 
   window.GrannyUI = {
     reducedMotion() { return calm.matches; },
+    music() { return musicOn; },
     // Who this device wants to play: seat 0 its player, seat 1 the second one in local play.
     // Unity asks every frame, and answers with characters() when somebody changed.
     // Against the bot seat 1 is the bot, -1 for a random granny.

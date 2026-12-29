@@ -112,13 +112,17 @@ input {
 }
 #page-tools button {
   --line: 2px; --fill: #18181e;
-  width: 42px; height: 32px; padding: 0; display: grid; place-items: center;
+  /* Three across fit the narrowest pad gutter: 2 x 56px keys + 16px. */
+  width: 36px; height: 32px; padding: 0; display: grid; place-items: center;
   background: var(--fill); border-color: #484850; color: #bcbcc7; box-shadow: none;
 }
-#page-tools svg { width: 24px; }
+#page-tools svg { width: 22px; }
 #touch-toggle .cutouts { fill: var(--fill); }
 #page-tools button[aria-pressed="true"] { --fill: #b1a9db; color: #17151d; border-color: var(--fill); }
 #page-tools button:focus-visible { outline: 2px solid white; outline-offset: -3px; }
+#music-toggle[aria-pressed="true"] .slash,
+#music-toggle[aria-pressed="false"] .waves,
+.tool .slash,
 #fullscreen-toggle[aria-pressed="false"] .collapse,
 #fullscreen-toggle[aria-pressed="true"] .expand { display: none; }
 #fullscreen-hint {
