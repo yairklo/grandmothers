@@ -2058,14 +2058,19 @@ test('analytics: every event fires once on yairklo.github.io with no personal da
     assert.deepEqual(await paths(), [
         'menu-open',
         'help-open',
-        'mode-local', 'rules-classic', 'round-start-local', 'round-end-local', 'rounds-1',
-        'round-start-local', 'leave-mid-round',
-        'mode-bot', 'rules-extended', 'round-start-bot', 'round-end-bot',
-        'mode-online', 'rules-extended', 'room-create', 'round-start-online', 'round-end-online', 'rounds-3',
+        'mode-local', 'rules-classic', 'round-start-local', 'game-local-classic',
+        'round-end-local', 'round-time-local-under-30s', 'rounds-1',
+        'round-start-local', 'leave-mid-round', 'game-end-local-rounds-2-3',
+        'mode-bot', 'rules-extended', 'round-start-bot', 'game-bot-extended', 'bot-level-medium',
+        'round-end-bot', 'round-time-bot-under-30s', 'game-end-bot-rounds-1',
+        'mode-online', 'rules-extended', 'room-create', 'round-start-online', 'game-online-extended', 'room-people-2',
+        'round-end-online', 'round-time-online-under-30s', 'rounds-3', 'game-end-online-rounds-1',
         'room-join-fail',
-        'room-join-ok', 'round-start-online',
-        'mode-teams', 'rules-classic', 'room-create', 'round-start-teams', 'round-end-teams',
-        'mode-teams', 'rules-classic',
+        // A guest says what the game is, but only the host counts the room.
+        'room-join-ok', 'round-start-online', 'game-online-classic', 'game-end-online-rounds-1',
+        'mode-teams', 'rules-classic', 'room-create', 'round-start-teams', 'game-teams-classic', 'teams-kind-choose',
+        'room-people-1', 'room-bots-0', 'round-end-teams', 'round-time-teams-under-30s', 'game-end-teams-rounds-1',
+        'mode-teams', 'rules-classic', 'game-end-teams-rounds-0',
         'invite-share'
     ]);
 
@@ -2117,7 +2122,8 @@ test('analytics: /next/ prefix, round milestones (1, 3, 10), visit length and le
     });
 
     const beacons = await page.evaluate(() => window.__beacons.map(u => new URL(u).searchParams.get('p')));
-    assert.deepEqual(beacons, ['next/time-1-5m', 'next/left-at-win']);
+    assert.deepEqual(beacons, ['next/time-1-5m', 'next/left-at-win', 'next/left-in-local',
+        'next/left-after-rounds-10-plus', 'next/played-local-1-5m', 'next/played-total-1-5m']);
 
     // Check all time buckets and all left-at-* screens, plus fallback to goatcounter.count when url/beacon is absent.
     const scenarios = [
@@ -2152,7 +2158,7 @@ test('analytics: /next/ prefix, round milestones (1, 3, 10), visit length and le
             window.dispatchEvent(new Event('pagehide'));
         }, sCase.elapsed);
         const added = await ctx.page.evaluate(start => window.__events.slice(start), before);
-        assert.deepEqual(added, [sCase.bucket, 'left-at-' + sCase.screenName]);
+        assert.deepEqual(added.slice(0, 2), [sCase.bucket, 'left-at-' + sCase.screenName]);
     }
 });
 
@@ -2302,4 +2308,76 @@ test('music: works for the page even when storage is blocked', async t => {
     await page.waitForSelector('#menu:not([hidden])');
     await page.tap('#music-toggle');
     assert.equal(await page.evaluate(() => LibraryManager.library.Granny_MusicOn()), 0);
+});
+
+test('analytics: game type, round and game length, room size, and when a visit ends', async t => {
+    const clock = () => {
+        window.__now = 5000000;
+        Date.now = () => window.__now;
+        window.__events = [];
+        window.goatcounter = { count(opts) { window.__events.push(opts.path); } };
+    };
+    const { page, screen, action } = await loadTemplate(t, false, { url: 'https://yairklo.github.io/grandmothers/', initScript: clock });
+    const wait = minutes => page.evaluate(ms => { window.__now += ms; }, minutes * 60000);
+    const since = async start => (await page.evaluate(() => window.__events)).slice(start);
+
+    // vs Bot, Hard, Extended: 30 s on the title, a 2.5 min round, a 4 min round, then the menu.
+    await page.click('[data-mode="bot"]');
+    await page.click('input[name="rules"][value="extended"]');
+    await page.click('[data-bot="hard"]');
+    await screen('title', '1,0,0,extended,0,bot');
+    await wait(0.5);
+    await screen('play', '1,0,0,extended,0,bot');
+    await wait(2.5);
+    await screen('win', '1,1,0,extended,1,bot');
+    await screen('title', '1,1,0,extended,0,bot');
+    await screen('play', '1,1,0,extended,0,bot');
+    await wait(4);
+    await screen('win', '1,1,1,extended,2,bot');
+    const start = (await page.evaluate(() => window.__events.length));
+    await page.click('#leave');
+    await action();
+    await screen('menu', '');
+    assert.deepEqual(await since(start), ['game-end-bot-rounds-2-3']);
+
+    // Local Classic for 40 s, then the page closes during the round.
+    await page.click('[data-mode="local"]');
+    await page.click('input[name="rules"][value="classic"]');
+    await page.click('#local');
+    await action();
+    await screen('local', 'title');
+    await screen('local', 'play');
+    await wait(40 / 60);
+    const exit = (await page.evaluate(() => window.__events.length));
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    const events = await page.evaluate(() => window.__events);
+    for (const e of ['game-bot-extended', 'bot-level-hard', 'round-time-bot-2-5m', 'game-local-classic'])
+        assert.ok(events.includes(e), e);
+    assert.equal(events.filter(e => e === 'round-time-bot-2-5m').length, 2, 'both bot rounds were 2-5 min');
+    assert.deepEqual(events.slice(exit), ['time-5-15m', 'left-at-play', 'left-in-local', 'left-after-rounds-2-3',
+        'played-bot-5-15m', 'played-local-under-1m', 'played-total-5-15m']);
+
+    // Host of a team room with two people and three bots counts the room once, at its first round.
+    const host = await loadTemplate(t, false, { url: 'https://yairklo.github.io/grandmothers/', initScript: clock });
+    await host.page.click('[data-mode="teams"]');
+    await host.page.click('#team-random');
+    await host.action();
+    await host.screen('waiting', 'ROOM42,classic');
+    await host.screen('title', '1,0,0,classic');
+    await host.page.evaluate(() => LibraryManager.library.Granny_Team(JSON.stringify({
+        mode: 'random', rules: 'classic', code: 'ROOM42', you: 0, mask: 31, picks: [], host: true, ready: true,
+        winner: 0, bots: 28, level: 'easy', solo: false })));
+    await host.screen('play', '1,0,0,classic');
+    await host.screen('win', '1,1,0,classic,1,team');
+    await host.screen('play', '1,1,0,classic');
+    const teamEvents = await host.page.evaluate(() => window.__events);
+    assert.deepEqual(teamEvents.filter(e => /^(room-people|room-bots|teams-kind|game-teams)/.test(e)),
+        ['game-teams-classic', 'teams-kind-random', 'room-people-2', 'room-bots-3']);
+    assert.ok(teamEvents.every(e => !/ROOM42/.test(e)));
+
+    // A visit that never plays.
+    const idle = await loadTemplate(t, false, { url: 'https://yairklo.github.io/grandmothers/', initScript: clock });
+    await idle.page.evaluate(() => { window.__now += 20000; window.dispatchEvent(new Event('pagehide')); });
+    assert.deepEqual((await idle.page.evaluate(() => window.__events)).slice(1),
+        ['time-under-1m', 'left-at-menu', 'left-in-menu', 'left-after-rounds-0', 'played-none']);
 });
