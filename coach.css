@@ -1,0 +1,36 @@
+/* Stay in the toolbar strip above the canvas, between the page controls. */
+#coach-tip {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 2px);
+  left: max(104px, 16vw);
+  right: max(104px, 16vw);
+  height: 24px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: #ffeb12;
+  font-size: clamp(12px, min(2.25vw, 4.6vh), 20px);
+  line-height: 1;
+  pointer-events: none;
+}
+#help #coach-again {
+  font-size: 13px;
+  height: 36px;
+  margin-bottom: 8px;
+  background: #ffeb12;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #coach-tip { animation: coach-in .18s ease-out; }
+  @keyframes coach-in { from { opacity: 0; } }
+}
+
+/* With a full-height board or a team scoreboard, use the empty space
+   between the display controls and the left direction pad. */
+#coach-tip.in-gutter {
+  left: env(safe-area-inset-left);
+  right: auto;
+  top: var(--toolbar);
+  width: 126px;
+  height: 36px;
+  font-size: 12px;
+}
