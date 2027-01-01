@@ -134,6 +134,12 @@ jobs:
           dir=$(dirname "$index")
           sudo chown -R "$USER" build
           ls -la "$dir" "$dir/Build"
+          {
+            echo '### WebGL build files (bytes before HTTP compression)'
+            echo '~~~'
+            (cd "$dir/Build" && wc -c ./*)
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
           echo "dir=$dir" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
